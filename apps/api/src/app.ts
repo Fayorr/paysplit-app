@@ -1,6 +1,7 @@
 import express from "express";
 
 import { apiErrorHandler, notFound } from "./middleware/api-errors.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 
 export function createApp() {
@@ -8,6 +9,7 @@ export function createApp() {
 
   app.disable("x-powered-by");
   app.use("/health", healthRouter);
+  app.use("/auth", authRouter);
   app.use(notFound);
   app.use(apiErrorHandler);
 

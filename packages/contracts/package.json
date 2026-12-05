@@ -1,0 +1,21 @@
+{
+  "name": "@paysplit/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "default": "./dist/auth.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

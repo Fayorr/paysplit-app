@@ -6,8 +6,8 @@
     "node": "^22.13.0 || >=24"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter './apps/*' dev",
+    "dev": "pnpm --filter @paysplit/contracts build && pnpm --parallel --filter './apps/*' dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm --filter @paysplit/contracts build && pnpm -r typecheck"
   }
 }
