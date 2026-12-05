@@ -19,3 +19,16 @@ Run `pnpm typecheck` and `pnpm build` to check both apps. Copy each app's `.env.
 
 - `apps/web` contains the Next.js pages, UI features and API client.
 - `apps/api` contains the Express API. Middleware handles HTTP concerns, controllers translate requests and responses, and feature services own business logic.
+- `packages/contracts` contains the request schemas and response types shared by the API and web app.
+
+## Email authentication sandbox
+
+With Docker running, start the local database, Auth, API gateway and mail inbox:
+
+```sh
+npx supabase@3.5.0 start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+```
+
+Copy `apps/api/.env.example` to `apps/api/.env` and set `SUPABASE_PUBLISHABLE_KEY` to the local project's publishable key from `npx supabase@3.5.0 status`. The Express API uses the Auth provider to verify credentials and issues HTTP-only session cookies. The local signup and reset emails appear at `http://localhost:54324`.
+
+For a hosted sandbox, set the API's `WEB_ORIGIN` to the web app's exact origin, enable email confirmations, and configure confirmation and recovery email templates using `supabase/templates/`. Connect SMTP before testing with external inboxes. Hosted environments should use HTTPS.
