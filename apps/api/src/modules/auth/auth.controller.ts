@@ -5,9 +5,10 @@ import {
   registrationSchema,
   verificationSchema,
 } from "@paysplit/contracts/auth";
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 
 import { withBody } from "../../middleware/request-body.js";
+import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import * as service from "./auth.service.js";
 import { createAuthClient, createSessionClient, setRememberSession } from "./auth.session.js";
 
@@ -47,9 +48,11 @@ export const changePassword = withBody(passwordResetSchema, async (input, _reque
   response.status(204).end();
 });
 
-export const getSession: RequestHandler = async (request, response) => {
-  const account = await service.getAccount(createSessionClient(request, response));
-  response.json(account);
+export const getSession: RequestHandler<Record<string, string>, unknown, unknown, Request["query"], VerifiedSessionLocals> = (
+  _request,
+  response,
+) => {
+  response.json(response.locals.session.account);
 };
 
 export const logout: RequestHandler = async (request, response) => {
