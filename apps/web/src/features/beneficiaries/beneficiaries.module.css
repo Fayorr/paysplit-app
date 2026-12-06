@@ -52,7 +52,7 @@
 
 .primary:hover { background: #59b9ed; }
 .primary:disabled, .secondary:disabled { opacity: .6; cursor: default; }
-.secondary { border-color: #d0d5dd; background: white; color: #344054; font-weight: 500; }
+.secondary { border-color: #d0d5dd; background: white; color: #344054; font-weight: 500; text-decoration: none; }
 .secondary:hover { background: #f7fafc; }
 .remove, .error { color: #b42318; }
 
@@ -102,6 +102,8 @@
 
 .empty { min-height: 160px; place-content: center; text-align: center; }
 .empty h2, .activity h3 { margin: 0; font-size: 17px; font-weight: 500; }
+.linkedRule { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.linkedRule p { margin-top: 6px; overflow-wrap: anywhere; }
 
 .details {
   display: grid;

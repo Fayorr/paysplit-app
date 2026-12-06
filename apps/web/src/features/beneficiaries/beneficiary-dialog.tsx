@@ -18,7 +18,7 @@ import styles from "./beneficiaries.module.css";
 export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
   beneficiary?: Beneficiary;
   onClose: () => void;
-  onSaved: (beneficiary: Beneficiary) => void;
+  onSaved: (beneficiary: Beneficiary, startRule: boolean) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useRef<string>(null);
@@ -81,6 +81,8 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
     }
 
     const form = new FormData(event.currentTarget);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const startRule = submitter instanceof HTMLButtonElement && submitter.value === "create-rule";
     const settings = {
       name: String(form.get("name") ?? ""),
       category: String(form.get("category") ?? "") as Beneficiary["category"],
@@ -91,10 +93,10 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
 
     try {
       if (beneficiary) {
-        onSaved(await updateBeneficiary(beneficiary.id, { ...settings, bankAccount }));
+        onSaved(await updateBeneficiary(beneficiary.id, { ...settings, bankAccount }), false);
       } else if (bankAccount) {
         id.current ??= crypto.randomUUID();
-        onSaved(await createBeneficiary({ ...settings, id: id.current, bankAccount }));
+        onSaved(await createBeneficiary({ ...settings, id: id.current, bankAccount }), startRule);
       }
       dialog.current?.close();
     } catch (reason) {
@@ -176,9 +178,15 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
           {error && <p className={`${styles.full} ${styles.error}`} role="alert">{error}</p>}
         </fieldset>
         <FormDialogActions>
-          <button type="submit" className={styles.primary} disabled={action !== null || (replaceBank && !lookup)}>
+          <button type="submit" className={beneficiary ? styles.primary : styles.secondary}
+            disabled={action !== null || (replaceBank && !lookup)}>
             {action === "save" ? "Saving…" : beneficiary ? "Save changes" : "Save Beneficiary"}
           </button>
+          {!beneficiary && (
+            <button type="submit" value="create-rule" className={styles.primary} disabled={action !== null || !lookup}>
+              Save &amp; Create Rule
+            </button>
+          )}
         </FormDialogActions>
       </form>
     </FormDialog>

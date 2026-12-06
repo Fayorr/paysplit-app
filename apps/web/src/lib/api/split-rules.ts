@@ -1,8 +1,10 @@
 import type {
+  BeneficiaryRuleContext,
+  SplitDestination,
+  SplitRule,
+  SplitRuleSettings,
   SplitRulesOverview,
   WalletRuleContext,
-  WalletSplitRule,
-  WalletSplitSettings,
 } from "@paysplit/contracts/split-rules";
 
 import { apiRequest } from "./client";
@@ -11,17 +13,26 @@ export function getSplitRules(signal?: AbortSignal) {
   return apiRequest<SplitRulesOverview>("split-rules", { signal });
 }
 
-function walletRulePath(walletId: string) {
-  return `split-rules/wallets/${encodeURIComponent(walletId)}`;
+function rulePath(destination: SplitDestination) {
+  const collection = destination.kind === "wallet" ? "wallets" : "beneficiaries";
+  return `split-rules/${collection}/${encodeURIComponent(destination.id)}`;
 }
 
 export function getWalletRule(walletId: string, signal?: AbortSignal) {
-  return apiRequest<WalletRuleContext>(walletRulePath(walletId), { signal });
+  return apiRequest<WalletRuleContext>(rulePath({ kind: "wallet", id: walletId }), { signal });
 }
 
-export function saveWalletRule(walletId: string, settings: WalletSplitSettings, editing: boolean) {
-  return apiRequest<WalletSplitRule>(walletRulePath(walletId), {
+export function getBeneficiaryRule(beneficiaryId: string, signal?: AbortSignal) {
+  return apiRequest<BeneficiaryRuleContext>(rulePath({ kind: "beneficiary", id: beneficiaryId }), { signal });
+}
+
+export function saveSplitRule(destination: SplitDestination, settings: SplitRuleSettings, editing: boolean) {
+  return apiRequest<SplitRule>(rulePath(destination), {
     body: settings,
     method: editing ? "PUT" : "POST",
   });
+}
+
+export function removeSplitRule(destination: SplitDestination) {
+  return apiRequest<void>(rulePath(destination), { method: "DELETE" });
 }

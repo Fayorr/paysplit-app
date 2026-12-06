@@ -1,6 +1,6 @@
 "use client";
 
-import type { WalletSplitRule } from "@paysplit/contracts/split-rules";
+import { splitDestination, type SplitDestination, type SplitRule } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,10 +16,10 @@ import type { SplitRulesPageState } from "@/types/pages/split-rules";
 import { SplitRuleDialog } from "./split-rule-dialog";
 import styles from "./split-rules.module.css";
 
-export function SplitRulesWorkspace({ walletId }: { walletId?: string }) {
+export function SplitRulesWorkspace({ initialDestination }: { initialDestination?: SplitDestination }) {
   const router = useRouter();
   const [page, setPage] = useState<SplitRulesPageState>({ status: "loading" });
-  const [showEditor, setShowEditor] = useState(Boolean(walletId));
+  const [showEditor, setShowEditor] = useState(Boolean(initialDestination));
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -41,27 +41,43 @@ export function SplitRulesWorkspace({ walletId }: { walletId?: string }) {
 
   const overview = page.status === "ready" ? page.overview : undefined;
   const walletsById = new Map(overview?.wallets.map((wallet) => [wallet.id, wallet]));
-  const validWallet = !walletId || walletsById.has(walletId);
+  const beneficiariesById = new Map(overview?.beneficiaries.map((beneficiary) => [beneficiary.id, beneficiary]));
+  const hasDestinations = walletsById.size > 0 || beneficiariesById.size > 0;
+  const validDestination = !initialDestination || (initialDestination.kind === "wallet"
+    ? walletsById.has(initialDestination.id) : beneficiariesById.has(initialDestination.id));
   const query = search.trim().toLocaleLowerCase("en-NG");
-  const rules = overview?.rules.filter((rule) =>
-    `${rule.name} ${walletsById.get(rule.walletId)?.name ?? ""}`.toLocaleLowerCase("en-NG").includes(query),
-  ) ?? [];
+  const drafts = overview ? [...overview.rules, ...overview.beneficiaryRules] : [];
+  const rules = drafts.map((rule) => {
+    const destination = splitDestination(rule);
+    const isWallet = destination.kind === "wallet";
+    const destinationName = (isWallet ? walletsById : beneficiariesById).get(destination.id)?.name ?? "";
+    const label = isWallet ? "Wallet" : "Beneficiary";
+    const collection = isWallet ? "wallets" : "beneficiaries";
+    return { ...rule, destination, destinationName, label, collection };
+  }).filter((rule) => `${rule.name} ${rule.label} ${rule.destinationName}`
+    .toLocaleLowerCase("en-NG").includes(query))
+    .sort((first, second) => first.priority - second.priority || first.createdAt.localeCompare(second.createdAt) ||
+      second.destination.kind.localeCompare(first.destination.kind) || first.destination.id.localeCompare(second.destination.id));
 
   function closeEditor() {
     setShowEditor(false);
-    if (walletId) router.replace("/split-rules");
+    if (initialDestination) router.replace("/split-rules");
   }
 
-  function saveDraft(rule: WalletSplitRule) {
+  function applyDraft(destination: SplitDestination, rule?: SplitRule) {
     setPage((previous) => {
       if (previous.status !== "ready") return previous;
-      const rules = [...previous.overview.rules.filter((item) => item.walletId !== rule.walletId), rule];
-      rules.sort((first, second) => first.priority - second.priority ||
-        first.createdAt.localeCompare(second.createdAt) || first.walletId.localeCompare(second.walletId));
-      return { status: "ready", overview: { ...previous.overview, rules } };
+      const next = { ...previous.overview };
+      if (destination.kind === "wallet") {
+        next.rules = next.rules.filter((item) => item.walletId !== destination.id);
+        if (rule && "walletId" in rule) next.rules.push(rule);
+      } else {
+        next.beneficiaryRules = next.beneficiaryRules.filter((item) => item.beneficiaryId !== destination.id);
+        if (rule && "beneficiaryId" in rule) next.beneficiaryRules.push(rule);
+      }
+      return { status: "ready", overview: next };
     });
-    setNotice("Split rule draft saved.");
-    closeEditor();
+    setNotice(rule ? "Split rule draft saved." : "Split rule draft removed.");
   }
 
   return (
@@ -73,12 +89,12 @@ export function SplitRulesWorkspace({ walletId }: { walletId?: string }) {
             <h1>Split Rules</h1>
             <nav aria-label="Breadcrumb">
               <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span>
-              {walletId
+              {initialDestination
                 ? <><Link href="/split-rules">Split Rules</Link><span aria-hidden="true">/</span><span aria-current="page">Draft Rule</span></>
                 : <span aria-current="page">Split Rules</span>}
             </nav>
           </div>
-          {validWallet && Boolean(overview?.wallets.length) && (
+          {validDestination && hasDestinations && (
             <button className={styles.primary} type="button" onClick={() => { setNotice(""); setShowEditor(true); }}>
               <Image src="/wallets/plus.svg" width={16} height={16} alt="" /> Add New Rule
             </button>
@@ -87,12 +103,12 @@ export function SplitRulesWorkspace({ walletId }: { walletId?: string }) {
         <p className={styles.notice} role="status">{notice}</p>
         {page.status === "loading" && <p className={styles.feedback} role="status">Loading split rules…</p>}
         {page.status === "error" && <p className={styles.feedback} role="alert">{page.message}</p>}
-        {overview && walletId && !validWallet && <p className={styles.feedback} role="alert">Wallet not found.</p>}
+        {overview && !validDestination && <p className={styles.feedback} role="alert">Destination not found.</p>}
         {overview && (
           <div className={styles.panel}>
             <div className={styles.overview}>
               <div className={styles.summary}>
-                <div><span>Saved drafts</span><strong>{overview.rules.length}</strong></div>
+                <div><span>Saved drafts</span><strong>{drafts.length}</strong></div>
                 <p>Identity verification and salary account setup are required to activate a rule.</p>
               </div>
               <PaydayCard location="split-rules" />
@@ -100,7 +116,7 @@ export function SplitRulesWorkspace({ walletId }: { walletId?: string }) {
             <section className={styles.rules} aria-labelledby="drafts-title">
               <header className={styles.rulesHeader}>
                 <h2 id="drafts-title">Split Rule Drafts</h2>
-                {Boolean(overview.rules.length) && (
+                {Boolean(drafts.length) && (
                   <input aria-label="Search split rules" type="search" placeholder="Search"
                     value={search} onChange={(event) => setSearch(event.target.value)} />
                 )}
@@ -109,19 +125,20 @@ export function SplitRulesWorkspace({ walletId }: { walletId?: string }) {
                 <div className={styles.tableScroll} role="region" aria-label="Split rules table" tabIndex={0}>
                   <table>
                     <thead>
-                      <tr><th scope="col">Rule Name</th><th scope="col">Wallet</th><th scope="col">Allocation</th>
+                      <tr><th scope="col">Rule Name</th><th scope="col">Destination</th><th scope="col">Allocation</th>
                         <th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Action</th></tr>
                     </thead>
                     <tbody>
                       {rules.map((rule) => (
-                        <tr key={rule.walletId}>
+                        <tr key={`${rule.destination.kind}-${rule.destination.id}`}>
                           <th scope="row">{rule.name}</th>
-                          <td>{walletsById.get(rule.walletId)?.name ?? "Wallet"}</td>
+                          <td>{rule.destinationName} <span className={styles.destinationKind}>{rule.label}</span></td>
                           <td>{formatAllocation(rule.allocation)}</td>
                           <td>{rule.priority}</td>
                           <td><span className={styles.draft}>Draft</span></td>
                           <td>
-                            <Link className={styles.edit} href={`/split-rules/wallets/${rule.walletId}`} aria-label={`Edit ${rule.name}`}>
+                            <Link className={styles.edit} href={`/split-rules/${rule.collection}/${rule.destination.id}`}
+                              aria-label={`Edit ${rule.name}`}>
                               <Image src="/split-rules/edit.svg" width={24} height={24} alt="" />
                             </Link>
                           </td>
@@ -133,16 +150,18 @@ export function SplitRulesWorkspace({ walletId }: { walletId?: string }) {
               )}
               {!rules.length && (
                 <div className={styles.empty}>
-                  {overview.rules.length ? "No drafts match your search." : "No split rules yet."}
-                  {!overview.wallets.length && <> <Link href="/destinations">Create a Wallet</Link> to set up a rule.</>}
+                  {drafts.length ? "No drafts match your search." : "No split rules yet."}
+                  {!hasDestinations && <> Add a <Link href="/destinations">Wallet</Link> or a{" "}
+                    <Link href="/destinations/beneficiaries">Beneficiary</Link> to set up a rule.</>}
                 </div>
               )}
             </section>
           </div>
         )}
-        {overview && overview.wallets.length > 0 && showEditor && validWallet && (
-          <SplitRuleDialog overview={overview} initialWalletId={walletId} onClose={closeEditor}
-            onSaved={saveDraft} onSessionExpired={() => router.replace("/sign-in")} />
+        {overview && hasDestinations && showEditor && validDestination && (
+          <SplitRuleDialog overview={overview} initialDestination={initialDestination} onClose={closeEditor}
+            onSaved={(rule) => applyDraft(splitDestination(rule), rule)} onRemoved={applyDraft}
+            onSessionExpired={() => router.replace("/sign-in")} />
         )}
       </main>
     </div>
