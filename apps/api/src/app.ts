@@ -4,6 +4,7 @@ import { apiErrorHandler, notFound } from "./middleware/api-errors.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { profileRouter } from "./modules/profile/profile.routes.js";
+import { walletRouter } from "./modules/wallets/wallet.routes.js";
 
 export function createApp() {
   const app = express();
@@ -12,6 +13,7 @@ export function createApp() {
   app.use("/health", healthRouter);
   app.use("/auth", authRouter);
   app.use("/profile", profileRouter);
+  app.use("/wallets", walletRouter);
   app.use(notFound);
   app.use(apiErrorHandler);
 
