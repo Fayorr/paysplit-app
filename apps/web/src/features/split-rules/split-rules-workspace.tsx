@@ -1,6 +1,6 @@
 "use client";
 
-import { compareSplitRules, splitDestination, type SplitDestination, type SplitRule } from "@paysplit/contracts/split-rules";
+import { compareSplitRules, splitDestination, type SplitDestination, type SplitPreview, type SplitRule } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,18 +10,23 @@ import { CustomerHeader } from "@/components/customer-header";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { ApiRequestError } from "@/lib/api/client";
 import { getSplitRules } from "@/lib/api/split-rules";
+import { formatNaira } from "@/lib/money/naira";
 import { formatAllocation } from "@/lib/money/split-allocation";
 import type { SplitRulesPageState } from "@/types/pages/split-rules";
 
+import { AllocationSummary } from "./allocation-summary";
 import { SplitPreviewDialog } from "./split-preview-dialog";
 import { SplitRuleDialog } from "./split-rule-dialog";
 import styles from "./split-rules.module.css";
+
+const dateFormatter = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" });
 
 export function SplitRulesWorkspace({ initialDestination }: { initialDestination?: SplitDestination }) {
   const router = useRouter();
   const [page, setPage] = useState<SplitRulesPageState>({ status: "loading" });
   const [showEditor, setShowEditor] = useState(Boolean(initialDestination));
   const [showPreview, setShowPreview] = useState(false);
+  const [preview, setPreview] = useState<SplitPreview | null>(null);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -49,6 +54,8 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
     ? walletsById.has(initialDestination.id) : beneficiariesById.has(initialDestination.id));
   const query = search.trim().toLocaleLowerCase("en-NG");
   const drafts = overview ? [...overview.rules, ...overview.beneficiaryRules] : [];
+  const previewAllocations = new Map(preview?.allocations.map(({ destination, allocatedMinor }) =>
+    [`${destination.kind}-${destination.id}`, allocatedMinor]));
   const rules = drafts.map((rule) => {
     const destination = splitDestination(rule);
     const isWallet = destination.kind === "wallet";
@@ -66,6 +73,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   }
 
   function applyDraft(destination: SplitDestination, rule?: SplitRule) {
+    setPreview(null);
     setPage((previous) => {
       if (previous.status !== "ready") return previous;
       const next = { ...previous.overview };
@@ -113,16 +121,10 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
         {overview && !validDestination && <p className={styles.feedback} role="alert">Destination not found.</p>}
         {overview && (
           <div className={styles.panel}>
-            <div className={styles.overview}>
-              <div className={styles.summary}>
-                <div><span>Saved drafts</span><strong>{drafts.length}</strong></div>
-                <p>Identity verification and salary account setup are required to activate a rule.</p>
-              </div>
-              <PaydayCard location="split-rules" />
-            </div>
+            <AllocationSummary result={preview} drafts={drafts.length} />
             <section className={styles.rules} aria-labelledby="drafts-title">
               <header className={styles.rulesHeader}>
-                <h2 id="drafts-title">Split Rule Drafts</h2>
+                <h2 id="drafts-title">All Salary Rules</h2>
                 {Boolean(drafts.length) && (
                   <input aria-label="Search split rules" type="search" placeholder="Search"
                     value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -132,7 +134,8 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
                 <div className={styles.tableScroll} role="region" aria-label="Split rules table" tabIndex={0}>
                   <table>
                     <thead>
-                      <tr><th scope="col">Rule Name</th><th scope="col">Destination</th><th scope="col">Allocation</th>
+                      <tr><th scope="col">Rule Name</th><th scope="col">Destination</th><th scope="col">Method</th>
+                        <th scope="col">Date Created</th><th scope="col">Preview Allocation</th>
                         <th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Action</th></tr>
                     </thead>
                     <tbody>
@@ -141,6 +144,8 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
                           <th scope="row">{rule.name}</th>
                           <td>{rule.destinationName} <span className={styles.destinationKind}>{rule.label}</span></td>
                           <td>{formatAllocation(rule.allocation)}</td>
+                          <td><time dateTime={rule.createdAt}>{dateFormatter.format(new Date(rule.createdAt))}</time></td>
+                          <td>{preview ? formatNaira(previewAllocations.get(`${rule.destination.kind}-${rule.destination.id}`) ?? 0) : "—"}</td>
                           <td>{rule.priority}</td>
                           <td><span className={styles.draft}>Draft</span></td>
                           <td>
@@ -162,11 +167,14 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
                     <Link href="/destinations/beneficiaries">Beneficiary</Link> to set up a rule.</>}
                 </div>
               )}
+              <p className={styles.rulesFoot}>Showing {rules.length} of {drafts.length} saved drafts</p>
             </section>
+            <PaydayCard location="split-rules" />
           </div>
         )}
         {showPreview &&
-          <SplitPreviewDialog onClose={() => setShowPreview(false)} onSessionExpired={() => router.replace("/sign-in")} />}
+          <SplitPreviewDialog onClose={() => setShowPreview(false)} onCalculated={setPreview}
+            onSessionExpired={() => router.replace("/sign-in")} />}
         {overview && hasDestinations && showEditor && validDestination && (
           <SplitRuleDialog overview={overview} initialDestination={initialDestination} onClose={closeEditor}
             onSaved={(rule) => applyDraft(splitDestination(rule), rule)} onRemoved={applyDraft}
