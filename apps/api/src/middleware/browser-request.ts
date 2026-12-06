@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 
 import { ApiError } from "./api-errors.js";
 
-export const protectAuthRequest: RequestHandler = (request, response, next) => {
+export const protectBrowserRequest: RequestHandler = (request, response, next) => {
   response.set("Cache-Control", "private, no-store");
 
   if (request.method !== "GET" && request.method !== "HEAD") {
