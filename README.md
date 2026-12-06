@@ -37,11 +37,17 @@ For a hosted sandbox, set the API's `WEB_ORIGIN` to the web app's exact origin, 
 
 ## Beneficiary bank lookup
 
-Beneficiary creation and bank-detail changes use Kora Test mode. Set `KORA_TEST_SECRET_KEY`
-in `apps/api/.env` using the test secret from Kora's API configuration. Set
-`SUPABASE_SECRET_KEY` to the local project's secret key from `supabase status -o env`.
-Generate a separate `BENEFICIARY_LOOKUP_SECRET` with `openssl rand -hex 32`. Keep all
-three values server-side. After pulling this feature, run the local Supabase migration.
+Beneficiary creation and bank-detail changes use a payments sandbox to look up accounts.
+Add `PAYSTACK_TEST_SECRET_KEY` from API Keys & Webhooks in the Paystack test dashboard to
+`apps/api/.env`. For Kora, set `BANK_LOOKUP_PROVIDER=kora` and add `KORA_TEST_SECRET_KEY`.
+When the provider is unset, Paystack is the default and existing Kora-only configurations
+continue to use Kora.
+
+Set `SUPABASE_SECRET_KEY` to the local project's secret key from `supabase status -o env`.
+Generate a separate `BENEFICIARY_LOOKUP_SECRET` with `openssl rand -hex 32`. Keep these
+keys server-side and apply any pending local database migrations.
+
+For Paystack's documented sandbox example, select Zenith Bank and look up `1000000001`.
 
 The lookup shows the resolved account name for confirmation before saving. A saved
 Beneficiary shows the last four digits of its account number. Saving and editing
