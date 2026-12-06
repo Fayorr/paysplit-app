@@ -40,9 +40,22 @@ test("the bank list follows the cursor and returns unique active NUBAN banks", a
 
   assert.deepEqual(await listNigerianBanks(), [
     { code: "044", name: "Access Bank" },
+    { code: "001", name: "Paystack Test Bank" },
     { code: "057", name: "Zenith Bank" },
   ]);
   assert.equal(fetch.mock.callCount(), 2);
+});
+
+test("the Paystack test bank resolves synthetic accounts even though it is absent from the catalogue", async (context) => {
+  context.mock.method(globalThis, "fetch", async (url: string) => {
+    const requested = new URL(url);
+    if (requested.pathname === "/bank") return bankPage();
+
+    assert.equal(requested.searchParams.get("bank_code"), "001");
+    return Response.json({ status: true, data: { account_number: input.accountNumber, account_name: "Test Payee" } });
+  });
+  assert.deepEqual(await resolveNigerianAccount({ ...input, bankCode: "001" }),
+    { bankName: "Paystack Test Bank", accountName: "Test Payee" });
 });
 
 test("account lookup preserves leading zeroes and uses the name of the selected bank", async (context) => {
@@ -72,6 +85,12 @@ test("an account rejection is distinct from an invalid or unavailable provider r
     return Response.json({ status: false }, { status: 422 });
   });
   await assert.rejects(resolveNigerianAccount(input), expectedError(422, "BANK_ACCOUNT_UNVERIFIED"));
+
+  fetch.mock.mockImplementation(async (url: string) => {
+    if (new URL(url).pathname === "/bank") return bankPage();
+    return Response.json({ status: false }, { status: 429 });
+  });
+  await assert.rejects(resolveNigerianAccount(input), expectedError(429, "BANK_LOOKUP_RATE_LIMITED"));
 
   fetch.mock.mockImplementation(async (url: string) => {
     if (new URL(url).pathname === "/bank") return bankPage();

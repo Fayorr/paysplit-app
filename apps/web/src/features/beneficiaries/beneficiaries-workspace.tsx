@@ -9,7 +9,7 @@ import { CustomerHeader } from "@/components/customer-header";
 import { listBeneficiaries } from "@/lib/api/beneficiaries";
 import { ApiRequestError } from "@/lib/api/client";
 import { getBeneficiaryRule } from "@/lib/api/split-rules";
-import type { BeneficiariesPageState } from "@/types/pages/beneficiaries";
+import type { BeneficiariesPageState, BeneficiaryDialogState } from "@/types/pages/beneficiaries";
 
 import { BeneficiaryDialog } from "./beneficiary-dialog";
 import { BeneficiaryCollection, BeneficiaryDetails } from "./beneficiary-views";
@@ -19,7 +19,7 @@ import styles from "./beneficiaries.module.css";
 export function BeneficiariesWorkspace({ id }: { id?: string }) {
   const router = useRouter();
   const [page, setPage] = useState<BeneficiariesPageState>({ status: "loading" });
-  const [dialog, setDialog] = useState<"edit" | "remove" | null>(null);
+  const [dialog, setDialog] = useState<BeneficiaryDialogState | null>(null);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -43,11 +43,19 @@ export function BeneficiariesWorkspace({ id }: { id?: string }) {
   }, [id, router]);
 
   const current = id && page.status === "ready" ? page.beneficiaries[0] : undefined;
+  function openDialog(mode: "edit" | "remove", beneficiary: Beneficiary) {
+    setNotice("");
+    setDialog({ mode, beneficiary });
+  }
+
   function applySaved(beneficiary: Beneficiary, startRule: boolean) {
     if (startRule) {
       router.push(`/split-rules/beneficiaries/${beneficiary.id}`);
-    } else if (id) {
-      setPage((previous) => previous.status === "ready" ? { ...previous, beneficiaries: [beneficiary] } : previous);
+    } else if (dialog?.mode === "edit") {
+      setPage((previous) => previous.status === "ready" ? {
+        ...previous,
+        beneficiaries: previous.beneficiaries.map((item) => item.id === beneficiary.id ? beneficiary : item),
+      } : previous);
       setNotice("Beneficiary updated.");
     } else {
       router.push(`/destinations/beneficiaries/${beneficiary.id}`);
@@ -59,24 +67,36 @@ export function BeneficiariesWorkspace({ id }: { id?: string }) {
       <CustomerHeader current="/destinations" />
       <main className={styles.main}>
         <header className={styles.heading}>
-          <h1>{id ? "Beneficiary Details" : "Destinations"}</h1>
+          <h1>Destinations</h1>
           <nav aria-label="Breadcrumb">
             <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span>
             <Link href="/destinations">Destinations</Link><span aria-hidden="true">/</span>
             {id ? <Link href="/destinations/beneficiaries">Beneficiaries</Link> : <span aria-current="page">Beneficiaries</span>}
+            {current && <><span aria-hidden="true">/</span><span aria-current="page">{current.name}</span></>}
           </nav>
         </header>
         {page.status === "loading" && <p className={styles.feedback} role="status">Loading Beneficiaries…</p>}
         {page.status === "error" && <p className={styles.feedback} role="alert">{page.message}</p>}
         <p className={styles.notice} role="status">{notice}</p>
         {current && page.status === "ready" && <BeneficiaryDetails beneficiary={current} rule={page.rule}
-          onEdit={() => { setNotice(""); setDialog("edit"); }} onRemove={() => setDialog("remove")} />}
+          onEdit={() => openDialog("edit", current)} onRemove={() => openDialog("remove", current)} />}
         {!id && page.status === "ready" &&
-          <BeneficiaryCollection beneficiaries={page.beneficiaries} onAdd={() => setDialog("edit")} />}
-        {dialog === "edit" &&
-          <BeneficiaryDialog beneficiary={current} onClose={() => setDialog(null)} onSaved={applySaved} />}
-        {dialog === "remove" && current && <RemoveBeneficiaryDialog id={current.id} name={current.name}
-          onClose={() => setDialog(null)} onRemoved={() => router.replace("/destinations/beneficiaries")} />}
+          <BeneficiaryCollection beneficiaries={page.beneficiaries} onAdd={() => setDialog({ mode: "new" })}
+            onEdit={(beneficiary) => openDialog("edit", beneficiary)} onRemove={(beneficiary) => openDialog("remove", beneficiary)} />}
+        {(dialog?.mode === "new" || dialog?.mode === "edit") &&
+          <BeneficiaryDialog beneficiary={dialog.mode === "edit" ? dialog.beneficiary : undefined}
+            onClose={() => setDialog(null)} onSaved={applySaved} />}
+        {dialog?.mode === "remove" && <RemoveBeneficiaryDialog id={dialog.beneficiary.id} name={dialog.beneficiary.name}
+          onClose={() => setDialog(null)} onRemoved={() => {
+            if (id) router.replace("/destinations/beneficiaries");
+            else {
+              setPage((previous) => previous.status === "ready" ? {
+                ...previous,
+                beneficiaries: previous.beneficiaries.filter((item) => item.id !== dialog.beneficiary.id),
+              } : previous);
+              setNotice("Beneficiary removed.");
+            }
+          }} />}
       </main>
     </div>
   );
