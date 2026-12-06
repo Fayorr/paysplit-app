@@ -1,13 +1,9 @@
 import { profileInputSchema, type ProfileBasics, type ProfileOverview } from "@paysplit/contracts/profile";
-import type { Request, RequestHandler } from "express";
-
 import { withBody } from "../../middleware/request-body.js";
-import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
+import type { VerifiedRequestHandler, VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import * as profiles from "./profile.service.js";
 
-export const getProfile: RequestHandler<
-  Record<string, string>, ProfileOverview, unknown, Request["query"], VerifiedSessionLocals
-> = async (_request, response) => {
+export const getProfile: VerifiedRequestHandler<ProfileOverview> = async (_request, response) => {
   const { account, client } = response.locals.session;
   const profile = await profiles.getProfile(client, account.id);
 

@@ -1,0 +1,112 @@
+import type { Wallet } from "@paysplit/contracts/wallets";
+import Image from "next/image";
+import Link from "next/link";
+
+import { formatNaira } from "@/lib/money/naira";
+
+import styles from "./wallets.module.css";
+
+const createdDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos",
+});
+
+const categoryIcon = {
+  Travel: "travel",
+  Emergency: "emergency",
+} as const;
+
+function WalletTarget({ amount }: { amount: number }) {
+  return (
+    <div className={styles.target}>
+      <span>Target: {formatNaira(amount)}</span><strong>0%</strong>
+      <progress max={amount} value={0} aria-label="Progress towards Wallet target" />
+    </div>
+  );
+}
+
+function WalletCard({ wallet }: { wallet: Wallet }) {
+  const icon = wallet.category === "Travel" || wallet.category === "Emergency"
+    ? categoryIcon[wallet.category]
+    : "wallet";
+
+  return (
+    <li className={styles.card} data-accent={wallet.accent}>
+      <div className={styles.cardTop}>
+        <picture className={styles.cardIcon}>
+          <source media="(max-width: 650px)" srcSet={`/wallets/${icon}-mobile.svg`} />
+          <Image src={`/wallets/${icon}.svg`} width={37} height={37} alt="" />
+        </picture>
+        <div className={styles.cardName}><h3>{wallet.name}</h3><p>{wallet.category}</p></div>
+        <span className={styles.balance} aria-label="Available balance is zero naira">{formatNaira(0)}</span>
+      </div>
+      {wallet.targetAmountMinor !== null && <WalletTarget amount={wallet.targetAmountMinor} />}
+      <div className={styles.cardFooter}>
+        <time dateTime={wallet.createdAt}>Created: {createdDate.format(new Date(wallet.createdAt))}</time>
+        <Link href={`/destinations/wallets/${wallet.id}`} aria-label={`View ${wallet.name} Wallet`}>
+          View wallet <Image src="/wallets/view.svg" width={14} height={14} alt="" />
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+function WalletActivity({ current = false }: { current?: boolean }) {
+  return (
+    <section className={styles.activity}>
+      <h2>{current ? "Wallet Transaction History" : "All Wallet Activity"}</h2>
+      <p>No salary allocations yet.</p>
+    </section>
+  );
+}
+
+export function WalletCollection({ wallets, create }: { wallets: Wallet[]; create: () => void }) {
+  return (
+    <section className={styles.collection} aria-labelledby="wallets-heading">
+      <h2 className={styles.tab} id="wallets-heading">Wallets</h2>
+      <button className={`${styles.primary} ${styles.add}`} type="button" onClick={create}>
+        <picture>
+          <source media="(max-width: 650px)" srcSet="/wallets/plus-mobile.svg" />
+          <Image src="/wallets/plus.svg" width={16} height={16} alt="" />
+        </picture>
+        Create Wallet
+      </button>
+      {wallets.length ? (
+        <ul className={styles.cards}>{wallets.map((wallet) => <WalletCard key={wallet.id} wallet={wallet} />)}</ul>
+      ) : (
+        <div className={styles.empty}>
+          <h3>No Wallets yet</h3>
+          <p>Create a Wallet for something you want to set aside money for.</p>
+        </div>
+      )}
+      <WalletActivity />
+    </section>
+  );
+}
+
+export function WalletDetails({ wallet, edit }: { wallet: Wallet; edit: () => void }) {
+  return (
+    <section className={styles.details} aria-labelledby="wallet-heading">
+      <header className={styles.detailsHeading}>
+        <div>
+          <h2 id="wallet-heading">{wallet.name}</h2>
+          <p>{wallet.category}</p>
+        </div>
+        <button className={styles.secondary} type="button" onClick={edit}>Edit Wallet</button>
+      </header>
+      {wallet.description && <p className={styles.walletDescription}>{wallet.description}</p>}
+      <div className={styles.stats}>
+        {["Available Balance", "Total Allocated", "Total Moved Back"].map((label) => (
+          <section className={styles.stat} key={label}><h3>{label}</h3><p>{formatNaira(0)}</p></section>
+        ))}
+        <section className={styles.stat}>
+          <h3>Goal Progress Target</h3>
+          {wallet.targetAmountMinor !== null ? <WalletTarget amount={wallet.targetAmountMinor} /> : <p>No target set</p>}
+        </section>
+      </div>
+      <section className={styles.linkedRule}>
+        <h3>Linked Rule</h3><p>No linked split rule.</p>
+      </section>
+      <WalletActivity current />
+    </section>
+  );
+}
