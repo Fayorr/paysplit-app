@@ -108,7 +108,7 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
   return (
     <FormDialog dialog={dialog} title={beneficiary ? "Edit Beneficiary" : "Add Beneficiary"}
       description="Save the details of a recipient." busy={action !== null} onClose={onClose}>
-      <form onSubmit={(event) => void save(event)}>
+      <form method="post" onSubmit={(event) => void save(event)}>
         <fieldset className={styles.fields} disabled={action !== null}>
           <label>Beneficiary name
             <input name="name" defaultValue={beneficiary?.name} placeholder="e.g. House rent" maxLength={80} required />
