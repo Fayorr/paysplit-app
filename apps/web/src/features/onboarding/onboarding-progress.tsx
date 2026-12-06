@@ -4,7 +4,7 @@ import styles from "./onboarding.module.css";
 
 const labels = ["Profile Basics", "Identity Verification", "Biometrics Liveness"];
 
-export function OnboardingProgress({ current }: { current: number }) {
+export function OnboardingProgress({ current, profileComplete }: { current: number; profileComplete: boolean }) {
   return (
     <>
       <aside className={styles.sidebar} aria-label="Verification steps">
@@ -15,12 +15,13 @@ export function OnboardingProgress({ current }: { current: number }) {
           {labels.map((label, index) => (
             <li key={label} aria-current={index === current ? "step" : undefined}>
               <Image
-                src={index <= current ? "/onboarding/step-current.svg" : "/onboarding/step-pending.svg"}
+                src={index === current ? "/onboarding/step-current.svg" :
+                  index === 0 && profileComplete ? "/onboarding/step-complete.svg" : "/onboarding/step-pending.svg"}
                 width={27}
                 height={27}
                 alt=""
               />
-              <span>{label}{index < current && <span className={styles.visuallyHidden}> completed</span>}</span>
+              <span>{label}{index === 0 && profileComplete && <span className={styles.visuallyHidden}> completed</span>}</span>
             </li>
           ))}
         </ol>
@@ -31,9 +32,9 @@ export function OnboardingProgress({ current }: { current: number }) {
         <summary aria-label={`Step ${current + 1} of ${labels.length}, ${labels[current]}`}>
           <span className={styles.mobileTrack} aria-hidden="true">
             {labels.map((label, index) => (
-              <span className={styles.mobileStep} data-active={index <= current} key={label}>
+              <span className={styles.mobileStep} data-active={index === current || (index === 0 && profileComplete)} key={label}>
                 <Image
-                  src={index <= current ? "/onboarding/mobile-step-current.svg" :
+                  src={index === current || (index === 0 && profileComplete) ? "/onboarding/mobile-step-current.svg" :
                     index === labels.length - 1 ? "/onboarding/mobile-step-last.svg" : "/onboarding/mobile-step-pending.svg"}
                   width={32}
                   height={32}

@@ -19,6 +19,12 @@ const compactDate = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeZone: "UTC",
 });
+const titles: Record<PaydayLocation, string> = {
+  dashboard: "Expected Next Split Run",
+  "split-rules": "Next expected split date",
+  setup: "Expected Payday Day of Month",
+  settings: "Expected Payday Day of Month",
+};
 
 export function PaydayCard({ location }: { location: PaydayLocation }) {
   const router = useRouter();
@@ -55,7 +61,7 @@ export function PaydayCard({ location }: { location: PaydayLocation }) {
   return (
     <section className={styles.card} data-location={location} aria-labelledby={titleId}>
       <div className={styles.heading}>
-        <h2 id={titleId}>{location === "dashboard" ? "Expected Next Split Run" : "Next expected split date"}</h2>
+        <h2 id={titleId}>{titles[location]}</h2>
         {state.status === "ready" && (
           <button className={styles.secondary} type="button" onClick={() => {
             setNotice("");

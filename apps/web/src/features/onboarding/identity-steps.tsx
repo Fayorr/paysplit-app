@@ -1,0 +1,105 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useState, type RefObject } from "react";
+
+import styles from "./onboarding.module.css";
+
+const methods = {
+  nigeria: ["Bank Verification Number (BVN)", "National ID (NIN)"],
+  international: ["Passport", "Driver’s Licence"],
+} as const;
+
+export function IdentityStep({ heading, showLiveness, edit }: {
+  heading: RefObject<HTMLHeadingElement | null>;
+  showLiveness: () => void;
+  edit: () => void;
+}) {
+  const [region, setRegion] = useState<keyof typeof methods>("nigeria");
+  const [method, setMethod] = useState(0);
+  const nigeria = region === "nigeria";
+
+  return (
+    <section className={styles.panel} aria-labelledby="identity-title">
+      <div className={styles.content}>
+        <div className={styles.intro}>
+          <h2 id="identity-title" tabIndex={-1} ref={heading}>Select Verification Region</h2>
+          <p>Choose the government identification method for your country.</p>
+        </div>
+        <div className={styles.identityFields}>
+          <fieldset className={styles.regionChoices}>
+            <legend className={styles.visuallyHidden}>Verification region</legend>
+            {([
+              ["nigeria", "Nigeria Identity", "BVN or NIN"],
+              ["international", "International ID", "Passport or Driver’s Licence"],
+            ] as const).map(([value, label, description]) => (
+              <label key={value}>
+                <span>{label}<small>{description}</small></span>
+                <input type="radio" name="verification-region" value={value} checked={value === region}
+                  onChange={() => { setRegion(value); setMethod(0); }} />
+              </label>
+            ))}
+          </fieldset>
+          <div className={styles.method}>
+            <p>Select Identity Verification Method</p>
+            <div className={styles.methodControls} role="group" aria-label="Verification method">
+              {methods[region].map((label, index) => (
+                <button type="button" key={label} aria-pressed={method === index} onClick={() => setMethod(index)}>{label}</button>
+              ))}
+            </div>
+            {nigeria ? (
+              <label className={styles.identityInput}>
+                <span className={styles.visuallyHidden}>{methods[region][method]}</span>
+                <input type="text" placeholder={method === 0 ? "Enter 11-digit BVN" : "Enter 11-digit NIN"} disabled />
+              </label>
+            ) : (
+              <div className={styles.uploadPlaceholder}>
+                <Image src="/onboarding/upload.svg" alt="" width={20} height={20} />
+                <span>Upload {method === 0 ? "passport" : "driver’s licence"}</span>
+                <small>Document uploads are unavailable</small>
+              </div>
+            )}
+            <p className={styles.unavailable}>Identity verification is currently unavailable. Your profile is saved.</p>
+          </div>
+        </div>
+      </div>
+      <div className={styles.identityActions}>
+        <button className={styles.action} type="button" disabled>
+          {nigeria ? (method === 0 ? "Verify BVN" : "Verify NIN") : "Submit for verification"}
+        </button>
+        <div>
+          <button type="button" onClick={edit}>Edit profile details</button>
+          <button type="button" onClick={showLiveness}>Preview liveness step</button>
+          <Link href="/dashboard">Back to dashboard</Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function LivenessPreview({ heading, back }: { heading: RefObject<HTMLHeadingElement | null>; back: () => void }) {
+  return (
+    <section className={styles.panel} aria-labelledby="identity-title">
+      <div className={styles.content}>
+        <div className={styles.intro}>
+          <h2 id="identity-title" tabIndex={-1} ref={heading}>Biometric Liveness Verification</h2>
+          <p>Ensure you are in good lighting. Look directly into the camera frame.</p>
+        </div>
+        <figure className={styles.livenessFigure}>
+          <div className={styles.cameraExample}>
+            <Image className={styles.cameraBackground} src="/onboarding/liveness-background.png" alt="" fill sizes="(max-width: 700px) 100vw, 50vw" />
+            <div className={styles.cameraOval}>
+              <Image src="/onboarding/liveness-portrait.png" alt="Example selfie positioned inside the oval" fill sizes="260px" />
+            </div>
+          </div>
+          <figcaption>Example only. The camera will be available after identity verification.</figcaption>
+        </figure>
+      </div>
+      <div className={styles.identityActions}>
+        <button className={styles.action} type="button" disabled>Take shot</button>
+        <div><button type="button" onClick={back}>Back to identity verification</button></div>
+      </div>
+    </section>
+  );
+}
