@@ -1,4 +1,5 @@
 import {
+  splitPreviewInputSchema,
   walletSplitSettingsSchema,
   type BeneficiaryRuleContext,
   type SplitDestination,
@@ -14,6 +15,13 @@ import * as rules from "./split-rule.service.js";
 export const overview: VerifiedRequestHandler<SplitRulesOverview> = async (_request, response) => {
   response.json(await rules.overview(response.locals.session));
 };
+
+export const preview = withBody<{ amountMinor: number }, VerifiedSessionLocals>(
+  splitPreviewInputSchema,
+  async ({ amountMinor }, _request, response) => {
+    response.json(await rules.preview(response.locals.session, amountMinor));
+  },
+);
 
 export const getWalletRule: VerifiedRequestHandler<WalletRuleContext> = async (request, response) => {
   response.json(await rules.walletRule(response.locals.session, request.params.id));
