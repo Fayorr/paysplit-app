@@ -132,7 +132,7 @@ export function ProfileOnboarding() {
                   <Link className={styles.action} href="/dashboard">Back to dashboard</Link>
                 </section>
               ) : (
-                <form className={styles.panel} onSubmit={submit} aria-labelledby="profile-title">
+                <form className={styles.panel} method="post" onSubmit={submit} aria-labelledby="profile-title">
                   <div className={styles.content}>
                     <div className={styles.intro}>
                       <h2 id="profile-title">Profile Basics</h2>

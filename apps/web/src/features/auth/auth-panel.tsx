@@ -164,7 +164,7 @@ export function AuthPanel({ mode }: { mode: AuthPage }) {
           </div>
         </header>
 
-        <form onSubmit={submit}>
+        <form method="post" onSubmit={submit}>
           <div className={`${styles.fields} ${needsCode ? styles.verification : ""}`}>
             {mode === "sign-up" && (
               <div className={styles.nameFields}>

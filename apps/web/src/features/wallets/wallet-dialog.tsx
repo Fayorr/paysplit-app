@@ -85,7 +85,7 @@ export function WalletDialog({
 
   return (
     <FormDialog dialog={dialog} title={wallet ? "Edit Wallet" : "Create New Wallet"} busy={saving} onClose={onClose}>
-      <form onSubmit={submit}>
+      <form method="post" onSubmit={submit}>
         <div className={styles.formFields}>
           <label>
             Wallet Name
