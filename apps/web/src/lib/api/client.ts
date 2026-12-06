@@ -12,7 +12,7 @@ export class ApiRequestError extends Error {
 
 export async function apiRequest<T>(
   path: string,
-  options: { body?: object; method?: "POST" | "PUT"; signal?: AbortSignal } = {},
+  options: { body?: object; method?: "POST" | "PUT" | "DELETE"; signal?: AbortSignal } = {},
 ): Promise<T> {
   const { body, method, ...request } = options;
   const response = await fetch(`/api/${path}`, {

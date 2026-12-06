@@ -3,6 +3,7 @@ import type { Wallet } from "@paysplit/contracts/wallets";
 import Image from "next/image";
 import Link from "next/link";
 
+import { DestinationTabs } from "@/components/destination-tabs";
 import { formatNaira } from "@/lib/money/naira";
 import { formatAllocation } from "@/lib/money/split-allocation";
 
@@ -63,8 +64,8 @@ function WalletActivity({ current = false }: { current?: boolean }) {
 
 export function WalletCollection({ wallets, create }: { wallets: Wallet[]; create: () => void }) {
   return (
-    <section className={styles.collection} aria-labelledby="wallets-heading">
-      <h2 className={styles.tab} id="wallets-heading">Wallets</h2>
+    <section className={styles.collection} aria-label="Wallets">
+      <DestinationTabs current="wallets" />
       <button className={`${styles.primary} ${styles.add}`} type="button" onClick={create}>
         <picture>
           <source media="(max-width: 650px)" srcSet="/wallets/plus-mobile.svg" />
