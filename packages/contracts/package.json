@@ -10,6 +10,10 @@
     "./profile": {
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"
+    },
+    "./wallets": {
+      "types": "./dist/wallets.d.ts",
+      "default": "./dist/wallets.js"
     }
   },
   "scripts": {
