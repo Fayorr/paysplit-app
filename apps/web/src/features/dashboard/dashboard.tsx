@@ -1,93 +1,162 @@
 "use client";
 
+import "@fontsource-variable/arimo";
+import type { Wallet } from "@paysplit/contracts/wallets";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { CustomerActions } from "@/components/customer-actions";
+import { CustomerHeader } from "@/components/customer-header";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
-import { authRequest } from "@/lib/api/auth";
+import { WalletDialog } from "@/features/wallets/wallet-dialog";
 import { ApiRequestError } from "@/lib/api/client";
 import { getProfileOverview } from "@/lib/api/profile";
-import type { DashboardSession } from "@/types/pages/dashboard";
+import { getSplitRules } from "@/lib/api/split-rules";
+import { getWallets } from "@/lib/api/wallets";
+import type { DashboardOverview, DashboardSession } from "@/types/pages/dashboard";
+
+import { CashFlowChart, SalaryPartition } from "./dashboard-charts";
+import { RecentActivity, WalletSummary } from "./dashboard-activity";
+import styles from "./dashboard.module.css";
+
+const lagosDate = new Intl.DateTimeFormat("en-NG", { dateStyle: "full", timeZone: "Africa/Lagos" });
+const lagosHour = new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" });
 
 export function Dashboard() {
   const router = useRouter();
   const [session, setSession] = useState<DashboardSession>({ state: "loading" });
-  const [signOutError, setSignOutError] = useState("");
-  const [signingOut, setSigningOut] = useState(false);
+  const [data, setData] = useState<DashboardOverview>({ state: "loading" });
+  const [createWallet, setCreateWallet] = useState(false);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    const controller = new AbortController();
+    const request = new AbortController();
+    const { signal } = request;
 
-    getProfileOverview(controller.signal).then(
-      (overview) => setSession({ state: "ready", overview }),
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
+    async function load() {
+      try {
+        const overview = await getProfileOverview(signal);
+        if (signal.aborted) return;
+        setSession({ state: "ready", overview });
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ApiRequestError && [401, 403].includes(error.status)) router.replace("/sign-in");
+        else setSession({ state: "error", message: "Could not load your account. Refresh to try again." });
+        return;
+      }
 
-        if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
-          router.replace("/sign-in");
-        } else {
-          setSession({ state: "error", message: "Could not load your account. Refresh to try again." });
-        }
-      },
-    );
+      try {
+        const [wallets, splits] = await Promise.all([getWallets(signal), getSplitRules(signal)]);
+        if (!signal.aborted) setData({ state: "ready", wallets, splits });
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ApiRequestError && [401, 403].includes(error.status)) router.replace("/sign-in");
+        else setData({ state: "error" });
+      }
+    }
 
-    return () => controller.abort();
+    void load();
+    return () => request.abort();
   }, [router]);
 
-  async function signOut() {
-    setSigningOut(true);
-    setSignOutError("");
-
-    try {
-      await authRequest<void>("sign-out", { method: "POST" });
-      router.replace("/sign-in");
-    } catch {
-      setSignOutError("Could not sign out. Try again.");
-      setSigningOut(false);
-    }
+  function onWalletSaved(wallet: Wallet, startRule: boolean) {
+    setData((current) => current.state === "ready"
+      ? { ...current, wallets: [wallet, ...current.wallets.filter((item) => item.id !== wallet.id)] }
+      : current);
+    setNotice("Wallet created.");
+    setCreateWallet(false);
+    if (startRule) router.push(`/split-rules/wallets/${wallet.id}`);
   }
 
-  return (
-    <>
-      <header className="site-header">
-        <span className="site-brand">
-          <Image src="/auth/auth-mark.svg" alt="" width={30} height={30} />
-          PaySplit
-        </span>
-        {session.state === "ready" && (
-          <nav className="account-actions" aria-label="Account">
-            <Link className="site-action" href="/destinations">Destinations</Link>
-            <Link className="site-action" href="/split-rules">Split Rules</Link>
-            <button className="site-action" type="button" disabled={signingOut} onClick={() => void signOut()}>
-              {signingOut ? "Signing out…" : "Sign out"}
-            </button>
-          </nav>
-        )}
-      </header>
+  const overview = session.state === "ready" ? session.overview : null;
+  const wallets = data.state === "ready" ? data.wallets : [];
+  const draftRules = data.state === "ready" ? data.splits.rules.length + data.splits.beneficiaryRules.length : null;
+  const now = new Date();
+  const hour = Number(lagosHour.format(now));
+  const greeting = hour < 12 ? "Good Morning" : hour < 18 ? "Good Afternoon" : "Good Evening";
 
-      <main className="account-home">
-        {session.state === "loading" && <p role="status">Loading your account…</p>}
-        {session.state === "error" && <p role="alert">{session.message}</p>}
-        {session.state === "ready" && (
+  return (
+    <div className={styles.screen}>
+      <CustomerHeader current="/dashboard" actions={overview && <CustomerActions account={overview.account} />} />
+      <main>
+        <header className={styles.hero}>
+          <div className={styles.greeting}>
+            <h1>{overview?.account.firstName ? `${greeting}, ${overview.account.firstName}!` : "Dashboard"}</h1>
+            <time>{lagosDate.format(now)}</time>
+          </div>
+          <div className={styles.notification}>
+            <div className={styles.notificationHeader}>
+              <span><Image src="/dashboard/bell-white.svg" width={14} height={14} alt="" /> Notification</span>
+              <Link href="/onboarding">View <Image src="/dashboard/arrow-blue.svg" width={18} height={18} alt="" /></Link>
+            </div>
+            <p>{overview?.profile ? "Continue your identity verification to complete onboarding."
+              : "Welcome to PaySplit. Your next step is to complete onboarding."}</p>
+          </div>
+          <div className={styles.heroActions}>
+            <button className={styles.primary} type="button" onClick={() => setCreateWallet(true)} disabled={data.state !== "ready"}>
+              <Image src="/dashboard/create.svg" width={16} height={16} alt="" /> Create Wallet
+            </button>
+          </div>
+        </header>
+
+        {session.state === "loading" && <p className={styles.status} role="status">Loading your account…</p>}
+        {session.state === "error" && <p className={styles.status} role="alert">{session.message}</p>}
+        {overview && (
           <>
-            <h1>{session.overview.account.firstName ? `Welcome, ${session.overview.account.firstName}` : "Welcome to PaySplit"}</h1>
-            <div className="dashboard-panels">
-              <section className="account-verification" aria-label="Account verification">
-                <p>Email verified</p>
-                <h2>Identity verification required</h2>
-                <p>Verify your identity before receiving salary or activating split rules.</p>
-                <Link className="site-action" href="/onboarding">
-                  {session.overview.profile ? "Continue verification" : "Complete profile"}
-                </Link>
+            <section className={styles.onboarding} aria-labelledby="dashboard-setup">
+              <div className={styles.onboardingCopy}>
+                <span className={styles.onboardingImage}>
+                  <Image src="/onboarding/profile.png" width={64} height={64} alt="" />
+                </span>
+                <div>
+                  <h2 id="dashboard-setup">Complete Onboarding</h2>
+                  <p>Verify your account to prepare for salary deposits and splits.</p>
+                </div>
+              </div>
+              <Link href="/onboarding" className={styles.primary}>
+                Complete Onboarding <Image src="/landing/start-arrow.svg" width={16} height={16} alt="" />
+              </Link>
+            </section>
+
+            <div className={styles.overview}>
+              <section className={styles.balance} aria-labelledby="salary-balance">
+                <h2 id="salary-balance">Salary Account Balance</h2>
+                <strong>₦0.00</strong>
+                <p>Salary account pending</p>
+              </section>
+              <section className={styles.stat} aria-labelledby="split-allocation">
+                <h2 id="split-allocation"><Link href="/split-rules">Split Allocation
+                  <Image src="/dashboard/arrow.svg" width={24} height={24} alt="" /></Link></h2>
+                <strong>₦0.00</strong>
+                <p>{draftRules === null ? "Draft rules unavailable" : draftRules === 1 ? "1 draft rule" : `${draftRules} draft rules`}</p>
+              </section>
+              <section className={styles.stat} aria-labelledby="wallet-total">
+                <h2 id="wallet-total"><Link href="/destinations">Total in Wallets
+                  <Image src="/dashboard/arrow.svg" width={24} height={24} alt="" /></Link></h2>
+                <strong>₦0.00</strong>
+                <p>{data.state === "ready" ? `${wallets.length} ${wallets.length === 1 ? "Wallet" : "Wallets"}` : "Wallets unavailable"}</p>
               </section>
               <PaydayCard location="dashboard" />
             </div>
+            {data.state === "error" && <p className={styles.status} role="alert">Could not load Wallets or Split Rules. Refresh to try again.</p>}
+            {notice && <p className={styles.status} role="status">{notice}</p>}
+
+            <div className={styles.insights}>
+              <CashFlowChart now={now} />
+              <SalaryPartition />
+              <RecentActivity />
+              <WalletSummary wallets={wallets} loading={data.state === "loading"} unavailable={data.state === "error"}
+                create={() => setCreateWallet(true)} />
+            </div>
           </>
         )}
-        {signOutError && <p role="alert">{signOutError}</p>}
       </main>
-    </>
+      {createWallet && (
+        <WalletDialog onClose={() => setCreateWallet(false)} onSaved={onWalletSaved}
+          onSessionExpired={() => router.replace("/sign-in")} />
+      )}
+    </div>
   );
 }

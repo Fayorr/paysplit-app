@@ -15,6 +15,10 @@ const dateFormatter = new Intl.DateTimeFormat("en-NG", {
   dateStyle: "long",
   timeZone: "UTC",
 });
+const compactDate = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
 
 export function PaydayCard({ location }: { location: PaydayLocation }) {
   const router = useRouter();
@@ -49,9 +53,9 @@ export function PaydayCard({ location }: { location: PaydayLocation }) {
   }
 
   return (
-    <section className={styles.card} aria-labelledby={titleId}>
+    <section className={styles.card} data-location={location} aria-labelledby={titleId}>
       <div className={styles.heading}>
-        <h2 id={titleId}>{location === "dashboard" ? "Next expected salary date" : "Next expected split date"}</h2>
+        <h2 id={titleId}>{location === "dashboard" ? "Expected Next Split Run" : "Next expected split date"}</h2>
         {state.status === "ready" && (
           <button className={styles.secondary} type="button" onClick={() => {
             setNotice("");
@@ -74,7 +78,7 @@ export function PaydayCard({ location }: { location: PaydayLocation }) {
       {state.status === "ready" && (payday ? (
         <>
           <time className={styles.date} dateTime={payday.nextDate}>
-            {dateFormatter.format(new Date(payday.nextDate))}
+            {(location === "dashboard" ? compactDate : dateFormatter).format(new Date(payday.nextDate))}
           </time>
           <p>{payday.currentMonthPaydayReached
             ? "Awaiting this month’s salary confirmation."
@@ -82,7 +86,10 @@ export function PaydayCard({ location }: { location: PaydayLocation }) {
           </p>
         </>
       ) : (
-        <p>Choose the day you usually get paid to see an estimate.</p>
+        <>
+          {location === "dashboard" && <span className={styles.date} aria-hidden="true">—</span>}
+          <p>Choose the day you usually get paid to see an estimate.</p>
+        </>
       ))}
       <p className={styles.notice} role="status">{notice}</p>
       {showEditor && (
