@@ -1,0 +1,284 @@
+.screen {
+  display: grid;
+  min-height: 100svh;
+  padding: 24px 20px 40px;
+  place-items: center;
+  background: #3d3f41;
+}
+
+.panel {
+  position: relative;
+  width: min(100%, 540px);
+  overflow: hidden;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 20px 24px -4px #1018281a, 0 8px 8px -4px #1018280a;
+}
+
+.header {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px 24px 20px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.header h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 28px;
+  color: #000;
+}
+
+.header p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: #475467;
+}
+
+.close, .eye {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+}
+
+.fields {
+  display: grid;
+  gap: 16px;
+  padding: 0 24px 32px;
+}
+
+.nameFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: #344054;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.input {
+  width: 100%;
+  height: 60px;
+  padding: 10px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+  background: white;
+  color: #101828;
+  box-shadow: 0 1px 2px #1018280d;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.input::placeholder {
+  color: #667085;
+}
+
+.passwordField {
+  position: relative;
+}
+
+.passwordField .input {
+  padding-right: 54px;
+}
+
+.eye {
+  position: absolute;
+  inset: 8px 6px auto auto;
+  width: 40px;
+  height: 44px;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  color: #344054;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.options input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #2fa4e7;
+}
+
+.options a {
+  color: #1885c6;
+  text-decoration: none;
+}
+
+.options a:hover {
+  text-decoration: underline;
+}
+
+.divider {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.actions {
+  padding: 0 24px 24px;
+  text-align: center;
+}
+
+.actions p {
+  margin: 12px 0 0;
+  color: #727272;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.actions a {
+  color: #1885c6;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.submit {
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: #2fa4e7;
+  color: white;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.submit:hover {
+  background: #1d8dce;
+}
+
+.submit:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.verification {
+  gap: 12px;
+  padding-top: 24px;
+  padding-bottom: 16px;
+}
+
+.codeField {
+  position: relative;
+  display: block;
+  width: min(100%, 408px);
+  margin-inline: auto;
+}
+
+.codeField input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: text;
+}
+
+.codeBoxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  pointer-events: none;
+}
+
+.codeBoxes span {
+  display: grid;
+  height: 60px;
+  place-items: center;
+  border: 1px solid #dde3e8;
+  border-radius: 10px;
+  color: #102d40;
+  font-family: "DM Sans Variable", sans-serif;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.codeField:focus-within [data-current="true"] {
+  border-color: #33a7f5;
+  box-shadow: 0 0 0 1px #33a7f5;
+}
+
+.resend {
+  margin: 0;
+  color: #475467;
+  text-align: center;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.resend button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.hint, .error {
+  margin: 0;
+  color: #475467;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.error {
+  color: #b42318;
+}
+
+.screenReader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .screen { padding: 16px 12px; }
+  .header, .fields, .actions { padding-inline: 18px; }
+  .nameFields, .codeBoxes { gap: 8px; }
+  .codeBoxes span { height: 50px; }
+}

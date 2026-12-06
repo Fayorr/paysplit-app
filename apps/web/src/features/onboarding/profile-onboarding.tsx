@@ -1,0 +1,173 @@
+"use client";
+
+import { profileInputSchema } from "@paysplit/contracts/profile";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+import { ApiRequestError } from "@/lib/api/client";
+import { getProfileOverview, saveProfileBasics } from "@/lib/api/profile";
+import type { OnboardingState } from "@/types/pages/onboarding";
+
+import { OnboardingProgress } from "./onboarding-progress";
+import styles from "./onboarding.module.css";
+
+export function ProfileOnboarding() {
+  const router = useRouter();
+  const [state, setState] = useState<OnboardingState>({ status: "loading" });
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const sectionHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    const request = new AbortController();
+
+    getProfileOverview(request.signal).then(
+      (overview) => setState({ status: "ready", overview }),
+      (cause: unknown) => {
+        if (request.signal.aborted) return;
+
+        if (cause instanceof ApiRequestError && (cause.status === 401 || cause.status === 403)) {
+          router.replace("/sign-in");
+          return;
+        }
+
+        setState({ status: "error", message: "Could not load your profile. Refresh to try again." });
+      },
+    );
+
+    return () => request.abort();
+  }, [router]);
+
+  const overview = state.status === "ready" ? state.overview : null;
+  const profile = overview?.profile;
+  const showIdentity = Boolean(profile && !editing);
+
+  useEffect(() => {
+    if (showIdentity) sectionHeading.current?.focus();
+  }, [showIdentity]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!overview || saving) return;
+
+    const form = new FormData(event.currentTarget);
+    const input = profileInputSchema.safeParse({
+      country: form.get("country"),
+      phoneNumber: form.get("phoneNumber"),
+    });
+
+    if (!input.success) {
+      setError(input.error.issues[0]?.message ?? "Check your profile details and try again.");
+      return;
+    }
+
+    setError("");
+    setSaving(true);
+
+    try {
+      const savedProfile = await saveProfileBasics(input.data);
+      setState({ status: "ready", overview: { ...overview, profile: savedProfile } });
+      setEditing(false);
+    } catch (cause) {
+      if (cause instanceof ApiRequestError && (cause.status === 401 || cause.status === 403)) {
+        router.replace("/sign-in");
+        return;
+      }
+      setError(cause instanceof ApiRequestError ? cause.message : "Could not save your profile. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className={styles.screen}>
+      <header className={styles.header}>
+        <Link href="/dashboard" className={styles.brand}>
+          <Image src="/onboarding/brand.svg" width={30} height={30} alt="" /> PaySplit
+        </Link>
+        <nav aria-label="Main navigation">
+          <Link className={styles.activeNav} href="/dashboard">Dashboard</Link>
+        </nav>
+        {overview?.account.firstName && (
+          <span className={styles.account}>
+            <span aria-hidden="true">{overview.account.firstName.slice(0, 1).toLocaleUpperCase("en-NG")}</span>
+            {overview.account.firstName}
+          </span>
+        )}
+      </header>
+      <main className={styles.main}>
+        <div className={styles.titleBar}>
+          <Link href="/dashboard" className={styles.mobileBack} aria-label="Back to dashboard">
+            <Image src="/onboarding/mobile-back.svg" width={24} height={24} alt="" />
+          </Link>
+          <h1><span>Complete KYC</span><span>Profile Verification</span></h1>
+          <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+            <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span>
+            <span aria-current="page">Onboarding</span>
+          </nav>
+        </div>
+
+        {state.status === "loading" && <p role="status">Loading your profile…</p>}
+        {state.status === "error" && <p role="alert">{state.message}</p>}
+        {overview && (
+          <div className={styles.layout}>
+            <OnboardingProgress current={showIdentity ? 1 : 0} />
+            <div className={styles.workspace}>
+              <div className={styles.toolbar}>
+                <button type="button" disabled={!showIdentity} onClick={() => setEditing(true)}>
+                  <Image src="/onboarding/previous.svg" width={18} height={18} alt="" /> Previous
+                </button>
+                <Link href="/dashboard">Skip step <Image src="/onboarding/skip.svg" width={18} height={18} alt="" /></Link>
+              </div>
+              {showIdentity ? (
+                <section className={styles.panel} aria-labelledby="identity-title">
+                  <div className={styles.intro}>
+                    <h2 id="identity-title" tabIndex={-1} ref={sectionHeading}>Identity Verification</h2>
+                    <p>Your profile is saved. Identity verification is currently unavailable. You can return to your dashboard and continue later.</p>
+                    <button className={styles.edit} type="button" onClick={() => setEditing(true)}>Edit profile details</button>
+                  </div>
+                  <Link className={styles.action} href="/dashboard">Back to dashboard</Link>
+                </section>
+              ) : (
+                <form className={styles.panel} onSubmit={submit} aria-labelledby="profile-title">
+                  <div className={styles.content}>
+                    <div className={styles.intro}>
+                      <h2 id="profile-title">Profile Basics</h2>
+                      <p>Select your operating region and default currency for salary processing.</p>
+                    </div>
+                    <div className={styles.fields}>
+                      <label>
+                        <span><span className={styles.desktopCountry}>Country</span><span className={styles.mobileCountry}>Residence Country</span></span>
+                        <span className={styles.select}>
+                          <select name="country" defaultValue={profile?.country ?? "NG"} required>
+                            <option value="NG">Nigeria</option>
+                          </select>
+                          <Image className={styles.desktopCountry} src="/onboarding/country.svg" width={24} height={24} alt="" />
+                          <Image className={styles.mobileCountry} src="/onboarding/mobile-country.svg" width={24} height={24} alt="" />
+                        </span>
+                      </label>
+                      <label className={styles.mobileField}>
+                        <span>Mobile Phone Number</span>
+                        <span className={styles.phone}>
+                          <span aria-hidden="true">+234</span>
+                          <input name="phoneNumber" type="tel" autoComplete="tel-national" placeholder="803 456 7890"
+                            defaultValue={profile?.phoneNumber.replace(/^\+234/, "")}
+                            aria-describedby={error ? "profile-error" : undefined} maxLength={32} required />
+                        </span>
+                      </label>
+                      {error && <p id="profile-error" role="alert" className={styles.error}>{error}</p>}
+                    </div>
+                  </div>
+                  <button className={styles.action} type="submit" disabled={saving}>{saving ? "Saving…" : "Continue"}</button>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
