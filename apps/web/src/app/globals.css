@@ -26,11 +26,6 @@ button, input {
   outline-offset: 3px;
 }
 
-.landing {
-  min-height: 100svh;
-  background: linear-gradient(110deg, #eef2f6 25%, #fff 39%, #eef2f6 50%, #fff 55%, #eef2f6 61%);
-}
-
 .site-header {
   display: flex;
   min-height: 78px;
@@ -57,7 +52,7 @@ button, input {
   gap: 8px;
 }
 
-.site-action, .landing-action {
+.site-action {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -70,32 +65,9 @@ button, input {
   cursor: pointer;
 }
 
-.landing-content {
-  width: min(100%, 920px);
-  margin-inline: auto;
-  padding: clamp(70px, 14vh, 140px) 20px;
-  text-align: center;
-}
-
-.landing-content h1 {
-  margin: 0;
-  font-size: clamp(42px, 7.5vw, 88px);
-  font-weight: 300;
-  line-height: 1.02;
-  letter-spacing: -.06em;
-  text-wrap: balance;
-}
-
-.landing-content p, .account-verification p {
+.account-verification p {
   color: #475467;
   line-height: 1.55;
-}
-
-.landing-action {
-  margin-top: 16px;
-  border-color: #171918;
-  background: #171918;
-  color: white;
 }
 
 .account-home {

@@ -63,7 +63,7 @@ const copy = {
 
 const pendingEmailKey = "paysplit:auth-email";
 
-export function AuthPanel({ mode }: { mode: AuthPage }) {
+export function AuthPanel({ mode, publicPreview }: { mode: AuthPage; publicPreview: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
@@ -94,6 +94,7 @@ export function AuthPanel({ mode }: { mode: AuthPage }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (publicPreview) return;
     const fields = new FormData(event.currentTarget);
     const input = details.schema.safeParse({
       ...Object.fromEntries(fields),
@@ -160,12 +161,13 @@ export function AuthPanel({ mode }: { mode: AuthPage }) {
           </Link>
           <div>
             <h1 id="auth-title">{details.title}</h1>
-            <p>{mode === "verify-email" && email ? `We've sent a code to ${email}` : details.description}</p>
+            <p>{publicPreview ? "Account access will open when the PaySplit backend is connected."
+              : mode === "verify-email" && email ? `We've sent a code to ${email}` : details.description}</p>
           </div>
         </header>
 
         <form method="post" onSubmit={submit}>
-          <div className={`${styles.fields} ${needsCode ? styles.verification : ""}`}>
+          <fieldset className={`${styles.fields} ${needsCode ? styles.verification : ""}`} disabled={publicPreview}>
             {mode === "sign-up" && (
               <div className={styles.nameFields}>
                 <Field label="First Name" name="firstName" placeholder="Enter first name" autoComplete="given-name" required maxLength={100} />
@@ -204,13 +206,13 @@ export function AuthPanel({ mode }: { mode: AuthPage }) {
             )}
 
             {feedback && <p role={failed ? "alert" : "status"} className={failed ? styles.error : styles.hint}>{feedback}</p>}
-          </div>
+          </fieldset>
 
           {!needsCode && (
             <Image className={styles.divider} src="/auth/divider.svg" width={540} height={25} alt="" />
           )}
           <div className={`${styles.actions} ${needsCode ? styles.codeActions : ""}`}>
-            <button className={styles.submit} disabled={pending}>{pending ? "Please wait…" : details.action}</button>
+            <button className={styles.submit} disabled={pending || publicPreview}>{pending ? "Please wait…" : details.action}</button>
             {"footer" in details && (
               <p>{details.footer} <Link href={details.href}>{details.link}</Link></p>
             )}
