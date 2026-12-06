@@ -1,6 +1,6 @@
-import type { Account } from "@paysplit/contracts/auth";
+import type { ProfileOverview } from "@paysplit/contracts/profile";
 
 export type DashboardSession =
   | { state: "loading" }
-  | { state: "ready"; account: Account }
+  | { state: "ready"; overview: ProfileOverview }
   | { state: "error"; message: string };
