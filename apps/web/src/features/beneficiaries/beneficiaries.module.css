@@ -1,0 +1,157 @@
+.screen { min-height: 100svh; background: #f8fbfd; }
+.main { width: min(calc(100% - 40px), 1400px); margin-inline: auto; padding-bottom: 24px; }
+.heading { padding: 20px 16px; }
+.heading h1 { margin: 0; font-size: 24px; font-weight: 400; line-height: 32px; }
+
+.heading nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  color: #667085;
+  font-size: 14px;
+}
+
+.heading a { color: #0873b4; text-decoration: none; }
+.heading a:hover, .card a:hover { text-decoration: underline; }
+.feedback, .notice { margin: 0 16px 12px; }
+.notice:empty { margin: 0; }
+
+.panel {
+  display: grid;
+  gap: 20px;
+  padding: 15px;
+  border: 1px solid #e4e4e4;
+  border-radius: 32px;
+  background: #fff;
+}
+
+.row, .bankConfirmation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.primary, .secondary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #2fa4e7;
+  color: #0a2638;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary:hover { background: #59b9ed; }
+.primary:disabled, .secondary:disabled { opacity: .6; cursor: default; }
+.secondary { border-color: #d0d5dd; background: white; color: #344054; font-weight: 500; }
+.secondary:hover { background: #f7fafc; }
+.remove, .error { color: #b42318; }
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: clamp(16px, 2vw, 26px);
+  border-radius: 20px;
+  background: linear-gradient(#eaf6ff, #f8fbfd);
+  overflow-wrap: anywhere;
+}
+
+.cardHeading, .detailActions { display: flex; align-items: center; gap: 12px; }
+.detailActions { flex-wrap: wrap; }
+.cardHeading h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.cardHeading p, .card p, .empty p, .activity p, .bankConfirmation p { margin: 0; color: #475467; font-size: 14px; }
+.card a { display: inline-flex; align-items: center; gap: 8px; width: fit-content; font-size: 13px; font-weight: 600; text-decoration: none; }
+
+.icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border-radius: 10px;
+  background: #f1f1f1;
+}
+
+.empty, .activity {
+  display: grid;
+  gap: 8px;
+  padding: 24px;
+  border: 1px solid #e4e4e4;
+  border-radius: 22px;
+  background: #f7fbfd;
+}
+
+.empty { min-height: 160px; place-content: center; text-align: center; }
+.empty h2, .activity h3 { margin: 0; font-size: 17px; font-weight: 500; }
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.details > div { display: grid; align-content: start; gap: 12px; padding: 20px; border-radius: 16px; background: #eaf6ff; }
+.details dt { font-size: 14px; color: #475467; }
+.details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 12px 24px 22px;
+  border: 0;
+}
+
+.fields label { display: grid; align-content: start; gap: 6px; color: #344054; font-size: 14px; font-weight: 500; }
+.fields p { margin: 0; font-size: 14px; line-height: 20px; }
+.fields .secondary { margin-top: 4px; }
+.full { grid-column: 1 / -1; }
+.select { position: relative; display: block; }
+
+.fields input, .fields select {
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+  background: #fff;
+  color: #101828;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  box-shadow: 0 1px 2px #1018280d;
+}
+
+.fields select { appearance: none; padding-right: 46px; }
+.select img { position: absolute; inset: calc(50% - 12px) 14px auto auto; pointer-events: none; }
+.bankConfirmation { padding: 8px 12px; border-radius: 12px; background: #f8fafc; overflow-wrap: anywhere; }
+.bankConfirmation > div { min-width: 0; }
+
+@media (max-width: 650px) {
+  .main { width: calc(100% - 24px); }
+  .panel { padding: 12px; border-radius: 22px; }
+  .fields { grid-template-columns: 1fr; padding-inline: 18px; }
+}
