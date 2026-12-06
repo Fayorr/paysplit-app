@@ -6,6 +6,7 @@ import styles from "./customer-header.module.css";
 
 const sections = [
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/transactions", label: "Transactions" },
   { href: "/destinations", label: "Destination" },
   { href: "/split-rules", label: "Split Rules" },
 ] as const;
