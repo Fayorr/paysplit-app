@@ -8,10 +8,6 @@ export function listBeneficiaries(signal: AbortSignal) {
   return apiRequest<Beneficiary[]>("beneficiaries", { signal });
 }
 
-export function getBeneficiary(id: string, signal: AbortSignal) {
-  return apiRequest<Beneficiary>(`beneficiaries/${id}`, { signal });
-}
-
 export function listBanks(signal: AbortSignal) {
   return apiRequest<Bank[]>("beneficiaries/banks", { signal });
 }

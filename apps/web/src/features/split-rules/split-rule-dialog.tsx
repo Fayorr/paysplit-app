@@ -1,23 +1,30 @@
 "use client";
 
 import {
+  splitDestination,
   splitPriorities,
   walletSplitSettingsSchema,
+  type SplitDestination,
+  type SplitRule,
   type SplitRulesOverview,
-  type WalletSplitRule,
 } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
 import { useRef, useState, type FormEvent } from "react";
 
 import { FormDialog, FormDialogActions } from "@/components/forms/form-dialog";
 import { ApiRequestError } from "@/lib/api/client";
-import { saveWalletRule } from "@/lib/api/split-rules";
+import { removeSplitRule, saveSplitRule } from "@/lib/api/split-rules";
 import { formatNairaInput, parseNairaInput } from "@/lib/money/naira";
 import { parseBasisPoints } from "@/lib/money/split-allocation";
 
 import styles from "./split-rules.module.css";
 
-function ruleFields(rule?: WalletSplitRule) {
+const destinationKinds = [
+  { kind: "wallet", label: "Move to Wallet", description: "Internal savings", icon: "/split-rules/wallet.svg" },
+  { kind: "beneficiary", label: "Send to Beneficiary", description: "External bank payout", icon: "/beneficiaries/people.svg" },
+] as const;
+
+function ruleFields(rule?: SplitRule) {
   const allocation = rule?.allocation;
   return {
     name: rule?.name ?? "",
@@ -29,32 +36,45 @@ function ruleFields(rule?: WalletSplitRule) {
   };
 }
 
-export function SplitRuleDialog({ overview, initialWalletId, onClose, onSaved, onSessionExpired }: {
+export function SplitRuleDialog({ overview, initialDestination, onClose, onSaved, onRemoved, onSessionExpired }: {
   overview: SplitRulesOverview;
-  initialWalletId?: string;
+  initialDestination?: SplitDestination;
   onClose: () => void;
-  onSaved: (rule: WalletSplitRule) => void;
+  onSaved: (rule: SplitRule) => void;
+  onRemoved: (destination: SplitDestination) => void;
   onSessionExpired: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [walletId, setWalletId] = useState(initialWalletId ?? "");
-  const rule = overview.rules.find((item) => item.walletId === walletId);
+  const [destination, setDestination] = useState<SplitDestination>(
+    initialDestination ?? { kind: overview.wallets.length ? "wallet" : "beneficiary", id: "" },
+  );
+  const existingRule = (selected: SplitDestination) => selected.kind === "wallet"
+    ? overview.rules.find((item) => item.walletId === selected.id)
+    : overview.beneficiaryRules.find((item) => item.beneficiaryId === selected.id);
+  const rule = existingRule(destination);
   const [fields, setFields] = useState(() => ruleFields(rule));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const isWallet = destination.kind === "wallet";
+  const destinationLabel = isWallet ? "Wallet" : "Beneficiary";
+  const options = isWallet
+    ? overview.wallets.map(({ id, name }) => ({ id, label: name }))
+    : overview.beneficiaries.map(({ id, name, accountLastFour }) => ({ id, label: `${name} · ••••${accountLastFour}` }));
 
-  function selectWallet(id: string) {
-    const existing = overview.rules.find((item) => item.walletId === id);
+  function selectDestination(next: SplitDestination) {
+    const existing = existingRule(next);
     if (rule || existing) setFields(ruleFields(existing));
-    setWalletId(id);
+    setDestination(next);
     setError("");
+    setConfirmRemoval(false);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
-    if (!walletId) {
-      setError("Select a Wallet.");
+    if (saving || confirmRemoval) return;
+    if (!destination.id) {
+      setError(`Select a ${destinationLabel}.`);
       return;
     }
 
@@ -77,7 +97,7 @@ export function SplitRuleDialog({ overview, initialWalletId, onClose, onSaved, o
     setSaving(true);
     setError("");
     try {
-      const saved = await saveWalletRule(walletId, input.data, Boolean(rule));
+      const saved = await saveSplitRule(destination, input.data, Boolean(rule));
       dialog.current?.close();
       onSaved(saved);
     } catch (cause) {
@@ -91,9 +111,29 @@ export function SplitRuleDialog({ overview, initialWalletId, onClose, onSaved, o
     }
   }
 
+  async function remove() {
+    if (!rule || saving) return;
+    const selected = splitDestination(rule);
+    setSaving(true);
+    setError("");
+    try {
+      await removeSplitRule(selected);
+      dialog.current?.close();
+      onRemoved(selected);
+    } catch (cause) {
+      if (cause instanceof ApiRequestError && cause.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      setError(cause instanceof ApiRequestError ? cause.message : "Could not remove your draft. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <FormDialog dialog={dialog} title={rule ? "Edit Split Rule" : "Create Split Rule"}
-      description="Set how much salary to allocate to this Wallet."
+      description="Set how much salary to allocate to this destination."
       busy={saving} onClose={onClose}>
       <form method="post" onSubmit={submit}>
         <div className={styles.fields}>
@@ -114,26 +154,33 @@ export function SplitRuleDialog({ overview, initialWalletId, onClose, onSaved, o
               </span>
             </label>
           </div>
-          <div>
-            <p className={styles.fieldLabel}>Destination Type</p>
-            <div className={styles.destination}>
-              <span className={styles.destinationIcon}>
-                <Image src="/split-rules/wallet.svg" width={24} height={24} alt="" />
-              </span>
-              <span><strong>Move to Wallet</strong><span>Internal savings</span></span>
-              <Image className={styles.selected} src="/split-rules/selected.svg" width={24} height={24} alt="" />
+          <fieldset className={styles.destinationType}>
+            <legend className={styles.fieldLabel}>Destination Type</legend>
+            <div className={styles.destinationChoices}>
+              {destinationKinds.map(({ kind, label, description, icon }) => (
+                <label className={styles.destination} key={kind}>
+                  <input type="radio" name="destinationKind" value={kind} checked={destination.kind === kind} disabled={saving}
+                    onChange={() => selectDestination({ kind, id: "" })} />
+                  <span className={styles.destinationIcon}><Image src={icon} width={24} height={24} alt="" /></span>
+                  <span><strong>{label}</strong><span>{description}</span></span>
+                  <Image className={styles.selected} width={24} height={24} alt=""
+                    src={destination.kind === kind ? "/split-rules/selected.svg" : "/split-rules/unselected.svg"} />
+                </label>
+              ))}
             </div>
-          </div>
+          </fieldset>
           <label>
-            Select Wallet
+            Select {destinationLabel}
             <span className={styles.select}>
-              <select name="wallet" value={walletId} onChange={(event) => selectWallet(event.target.value)} required>
-                <option value="" disabled>Select a Wallet</option>
-                {overview.wallets.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              <select name="destination" value={destination.id} required disabled={saving}
+                onChange={(event) => selectDestination({ kind: destination.kind, id: event.target.value })}>
+                <option value="" disabled>Select a {destinationLabel}</option>
+                {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
               <Image src="/onboarding/country.svg" width={24} height={24} alt="" />
             </span>
           </label>
+          {!options.length && <p className={styles.destinationEmpty}>Add a {destinationLabel} in Destinations first.</p>}
           <fieldset className={styles.allocation}>
             <legend>Allocation Method &amp; Value</legend>
             <div className={styles.methods}>
@@ -152,10 +199,21 @@ export function SplitRuleDialog({ overview, initialWalletId, onClose, onSaved, o
               Priority 1 runs first.
             </p>
           </fieldset>
+          {confirmRemoval && <p className={styles.destinationEmpty} role="status">Remove the draft for this {destinationLabel}?</p>}
           {error && <p className={styles.error} role="alert">{error}</p>}
         </div>
         <FormDialogActions>
-          <button className={styles.primary} type="submit" disabled={saving}>{saving ? "Saving…" : "Save Draft"}</button>
+          {rule && (
+            <button className={styles.removeDraft} type="button" disabled={saving}
+              onClick={() => { if (confirmRemoval) void remove(); else setConfirmRemoval(true); }}>
+              {confirmRemoval ? "Confirm removal" : "Remove Draft"}
+            </button>
+          )}
+          {confirmRemoval
+            ? <button className={styles.primary} type="button" disabled={saving} onClick={() => setConfirmRemoval(false)}>Keep draft</button>
+            : <button className={styles.primary} type="submit" disabled={saving || !options.length}>
+              {saving ? "Saving…" : "Save Draft"}
+            </button>}
         </FormDialogActions>
       </form>
     </FormDialog>
