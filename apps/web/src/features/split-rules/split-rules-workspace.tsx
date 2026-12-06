@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { CustomerHeader } from "@/components/customer-header";
+import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { ApiRequestError } from "@/lib/api/client";
 import { getSplitRules } from "@/lib/api/split-rules";
 import { formatAllocation } from "@/lib/money/split-allocation";
@@ -89,9 +90,12 @@ export function SplitRulesWorkspace({ walletId }: { walletId?: string }) {
         {overview && walletId && !validWallet && <p className={styles.feedback} role="alert">Wallet not found.</p>}
         {overview && (
           <div className={styles.panel}>
-            <div className={styles.summary}>
-              <div><span>Saved drafts</span><strong>{overview.rules.length}</strong></div>
-              <p>Identity verification and salary account setup are required to activate a rule.</p>
+            <div className={styles.overview}>
+              <div className={styles.summary}>
+                <div><span>Saved drafts</span><strong>{overview.rules.length}</strong></div>
+                <p>Identity verification and salary account setup are required to activate a rule.</p>
+              </div>
+              <PaydayCard location="split-rules" />
             </div>
             <section className={styles.rules} aria-labelledby="drafts-title">
               <header className={styles.rulesHeader}>

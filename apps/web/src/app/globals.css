@@ -86,7 +86,7 @@ button, input {
   text-wrap: balance;
 }
 
-.landing-content p, .account-home section p {
+.landing-content p, .account-verification p {
   color: #475467;
   line-height: 1.55;
 }
@@ -102,18 +102,25 @@ button, input {
   padding: 38px clamp(20px, 4vw, 56px);
 }
 
-.account-home section {
-  max-width: 580px;
+.dashboard-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 20px;
+  max-width: 1000px;
+}
+
+.account-verification {
   padding: 22px;
   border: 1px solid #dde3e8;
   border-radius: 16px;
   background: #fff;
 }
 
-.account-home section :first-child {
+.account-verification :first-child {
   margin-top: 0;
 }
 
-.account-home section :last-child {
+.account-verification :last-child {
   margin-bottom: 0;
 }
