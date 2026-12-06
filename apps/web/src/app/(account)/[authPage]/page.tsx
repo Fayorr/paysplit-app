@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { AuthPanel } from "@/features/auth/auth-panel";
+import { AuthBackdrop } from "@/features/auth/auth-backdrop";
 import { apiOrigin } from "@/lib/api/origin";
 import type { AuthPage } from "@/types/pages/auth";
 
@@ -18,5 +19,10 @@ export default async function AccountPage({ params }: { params: Promise<{ authPa
 
   if (!mode) notFound();
 
-  return <AuthPanel key={mode} mode={mode} publicPreview={!apiOrigin} />;
+  return (
+    <>
+      <AuthBackdrop />
+      <AuthPanel key={mode} mode={mode} publicPreview={!apiOrigin} />
+    </>
+  );
 }

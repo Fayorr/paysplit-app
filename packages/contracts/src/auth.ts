@@ -21,11 +21,13 @@ function passwordsMatch(input: { password: string; confirmPassword: string }) {
 
 const passwordMismatch = { message: "Passwords must match.", path: ["confirmPassword"] };
 
-export const registrationSchema = emailSchema.extend({
+export const registrationIdentitySchema = emailSchema.extend({
   firstName: name,
   lastName: name,
-  ...passwordFields,
-}).refine(passwordsMatch, passwordMismatch);
+});
+
+export const registrationSchema = registrationIdentitySchema.extend(passwordFields).refine(passwordsMatch, passwordMismatch);
+export type RegistrationIdentity = z.output<typeof registrationIdentitySchema>;
 
 export const loginSchema = emailSchema.extend({
   password: z.string().min(1, "Enter your password.").max(72),
