@@ -7,8 +7,9 @@ import {
   type Wallet,
 } from "@paysplit/contracts/wallets";
 import Image from "next/image";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
+import { FormDialog, FormDialogActions } from "@/components/forms/form-dialog";
 import { ApiRequestError } from "@/lib/api/client";
 import { createWallet, updateWallet } from "@/lib/api/wallets";
 import { formatNairaInput, parseNairaInput } from "@/lib/money/naira";
@@ -23,7 +24,7 @@ export function WalletDialog({
 }: {
   wallet?: Wallet;
   onClose: () => void;
-  onSaved: (wallet: Wallet) => void;
+  onSaved: (wallet: Wallet, startRule: boolean) => void;
   onSessionExpired: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -33,15 +34,13 @@ export function WalletDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
 
     const data = new FormData(event.currentTarget);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const startRule = !wallet && submitter instanceof HTMLButtonElement && submitter.value === "create-rule";
     let targetAmountMinor: number | null;
     try {
       targetAmountMinor = parseNairaInput(String(data.get("targetAmount") ?? ""));
@@ -72,7 +71,7 @@ export function WalletDialog({
         : await createWallet({ id: walletId.current, ...settings.data });
 
       dialog.current?.close();
-      onSaved(saved);
+      onSaved(saved, startRule);
     } catch (cause) {
       if (cause instanceof ApiRequestError && cause.status === 401) {
         onSessionExpired();
@@ -85,20 +84,7 @@ export function WalletDialog({
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className={styles.dialog}
-      aria-labelledby="wallet-dialog-title"
-      onClose={onClose}
-      onCancel={(event) => { if (saving) event.preventDefault(); }}
-    >
-      <header className={styles.dialogHeader}>
-        <h2 id="wallet-dialog-title">{wallet ? "Edit Wallet" : "Create New Wallet"}</h2>
-        <button className={styles.dialogClose} type="button" aria-label="Close"
-          disabled={saving} onClick={() => dialog.current?.close()}>
-          <Image src="/auth/close.svg" width={24} height={24} alt="" />
-        </button>
-      </header>
+    <FormDialog dialog={dialog} title={wallet ? "Edit Wallet" : "Create New Wallet"} busy={saving} onClose={onClose}>
       <form onSubmit={submit}>
         <div className={styles.formFields}>
           <label>
@@ -147,12 +133,22 @@ export function WalletDialog({
           </label>
           {error && <p className={styles.formError} role="alert">{error}</p>}
         </div>
-        <Image className={styles.divider} src="/wallets/dialog-divider.svg" width={678} height={25} alt="" />
-        <div className={styles.dialogActions}>
-          <button className={styles.secondary} type="button" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</button>
-          <button className={styles.primary} type="submit" disabled={saving}>{saving ? "Saving…" : "Save Wallet"}</button>
-        </div>
+        <FormDialogActions>
+          {wallet ? (
+            <>
+              <button className={styles.secondary} type="button" disabled={saving} onClick={() => dialog.current?.close()}>Cancel</button>
+              <button className={styles.primary} type="submit" disabled={saving}>{saving ? "Saving…" : "Save Wallet"}</button>
+            </>
+          ) : (
+            <>
+              <button className={styles.secondary} type="submit" disabled={saving}>Save Wallet</button>
+              <button className={styles.primary} type="submit" value="create-rule" disabled={saving}>
+                {saving ? "Saving…" : "Save & Create Rule"}
+              </button>
+            </>
+          )}
+        </FormDialogActions>
       </form>
-    </dialog>
+    </FormDialog>
   );
 }

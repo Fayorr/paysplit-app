@@ -58,6 +58,7 @@ export function Dashboard() {
         {session.state === "ready" && (
           <nav className="account-actions" aria-label="Account">
             <Link className="site-action" href="/destinations">Destinations</Link>
+            <Link className="site-action" href="/split-rules">Split Rules</Link>
             <button className="site-action" type="button" disabled={signingOut} onClick={() => void signOut()}>
               {signingOut ? "Signing out…" : "Sign out"}
             </button>
