@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 
 import { CustomerActions } from "@/components/customer-actions";
 import { CustomerHeader } from "@/components/customer-header";
+import { OnboardingSummary } from "@/features/onboarding/onboarding-summary";
 import { SetupChecklist } from "@/features/onboarding/setup-checklist";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { WalletDialog } from "@/features/wallets/wallet-dialog";
@@ -25,12 +26,12 @@ import styles from "./dashboard.module.css";
 const lagosDate = new Intl.DateTimeFormat("en-NG", { dateStyle: "full", timeZone: "Africa/Lagos" });
 const lagosHour = new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" });
 
-export function Dashboard() {
+export function Dashboard({ startChecklist = false }: { startChecklist?: boolean }) {
   const router = useRouter();
   const [session, setSession] = useState<DashboardSession>({ state: "loading" });
   const [data, setData] = useState<DashboardOverview>({ state: "loading" });
   const [createWallet, setCreateWallet] = useState(false);
-  const [showChecklist, setShowChecklist] = useState(false);
+  const [onboardingDialog, setOnboardingDialog] = useState<"summary" | "checklist" | null>(startChecklist ? "checklist" : null);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -91,13 +92,15 @@ export function Dashboard() {
           <div className={styles.notification}>
             <div className={styles.notificationHeader}>
               <span><Image src="/dashboard/bell-white.svg" width={14} height={14} alt="" /> Notification</span>
-              <Link href="/onboarding">View <Image src="/dashboard/arrow-blue.svg" width={18} height={18} alt="" /></Link>
+              <button type="button" disabled={data.state !== "ready"} onClick={() => setOnboardingDialog("summary")}>
+                View <Image src="/dashboard/arrow-blue.svg" width={18} height={18} alt="" />
+              </button>
             </div>
             <p>{overview?.profile ? "Continue your identity verification to complete onboarding."
               : "Welcome to PaySplit. Your next step is to complete onboarding."}</p>
           </div>
           <div className={styles.heroActions}>
-            <button className={styles.secondary} type="button" onClick={() => setShowChecklist(true)} disabled={data.state !== "ready"}>
+            <button className={styles.secondary} type="button" onClick={() => setOnboardingDialog("checklist")} disabled={data.state !== "ready"}>
               Setup Checklist
             </button>
             <button className={styles.primary} type="button" onClick={() => setCreateWallet(true)} disabled={data.state !== "ready"}>
@@ -120,16 +123,16 @@ export function Dashboard() {
                   <p>Verify your account to prepare for salary deposits and splits.</p>
                 </div>
               </div>
-              <Link href="/onboarding" className={styles.primary}>
+              <button type="button" className={styles.primary} disabled={data.state !== "ready"} onClick={() => setOnboardingDialog("summary")}>
                 Complete Onboarding <Image src="/landing/start-arrow.svg" width={16} height={16} alt="" />
-              </Link>
+              </button>
             </section>
 
             <div className={styles.overview}>
               <section className={styles.balance} aria-labelledby="salary-balance">
                 <h2 id="salary-balance">Salary Account Balance</h2>
                 <strong>₦0.00</strong>
-                <p>Salary account pending</p>
+                <p>Salary account pending <Link href="/settings#salary-account">View Account Details</Link></p>
               </section>
               <section className={styles.stat} aria-labelledby="split-allocation">
                 <h2 id="split-allocation"><Link href="/split-rules">Split Allocation
@@ -162,9 +165,15 @@ export function Dashboard() {
         <WalletDialog onClose={() => setCreateWallet(false)} onSaved={onWalletSaved}
           onSessionExpired={() => router.replace("/sign-in")} />
       )}
-      {showChecklist && data.state === "ready" && (
+      {onboardingDialog === "summary" && (
+        <OnboardingSummary onClose={() => setOnboardingDialog(null)} openChecklist={() => setOnboardingDialog("checklist")} />
+      )}
+      {onboardingDialog === "checklist" && data.state === "ready" && (
         <SetupChecklist walletCount={wallets.length} beneficiaryCount={data.splits.beneficiaries.length}
-          ruleCount={draftRules ?? 0} onClose={() => setShowChecklist(false)} />
+          ruleCount={draftRules ?? 0} onClose={() => {
+            setOnboardingDialog(null);
+            if (startChecklist) router.replace("/dashboard");
+          }} />
       )}
     </div>
   );

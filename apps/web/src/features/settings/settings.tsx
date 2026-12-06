@@ -77,7 +77,7 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
           <Link className={frame.secondary} href="/onboarding">Manage verification</Link>
         </section>
         <section className={styles.group}>
-          <h2>Account Details</h2>
+          <h2 id="salary-account">Account Details</h2>
           <div className={styles.box}>
             <span>Salary Account Number</span>
             <strong className={styles.number}>—</strong>

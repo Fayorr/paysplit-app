@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 
+import { SuccessArtwork } from "@/features/auth/success-artwork";
 import styles from "./onboarding.module.css";
 
 const methods = {
@@ -79,6 +80,8 @@ export function IdentityStep({ heading, showLiveness, edit }: {
 }
 
 export function LivenessPreview({ heading, back }: { heading: RefObject<HTMLHeadingElement | null>; back: () => void }) {
+  const approval = useRef<HTMLDialogElement>(null);
+
   return (
     <section className={styles.panel} aria-labelledby="identity-title">
       <div className={styles.content}>
@@ -98,8 +101,24 @@ export function LivenessPreview({ heading, back }: { heading: RefObject<HTMLHead
       </div>
       <div className={styles.identityActions}>
         <button className={styles.action} type="button" disabled>Take shot</button>
-        <div><button type="button" onClick={back}>Back to identity verification</button></div>
+        <div>
+          <button type="button" onClick={back}>Back to identity verification</button>
+          <button type="button" onClick={() => approval.current?.showModal()}>Preview approval screen</button>
+        </div>
       </div>
+      <dialog ref={approval} className={styles.approvalDialog} aria-labelledby="approval-preview-title">
+        <SuccessArtwork />
+        <button type="button" className={styles.approvalClose} aria-label="Close approval preview"
+          onClick={() => approval.current?.close()}><Image src="/auth/close.svg" width={24} height={24} alt="" /></button>
+        <div className={styles.approvalHeader}>
+          <h2 id="approval-preview-title">Identity Approved</h2>
+          <p>Screen preview. Your identity verification is still pending.</p>
+        </div>
+        <Image className={styles.approvalDivider} src="/onboarding/identity-divider.svg" width={415} height={25} alt="" />
+        <div className={styles.approvalActions}>
+          <Link href="/dashboard?setup=1" className={styles.action}>Continue to Setup Checklist</Link>
+        </div>
+      </dialog>
     </section>
   );
 }

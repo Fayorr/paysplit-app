@@ -1,11 +1,11 @@
 .art {
   position: relative;
-  height: 269px;
+  height: var(--success-art-height, 269px);
 }
 
 .badge, .ray {
   position: absolute;
-  top: 157.6px;
+  top: var(--success-art-center, 157.6px);
   left: 50%;
 }
 

@@ -11,13 +11,13 @@ import { ApiRequestError } from "@/lib/api/client";
 
 import { AuthDialog } from "./auth-dialog";
 import styles from "./auth.module.css";
+import { SuccessArtwork } from "./success-artwork";
 import welcome from "./welcome.module.css";
 
 const steps = [
   { title: "Profile & Identity Verification", description: "Biometric liveness" },
   { title: "Setup Checklist", description: "Income, Wallets & rules" },
 ];
-const angles = [0, 52.61, 105.22, 157.84, -149.55, -96.94, -44.33];
 
 export function Welcome() {
   const router = useRouter();
@@ -53,16 +53,7 @@ export function Welcome() {
 
   return (
     <AuthDialog mode="welcome" closeHref="/dashboard">
-      <div className={welcome.art} aria-hidden="true">
-        {angles.map((angle, index) => (
-          <span className={welcome.ray} key={angle} style={{ transform: `rotate(${angle}deg)` }}>
-            <Image src={`/auth/welcome-ray-${index + 1}.svg`} width={248.295} height={176.584} alt="" />
-          </span>
-        ))}
-        <div className={welcome.badge}>
-          <Image src="/auth/welcome-check.svg" width={79.9922} height={60.1521} alt="" />
-        </div>
-      </div>
+      <SuccessArtwork />
       <header className={`${styles.header} ${welcome.header}`}>
         <div>
           <h1 id="auth-title">{account.firstName ? `Welcome to PaySplit, ${account.firstName}` : "Welcome to PaySplit"}</h1>

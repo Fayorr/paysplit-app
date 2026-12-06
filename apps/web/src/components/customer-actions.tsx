@@ -4,7 +4,7 @@ import type { Account } from "@paysplit/contracts/auth";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { authRequest } from "@/lib/api/auth";
 
@@ -30,15 +30,25 @@ export function CustomerActions({ account }: { account?: Account }) {
 
 function AccountMenus({ account }: { account: Account }) {
   const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
   const name = account.firstName || "Account";
+  const fullName = [account.firstName, account.lastName].filter(Boolean).join(" ") || name;
+  const initial = Array.from(name)[0].toLocaleUpperCase("en-NG");
+
+  useEffect(() => {
+    if (confirming) confirmButton.current?.focus();
+  }, [confirming]);
 
   async function signOut() {
     setSigningOut(true);
     setError("");
     try {
       await authRequest<void>("sign-out", { method: "POST" });
+      dialog.current?.close();
       router.replace("/sign-in");
     } catch {
       setError("Could not sign out. Try again.");
@@ -69,21 +79,53 @@ function AccountMenus({ account }: { account: Account }) {
           <Link href="/onboarding">Complete onboarding</Link>
         </div>
       </details>
-      <details>
-        <summary className={styles.profile}>
-          <span className={styles.avatar} aria-hidden="true">{name[0].toLocaleUpperCase("en-NG")}</span>
+      <button type="button" className={styles.profile} aria-label="Account menu" aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}>
+          <span className={styles.avatar} aria-hidden="true">{initial}</span>
           <span className={styles.name}>{name}</span>
-          <span className={styles.sr}>Account menu</span>
-        </summary>
-        <div className={styles.menu}>
-          <Link href="/settings">Profile &amp; Settings</Link>
-          <Link href="/onboarding">Identity verification</Link>
-          <button type="button" disabled={signingOut} onClick={() => void signOut()}>
-            {signingOut ? "Signing out…" : "Sign out"}
-          </button>
-          {error && <p role="alert">{error}</p>}
-        </div>
-      </details>
+      </button>
+      <dialog ref={dialog} className={styles.accountDialog} aria-labelledby="account-dialog-title"
+        onClose={() => { setConfirming(false); setError(""); }} onCancel={(event) => {
+          if (signingOut) event.preventDefault();
+        }}>
+        {confirming ? (
+          <>
+            <div className={styles.confirmHeader}>
+              <h2 id="account-dialog-title">Sign out of PaySplit?</h2>
+              <p>You’ll need to sign in again to access your account.</p>
+              {error && <p role="alert">{error}</p>}
+            </div>
+            <Image className={styles.divider} src="/onboarding/account-dialog-divider.svg" width={400} height={25} alt="" />
+            <div className={styles.dialogActions}>
+              <button className={styles.secondary} ref={confirmButton} type="button" disabled={signingOut}
+                onClick={() => { setConfirming(false); setError(""); }}>Cancel</button>
+              <button className={styles.primary} type="button" disabled={signingOut} onClick={() => void signOut()}>
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <header className={styles.accountHeader}>
+              <span className={styles.avatar} aria-hidden="true">{initial}</span>
+              <div><h2 id="account-dialog-title">{fullName}</h2><p>Email verified</p></div>
+              <button className={styles.close} type="button" aria-label="Close account details" onClick={() => dialog.current?.close()}>
+                <Image src="/auth/close.svg" width={24} height={24} alt="" />
+              </button>
+            </header>
+            <dl className={styles.accountDetails}>
+              <div><dt>Account Number</dt><dd className={styles.accountNumber}>—</dd></div>
+              <div><dt>Account Name</dt><dd>{fullName}</dd></div>
+              <div><dt>Bank Name</dt><dd>Salary account pending</dd></div>
+            </dl>
+            <Image className={styles.divider} src="/onboarding/account-dialog-divider.svg" width={400} height={25} alt="" />
+            <div className={styles.dialogActions}>
+              <button className={styles.secondary} type="button" onClick={() => setConfirming(true)}>Log Out</button>
+              <Link className={styles.primary} href="/settings" onClick={() => dialog.current?.close()}>View Profile</Link>
+            </div>
+          </>
+        )}
+      </dialog>
     </div>
   );
 }
