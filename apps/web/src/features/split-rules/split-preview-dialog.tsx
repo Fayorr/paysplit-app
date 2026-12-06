@@ -50,7 +50,11 @@ function PreviewResult({ result }: { result: SplitPreview }) {
   );
 }
 
-export function SplitPreviewDialog({ onClose, onSessionExpired }: { onClose: () => void; onSessionExpired: () => void }) {
+export function SplitPreviewDialog({ onClose, onSessionExpired, onCalculated }: {
+  onClose: () => void;
+  onSessionExpired: () => void;
+  onCalculated: (preview: SplitPreview) => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -75,7 +79,9 @@ export function SplitPreviewDialog({ onClose, onSessionExpired }: { onClose: () 
     setBusy(true);
     setError("");
     try {
-      setResult(await previewSplit(amountMinor));
+      const preview = await previewSplit(amountMinor);
+      setResult(preview);
+      onCalculated(preview);
     } catch (reason) {
       if (reason instanceof ApiRequestError && reason.status === 401) {
         onSessionExpired();
