@@ -11,6 +11,10 @@
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"
     },
+    "./salary-preferences": {
+      "types": "./dist/salary-preferences.d.ts",
+      "default": "./dist/salary-preferences.js"
+    },
     "./wallets": {
       "types": "./dist/wallets.d.ts",
       "default": "./dist/wallets.js"
