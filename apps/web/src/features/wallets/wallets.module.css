@@ -61,16 +61,6 @@
 
 .collection > :nth-child(n + 3) { grid-column: 1 / -1; }
 
-.tab {
-  width: fit-content;
-  margin: 0;
-  padding: 10px 15px;
-  border-radius: 12px;
-  background: #f1f1f1;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .primary, .secondary {
   display: inline-flex;
   min-height: 40px;
