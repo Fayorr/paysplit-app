@@ -9,6 +9,7 @@ const ruleBody = json({ limit: "4kb" });
 
 splitRulesRouter.use(protectBrowserRequest, requireVerifiedSession);
 splitRulesRouter.get("/", rules.overview);
+splitRulesRouter.post("/preview", ruleBody, rules.preview);
 splitRulesRouter.get("/wallets/:id", rules.getWalletRule);
 splitRulesRouter.post("/wallets/:id", ruleBody, rules.createDraft("wallet"));
 splitRulesRouter.put("/wallets/:id", ruleBody, rules.updateDraft("wallet"));
