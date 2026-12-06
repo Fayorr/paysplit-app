@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CustomerActions } from "@/components/customer-actions";
 import { CustomerHeader } from "@/components/customer-header";
 import { ApiRequestError } from "@/lib/api/client";
+import { getSandboxAvailability } from "@/lib/api/identity-verification";
 import { getProfileOverview, saveProfileBasics } from "@/lib/api/profile";
 import type { OnboardingState } from "@/types/pages/onboarding";
 
@@ -21,6 +22,7 @@ export function ProfileOnboarding() {
   const [state, setState] = useState<OnboardingState>({ status: "loading" });
   const [editing, setEditing] = useState(false);
   const [livenessPreview, setLivenessPreview] = useState(false);
+  const [sandboxAvailable, setSandboxAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -53,6 +55,18 @@ export function ProfileOnboarding() {
   useEffect(() => {
     if (showIdentity) sectionHeading.current?.focus();
   }, [showIdentity, livenessPreview]);
+
+  useEffect(() => {
+    if (!showIdentity) return;
+
+    const request = new AbortController();
+    getSandboxAvailability(request.signal).then(
+      (result) => { if (!request.signal.aborted) setSandboxAvailable(result?.available === true); },
+      () => { if (!request.signal.aborted) setSandboxAvailable(false); },
+    );
+
+    return () => request.abort();
+  }, [showIdentity]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -121,8 +135,9 @@ export function ProfileOnboarding() {
               </div>
               {showIdentity ? (
                 livenessPreview
-                  ? <LivenessPreview heading={sectionHeading} back={() => setLivenessPreview(false)} />
-                  : <IdentityStep heading={sectionHeading} showLiveness={() => setLivenessPreview(true)} edit={() => setEditing(true)} />
+                  ? <LivenessPreview heading={sectionHeading} sandboxAvailable={sandboxAvailable} back={() => setLivenessPreview(false)} />
+                  : <IdentityStep heading={sectionHeading} sandboxAvailable={sandboxAvailable}
+                    showLiveness={() => setLivenessPreview(true)} edit={() => setEditing(true)} />
               ) : (
                 <form className={styles.panel} method="post" onSubmit={submit} aria-labelledby="profile-title">
                   <div className={styles.content}>

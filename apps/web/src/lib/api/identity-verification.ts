@@ -1,0 +1,17 @@
+import type {
+  SandboxVerificationAvailability,
+  SandboxVerificationMethod,
+  SandboxVerificationResult,
+} from "@paysplit/contracts/identity-verification";
+
+import { apiRequest } from "./client";
+
+const endpoint = "identity-verification/sandbox";
+
+export function getSandboxAvailability(signal: AbortSignal) {
+  return apiRequest<SandboxVerificationAvailability>(endpoint, { signal });
+}
+
+export function runSandboxCheck(method: SandboxVerificationMethod, signal: AbortSignal) {
+  return apiRequest<SandboxVerificationResult>(endpoint, { body: { method }, signal });
+}
