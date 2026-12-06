@@ -4,13 +4,31 @@ import type { Account } from "@paysplit/contracts/auth";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { authRequest } from "@/lib/api/auth";
 
 import styles from "./customer-actions.module.css";
 
-export function CustomerActions({ account, showOnboardingNotice = true }: { account: Account; showOnboardingNotice?: boolean }) {
+export function CustomerActions({ account }: { account?: Account }) {
+  const [sessionAccount, setSessionAccount] = useState<Account>();
+
+  useEffect(() => {
+    if (account) return;
+
+    const request = new AbortController();
+    authRequest<Account>("session", { signal: request.signal }).then(
+      (session) => { if (!request.signal.aborted) setSessionAccount(session); },
+      () => undefined,
+    );
+    return () => request.abort();
+  }, [account]);
+
+  const activeAccount = account ?? sessionAccount;
+  return activeAccount && <AccountMenus account={activeAccount} />;
+}
+
+function AccountMenus({ account }: { account: Account }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +66,7 @@ export function CustomerActions({ account, showOnboardingNotice = true }: { acco
           <Image src="/dashboard/bell.svg" alt="" width={24} height={24} />
         </summary>
         <div className={styles.menu}>
-          {showOnboardingNotice ? <Link href="/onboarding">Complete onboarding</Link> : <p>No new notifications.</p>}
+          <Link href="/onboarding">Complete onboarding</Link>
         </div>
       </details>
       <details>

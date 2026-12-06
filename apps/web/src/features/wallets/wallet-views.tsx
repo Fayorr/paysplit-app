@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { DestinationTabs } from "@/components/destination-tabs";
+import { EmptyActivityLedger } from "@/components/empty-activity-ledger";
 import { formatNaira } from "@/lib/money/naira";
 import { formatAllocation } from "@/lib/money/split-allocation";
 
@@ -55,10 +56,9 @@ function WalletCard({ wallet }: { wallet: Wallet }) {
 
 function WalletActivity({ current = false }: { current?: boolean }) {
   return (
-    <section className={styles.activity}>
-      <h2>{current ? "Wallet Transaction History" : "All Wallet Activity"}</h2>
-      <p>No salary allocations yet.</p>
-    </section>
+    <EmptyActivityLedger title={current ? "Wallet Transaction History" : "All Wallet Activity"}
+      description="Confirmed salary allocations and transfers will appear here."
+      filters={current ? ["All", "Allocated", "Moved"] : ["All", "Money in", "Money out"]} />
   );
 }
 
@@ -90,16 +90,22 @@ export function WalletDetails({ wallet, rule, edit }: { wallet: Wallet; rule: Wa
   return (
     <section className={styles.details} aria-labelledby="wallet-heading">
       <header className={styles.detailsHeading}>
-        <div>
-          <h2 id="wallet-heading">{wallet.name}</h2>
-          <p>{wallet.category}</p>
+        <div className={styles.detailsIdentity}>
+          <Link href="/destinations" aria-label="Back to Wallets">
+            <Image src="/onboarding/previous.svg" width={18} height={18} alt="" />
+          </Link>
+          <div>
+            <h2 id="wallet-heading">{wallet.name}</h2>
+            <p>{wallet.category}</p>
+          </div>
         </div>
         <button className={styles.secondary} type="button" onClick={edit}>Edit Wallet</button>
       </header>
       {wallet.description && <p className={styles.walletDescription}>{wallet.description}</p>}
       <div className={styles.stats}>
-        {["Available Balance", "Total Allocated", "Total Moved Back"].map((label) => (
-          <section className={styles.stat} key={label}><h3>{label}</h3><p>{formatNaira(0)}</p></section>
+        {[["Available Balance", "Available in Wallet"], ["Total Allocated", "Cumulative salary split"],
+          ["Total Moved Back", "Transferred to salary balance"]].map(([label, caption]) => (
+          <section className={styles.stat} key={label}><h3>{label}</h3><p>{formatNaira(0)}</p><small>{caption}</small></section>
         ))}
         <section className={styles.stat}>
           <h3>Goal Progress Target</h3>

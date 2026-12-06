@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { CustomerActions } from "./customer-actions";
 import styles from "./customer-header.module.css";
 
 const sections = [
@@ -22,7 +23,9 @@ export function CustomerHeader({ current, actions }: { current?: typeof sections
           <Link key={href} href={href} aria-current={current === href ? "page" : undefined}>{label}</Link>
         ))}
       </nav>
-      {actions && <div className={styles.actions}>{actions}</div>}
+      {(actions || actions === undefined) && <div className={styles.actions}>
+        {actions === undefined ? <CustomerActions /> : actions}
+      </div>}
     </header>
   );
 }

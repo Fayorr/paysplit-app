@@ -10,3 +10,7 @@ export type BankListState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; banks: Bank[] };
+
+export type BeneficiaryDialogState =
+  | { mode: "new" }
+  | { mode: "edit" | "remove"; beneficiary: Beneficiary };

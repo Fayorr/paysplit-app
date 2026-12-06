@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import { AccountWorkspace } from "@/components/account-workspace";
 import frame from "@/components/account-workspace.module.css";
+import table from "@/components/financial-table.module.css";
 
 import styles from "./transactions.module.css";
 
@@ -24,23 +25,23 @@ export function Transactions() {
     )}>
       {() => (
         <div className={frame.surface}>
-          <section className={styles.ledger} aria-labelledby="history-title">
-            <header className={styles.controls}>
+          <section className={table.ledger} aria-labelledby="history-title">
+            <header className={table.controls}>
               <h2 id="history-title">Transaction &amp; Splits History</h2>
               <div>
-                <label className={styles.search}>
+                <label className={table.search}>
                   <Image src="/account/search-muted.svg" width={20} height={20} alt="" />
                   <input type="search" aria-label="Search transactions" value={query} placeholder="Search"
                     onChange={(event) => setQuery(event.target.value)} />
                 </label>
-                <div className={styles.filters} role="group" aria-label="Destination type">
+                <div className={table.filters} role="group" aria-label="Destination type">
                   {filters.map((item) => (
                     <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>
                   ))}
                 </div>
               </div>
             </header>
-            <div className={styles.tableWrap} role="region" aria-label="Transaction history table" tabIndex={0}>
+            <div className={table.tableWrap} role="region" aria-label="Transaction history table" tabIndex={0}>
               <table>
                 <thead><tr>{headings.map((item) => <th scope="col" key={item}>{item}</th>)}</tr></thead>
                 <tbody>
@@ -53,7 +54,7 @@ export function Transactions() {
                 </tbody>
               </table>
             </div>
-            <footer className={styles.footer}>
+            <footer className={table.footer}>
               <span>0 activity entries</span>
               <button type="button" onClick={() => receipt.current?.showModal()}>Preview receipt</button>
             </footer>

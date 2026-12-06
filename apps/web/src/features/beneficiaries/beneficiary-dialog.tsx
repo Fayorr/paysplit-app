@@ -107,24 +107,23 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
     }
   }
 
+  const categoryField = (
+    <label>Select Category
+      <span className={styles.select}>
+        <select name="category" defaultValue={beneficiary?.category ?? ""} required>
+          <option value="" disabled>Select a category</option>
+          {beneficiaryCategories.map((category) => <option key={category}>{category}</option>)}
+        </select>
+        <Image src="/onboarding/country.svg" width={24} height={24} alt="" />
+      </span>
+    </label>
+  );
+
   return (
-    <FormDialog dialog={dialog} title={beneficiary ? "Edit Beneficiary" : "Add Beneficiary"}
-      description="Save the details of a recipient." busy={action !== null} onClose={onClose}>
+    <FormDialog dialog={dialog} title={beneficiary ? "Edit Beneficiary" : "Add Recipient/Beneficiary"}
+      busy={action !== null} onClose={onClose}>
       <form method="post" onSubmit={(event) => void save(event)}>
         <fieldset className={styles.fields} disabled={action !== null}>
-          <label>Beneficiary name
-            <input name="name" defaultValue={beneficiary?.name} placeholder="e.g. House rent" maxLength={80} required />
-          </label>
-          <label>Category
-            <span className={styles.select}>
-              <select name="category" defaultValue={beneficiary?.category ?? ""} required>
-                <option value="" disabled>Select a category</option>
-                {beneficiaryCategories.map((category) => <option key={category}>{category}</option>)}
-              </select>
-              <Image src="/onboarding/country.svg" width={24} height={24} alt="" />
-            </span>
-          </label>
-
           {replaceBank ? (
             <>
               {bankList.status === "loading" && <p className={styles.full} role="status">Loading supported banks…</p>}
@@ -137,7 +136,7 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
                   }}>Retry bank list</button>
                 </div>
               )}
-              <label>Bank
+              <label className={styles.full}>Bank Name
                 <span className={styles.select}>
                   <select name="bankCode" value={bankCode} disabled={bankList.status !== "ready"}
                     onChange={(event) => { setBankCode(event.target.value); setLookup(null); setError(""); }} required>
@@ -149,12 +148,13 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
                   <Image src="/onboarding/country.svg" width={24} height={24} alt="" />
                 </span>
               </label>
-              <label>Account number
+              <label>Account Number (10 Digits)
                 <input name="accountNumber" inputMode="numeric" autoComplete="off" maxLength={10}
                   value={accountNumber}
                   onChange={(event) => { setAccountNumber(event.target.value); setLookup(null); setError(""); }}
                   pattern="[0-9]{10}" placeholder="10-digit account number" required />
               </label>
+              {categoryField}
               <div className={`${styles.full} ${styles.bankConfirmation}`}>
                 {lookup && <div role="status"><strong>{lookup.accountName}</strong><p>{lookup.bankName}</p></div>}
                 <button className={styles.secondary} type="button" disabled={bankList.status !== "ready"}
@@ -166,13 +166,19 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
               </div>
             </>
           ) : (
-            <div className={`${styles.full} ${styles.bankConfirmation}`}>
-              <div><strong>{beneficiary?.accountName}</strong><p>{beneficiary?.bankName} · ••••••{beneficiary?.accountLastFour}</p></div>
-              <button className={styles.secondary} type="button" onClick={startBankChange}>Change bank details</button>
-            </div>
+            <>
+              <div className={`${styles.full} ${styles.bankConfirmation}`}>
+                <div><strong>{beneficiary?.accountName}</strong><p>{beneficiary?.bankName} · ••••••{beneficiary?.accountLastFour}</p></div>
+                <button className={styles.secondary} type="button" onClick={startBankChange}>Change bank details</button>
+              </div>
+              {categoryField}
+            </>
           )}
 
-          <label className={styles.full}>Payment narration (optional)
+          <label className={styles.full}>Beneficiary name
+            <input name="name" defaultValue={beneficiary?.name} placeholder="e.g. House rent" maxLength={80} required />
+          </label>
+          <label className={styles.full}>Payment Narration / Reference Note (optional)
             <input name="narration" defaultValue={beneficiary?.narration ?? ""} maxLength={100} placeholder="e.g. Monthly rent" />
           </label>
           {error && <p className={`${styles.full} ${styles.error}`} role="alert">{error}</p>}
