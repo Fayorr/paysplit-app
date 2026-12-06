@@ -34,3 +34,15 @@ Copy `apps/api/.env.example` to `apps/api/.env` and set `SUPABASE_PUBLISHABLE_KE
 If the local stack is already running when you pull a schema change, run `npx supabase@3.5.0 migration up` to apply pending migrations locally while retaining existing users and data.
 
 For a hosted sandbox, set the API's `WEB_ORIGIN` to the web app's exact origin, enable email confirmations, and configure confirmation and recovery email templates using `supabase/templates/`. Connect SMTP before testing with external inboxes. Hosted environments should use HTTPS.
+
+## Beneficiary bank lookup
+
+Beneficiary creation and bank-detail changes use Kora Test mode. Set `KORA_TEST_SECRET_KEY`
+in `apps/api/.env` using the test secret from Kora's API configuration. Set
+`SUPABASE_SECRET_KEY` to the local project's secret key from `supabase status -o env`.
+Generate a separate `BENEFICIARY_LOOKUP_SECRET` with `openssl rand -hex 32`. Keep all
+three values server-side. After pulling this feature, run the local Supabase migration.
+
+The lookup shows the resolved account name for confirmation before saving. A saved
+Beneficiary shows the last four digits of its account number. Saving and editing
+Beneficiaries changes the user's configuration.

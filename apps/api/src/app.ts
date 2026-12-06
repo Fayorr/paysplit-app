@@ -2,6 +2,7 @@ import express from "express";
 
 import { apiErrorHandler, notFound } from "./middleware/api-errors.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { beneficiaryRouter } from "./modules/beneficiaries/beneficiary.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { profileRouter } from "./modules/profile/profile.routes.js";
 import { salaryPreferencesRouter } from "./modules/salary-preferences/salary-preferences.routes.js";
@@ -17,6 +18,7 @@ export function createApp() {
   app.use("/profile", profileRouter);
   app.use("/salary-preferences", salaryPreferencesRouter);
   app.use("/wallets", walletRouter);
+  app.use("/beneficiaries", beneficiaryRouter);
   app.use("/split-rules", splitRulesRouter);
   app.use(notFound);
   app.use(apiErrorHandler);
