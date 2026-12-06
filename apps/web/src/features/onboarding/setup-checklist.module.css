@@ -1,0 +1,43 @@
+.track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 496px;
+  margin: 0 auto 26px;
+  padding: 0;
+  list-style: none;
+}
+.track li { position: relative; min-width: 0; }
+.track li:not(:last-child)::after {
+  position: absolute;
+  top: 24px;
+  right: calc(-50% + 24px);
+  left: calc(50% + 24px);
+  height: 1px;
+  background: #e4e4e4;
+  content: "";
+}
+.track li[data-reached="true"]:has(+ [data-reached="true"])::after { height: 2px; background: #33a7f5; }
+.track button { display: grid; width: 100%; justify-items: center; gap: 5px; padding: 0; border: 0; background: none; color: #171918; cursor: pointer; }
+.track button span { display: grid; width: 48px; height: 48px; place-items: center; margin-bottom: 3px; border: 1px solid #d0d5dd; border-radius: 12px; background: #fff; }
+.track [data-reached="true"] button span { border-color: #ceebff; background: #ceebff; }
+.track small { color: #555653; font-size: 12px; }
+.content { display: grid; gap: 18px; padding: 0 24px 24px; }
+.content h3 { margin: 0; color: #101828; font-size: 18px; font-weight: 500; }
+.income { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.income label { display: grid; min-width: 0; gap: 6px; color: #344054; font-size: 14px; font-weight: 500; }
+.income input { min-width: 0; min-height: 60px; padding: 10px 14px; border: 1px solid #d0d5dd; border-radius: 12px; background: #fff; opacity: 1; }
+.income input::placeholder { color: #667085; }
+.section { display: flex; min-height: 128px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; border: 1px solid #e4e4e4; border-radius: 16px; background: #f8fbfd; }
+.section strong { font-weight: 600; }
+.section p { margin: 8px 0 0; color: #475467; font-size: 14px; line-height: 1.5; }
+.primary, .secondary { display: inline-flex; min-width: 0; align-items: center; justify-content: center; padding: 10px 16px; border: 1px solid #33a7f5; border-radius: 12px; background: #33a7f5; color: #0a2638; font-weight: 500; text-align: center; text-decoration: none; cursor: pointer; }
+.secondary { border-color: #d0d5dd; background: #fff; color: #344054; }
+.primary:hover { background: #63baf8; }
+.secondary:hover { border-color: #33a7f5; }
+@media (max-width: 500px) {
+  .track { margin-inline: 12px; }
+  .track button { font-size: 13px; }
+  .track small { display: none; }
+  .content { padding-inline: 18px; }
+  .income { grid-template-columns: 1fr; }
+}
