@@ -56,9 +56,12 @@ export function Dashboard() {
           PaySplit
         </span>
         {session.state === "ready" && (
-          <button className="site-action" type="button" disabled={signingOut} onClick={() => void signOut()}>
-            {signingOut ? "Signing out…" : "Sign out"}
-          </button>
+          <nav className="account-actions" aria-label="Account">
+            <Link className="site-action" href="/destinations">Destinations</Link>
+            <button className="site-action" type="button" disabled={signingOut} onClick={() => void signOut()}>
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+          </nav>
         )}
       </header>
 
