@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRef, useState, type RefObject } from "react";
 
 import { SuccessArtwork } from "@/features/auth/success-artwork";
+
+import { SandboxCheck } from "./sandbox-check";
 import styles from "./onboarding.module.css";
 
 const methods = {
@@ -12,14 +14,18 @@ const methods = {
   international: ["Passport", "Driver’s Licence"],
 } as const;
 
-export function IdentityStep({ heading, showLiveness, edit }: {
+export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: {
   heading: RefObject<HTMLHeadingElement | null>;
   showLiveness: () => void;
   edit: () => void;
+  sandboxAvailable: boolean;
 }) {
   const [region, setRegion] = useState<keyof typeof methods>("nigeria");
   const [method, setMethod] = useState(0);
   const nigeria = region === "nigeria";
+  const sandboxEnabled = nigeria && sandboxAvailable;
+  const sampleMethod = method === 0 ? "bvn" : "nin";
+  const identityLabel = method === 0 ? "BVN" : "NIN";
 
   return (
     <section className={styles.panel} aria-labelledby="identity-title">
@@ -52,7 +58,7 @@ export function IdentityStep({ heading, showLiveness, edit }: {
             {nigeria ? (
               <label className={styles.identityInput}>
                 <span className={styles.visuallyHidden}>{methods[region][method]}</span>
-                <input type="text" placeholder={method === 0 ? "Enter 11-digit BVN" : "Enter 11-digit NIN"} disabled />
+                <input type="text" placeholder={sandboxEnabled ? `Built-in ${identityLabel} sample` : `Enter 11-digit ${identityLabel}`} disabled />
               </label>
             ) : (
               <div className={styles.uploadPlaceholder}>
@@ -61,14 +67,20 @@ export function IdentityStep({ heading, showLiveness, edit }: {
                 <small>Document uploads are unavailable</small>
               </div>
             )}
-            <p className={styles.unavailable}>Identity verification is currently unavailable. Your profile is saved.</p>
+            <p className={styles.unavailable}>
+              {sandboxEnabled
+                ? "Sandbox mode uses sample data. Your identity status stays pending."
+                : "Identity verification is currently unavailable. Your profile is saved."}
+            </p>
           </div>
         </div>
       </div>
       <div className={styles.identityActions}>
-        <button className={styles.action} type="button" disabled>
-          {nigeria ? (method === 0 ? "Verify BVN" : "Verify NIN") : "Submit for verification"}
-        </button>
+        {sandboxEnabled ? <SandboxCheck key={sampleMethod} method={sampleMethod} /> : (
+          <button className={styles.action} type="button" disabled>
+            {nigeria ? `Verify ${identityLabel}` : "Submit for verification"}
+          </button>
+        )}
         <div>
           <button type="button" onClick={edit}>Edit profile details</button>
           <button type="button" onClick={showLiveness}>Preview liveness step</button>
@@ -79,7 +91,11 @@ export function IdentityStep({ heading, showLiveness, edit }: {
   );
 }
 
-export function LivenessPreview({ heading, back }: { heading: RefObject<HTMLHeadingElement | null>; back: () => void }) {
+export function LivenessPreview({ heading, back, sandboxAvailable }: {
+  heading: RefObject<HTMLHeadingElement | null>;
+  back: () => void;
+  sandboxAvailable: boolean;
+}) {
   const approval = useRef<HTMLDialogElement>(null);
 
   return (
@@ -96,11 +112,17 @@ export function LivenessPreview({ heading, back }: { heading: RefObject<HTMLHead
               <Image src="/onboarding/liveness-portrait.png" alt="Example selfie positioned inside the oval" fill sizes="260px" />
             </div>
           </div>
-          <figcaption>Example only. The camera will be available after identity verification.</figcaption>
+          <figcaption>
+            {sandboxAvailable
+              ? "The sandbox uses a built-in test image. Camera capture is currently unavailable."
+              : "Example only. The camera will be available after identity verification."}
+          </figcaption>
         </figure>
       </div>
       <div className={styles.identityActions}>
-        <button className={styles.action} type="button" disabled>Take shot</button>
+        {sandboxAvailable ? <SandboxCheck method="liveness" /> : (
+          <button className={styles.action} type="button" disabled>Take shot</button>
+        )}
         <div>
           <button type="button" onClick={back}>Back to identity verification</button>
           <button type="button" onClick={() => approval.current?.showModal()}>Preview approval screen</button>
