@@ -5,4 +5,4 @@ export type PaydayState =
   | { status: "error" }
   | { status: "ready"; payday: ExpectedPayday | null };
 
-export type PaydayLocation = "dashboard" | "split-rules";
+export type PaydayLocation = "dashboard" | "split-rules" | "setup" | "settings";

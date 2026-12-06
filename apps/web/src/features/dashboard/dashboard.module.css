@@ -28,7 +28,7 @@
 .greeting time { color: #d1d5db; font-size: 16px; }
 
 .heroActions { display: flex; gap: 12px; }
-.primary {
+.primary, .secondary {
   display: inline-flex;
   min-height: 60px;
   align-items: center;
@@ -47,7 +47,9 @@
 }
 
 .primary:hover { background: #60bbf8; }
-.primary:disabled { opacity: .65; cursor: wait; }
+.secondary { border-color: #62717c; background: #ffffff0b; color: #fff; }
+.secondary:hover { background: #ffffff20; }
+.primary:disabled, .secondary:disabled { opacity: .65; cursor: wait; }
 
 .notification {
   position: absolute;
@@ -245,7 +247,7 @@
   .hero { min-height: 235px; flex-wrap: wrap; align-content: end; }
   .greeting { max-width: 100%; }
   .notification { display: none; }
-  .heroActions .primary { min-height: 48px; }
+  .heroActions .primary, .heroActions .secondary { min-height: 48px; padding-inline: 12px; }
   .onboarding { flex-wrap: wrap; margin: 18px var(--gutter) 4px; }
   .onboarding .primary { min-height: 46px; }
   .insights { grid-template-columns: minmax(0, 1fr); padding: 8px; border-radius: 20px; }

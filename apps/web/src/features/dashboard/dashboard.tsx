@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 
 import { CustomerActions } from "@/components/customer-actions";
 import { CustomerHeader } from "@/components/customer-header";
+import { SetupChecklist } from "@/features/onboarding/setup-checklist";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { WalletDialog } from "@/features/wallets/wallet-dialog";
 import { ApiRequestError } from "@/lib/api/client";
@@ -29,6 +30,7 @@ export function Dashboard() {
   const [session, setSession] = useState<DashboardSession>({ state: "loading" });
   const [data, setData] = useState<DashboardOverview>({ state: "loading" });
   const [createWallet, setCreateWallet] = useState(false);
+  const [showChecklist, setShowChecklist] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -95,6 +97,9 @@ export function Dashboard() {
               : "Welcome to PaySplit. Your next step is to complete onboarding."}</p>
           </div>
           <div className={styles.heroActions}>
+            <button className={styles.secondary} type="button" onClick={() => setShowChecklist(true)} disabled={data.state !== "ready"}>
+              Setup Checklist
+            </button>
             <button className={styles.primary} type="button" onClick={() => setCreateWallet(true)} disabled={data.state !== "ready"}>
               <Image src="/dashboard/create.svg" width={16} height={16} alt="" /> Create Wallet
             </button>
@@ -156,6 +161,10 @@ export function Dashboard() {
       {createWallet && (
         <WalletDialog onClose={() => setCreateWallet(false)} onSaved={onWalletSaved}
           onSessionExpired={() => router.replace("/sign-in")} />
+      )}
+      {showChecklist && data.state === "ready" && (
+        <SetupChecklist walletCount={wallets.length} beneficiaryCount={data.splits.beneficiaries.length}
+          ruleCount={draftRules ?? 0} onClose={() => setShowChecklist(false)} />
       )}
     </div>
   );

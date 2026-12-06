@@ -6,10 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { CustomerActions } from "@/components/customer-actions";
+import { CustomerHeader } from "@/components/customer-header";
 import { ApiRequestError } from "@/lib/api/client";
 import { getProfileOverview, saveProfileBasics } from "@/lib/api/profile";
 import type { OnboardingState } from "@/types/pages/onboarding";
 
+import { IdentityStep, LivenessPreview } from "./identity-steps";
 import { OnboardingProgress } from "./onboarding-progress";
 import styles from "./onboarding.module.css";
 
@@ -17,6 +20,7 @@ export function ProfileOnboarding() {
   const router = useRouter();
   const [state, setState] = useState<OnboardingState>({ status: "loading" });
   const [editing, setEditing] = useState(false);
+  const [livenessPreview, setLivenessPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -44,10 +48,11 @@ export function ProfileOnboarding() {
   const overview = state.status === "ready" ? state.overview : null;
   const profile = overview?.profile;
   const showIdentity = Boolean(profile && !editing);
+  const currentStep = showIdentity ? (livenessPreview ? 2 : 1) : 0;
 
   useEffect(() => {
     if (showIdentity) sectionHeading.current?.focus();
-  }, [showIdentity]);
+  }, [showIdentity, livenessPreview]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,20 +89,9 @@ export function ProfileOnboarding() {
 
   return (
     <div className={styles.screen}>
-      <header className={styles.header}>
-        <Link href="/dashboard" className={styles.brand}>
-          <Image src="/onboarding/brand.svg" width={30} height={30} alt="" /> PaySplit
-        </Link>
-        <nav aria-label="Main navigation">
-          <Link className={styles.activeNav} href="/dashboard">Dashboard</Link>
-        </nav>
-        {overview?.account.firstName && (
-          <span className={styles.account}>
-            <span aria-hidden="true">{overview.account.firstName.slice(0, 1).toLocaleUpperCase("en-NG")}</span>
-            {overview.account.firstName}
-          </span>
-        )}
-      </header>
+      <div className={styles.header}>
+        <CustomerHeader current="/dashboard" actions={overview && <CustomerActions account={overview.account} />} />
+      </div>
       <main className={styles.main}>
         <div className={styles.titleBar}>
           <Link href="/dashboard" className={styles.mobileBack} aria-label="Back to dashboard">
@@ -114,23 +108,21 @@ export function ProfileOnboarding() {
         {state.status === "error" && <p role="alert">{state.message}</p>}
         {overview && (
           <div className={styles.layout}>
-            <OnboardingProgress current={showIdentity ? 1 : 0} />
+            <OnboardingProgress current={currentStep} profileComplete={Boolean(profile)} />
             <div className={styles.workspace}>
               <div className={styles.toolbar}>
-                <button type="button" disabled={!showIdentity} onClick={() => setEditing(true)}>
+                <button type="button" disabled={!showIdentity} onClick={() => {
+                  if (livenessPreview) setLivenessPreview(false);
+                  else setEditing(true);
+                }}>
                   <Image src="/onboarding/previous.svg" width={18} height={18} alt="" /> Previous
                 </button>
                 <Link href="/dashboard">Skip step <Image src="/onboarding/skip.svg" width={18} height={18} alt="" /></Link>
               </div>
               {showIdentity ? (
-                <section className={styles.panel} aria-labelledby="identity-title">
-                  <div className={styles.intro}>
-                    <h2 id="identity-title" tabIndex={-1} ref={sectionHeading}>Identity Verification</h2>
-                    <p>Your profile is saved. Identity verification is currently unavailable. You can return to your dashboard and continue later.</p>
-                    <button className={styles.edit} type="button" onClick={() => setEditing(true)}>Edit profile details</button>
-                  </div>
-                  <Link className={styles.action} href="/dashboard">Back to dashboard</Link>
-                </section>
+                livenessPreview
+                  ? <LivenessPreview heading={sectionHeading} back={() => setLivenessPreview(false)} />
+                  : <IdentityStep heading={sectionHeading} showLiveness={() => setLivenessPreview(true)} edit={() => setEditing(true)} />
               ) : (
                 <form className={styles.panel} method="post" onSubmit={submit} aria-labelledby="profile-title">
                   <div className={styles.content}>
