@@ -47,7 +47,7 @@ export function PaydayDialog({ dayOfMonth, onSaved, onClose, onSessionExpired }:
   return (
     <FormDialog dialog={dialog} title={dayOfMonth ? "Edit expected payday" : "Set expected payday"}
       description="Choose the day you usually get paid." busy={saving} onClose={onClose}>
-      <form onSubmit={(event) => void save(event)}>
+      <form method="post" onSubmit={(event) => void save(event)}>
         <div className={styles.fields}>
           <label>
             Day of the month

@@ -95,7 +95,7 @@ export function SplitRuleDialog({ overview, initialWalletId, onClose, onSaved, o
     <FormDialog dialog={dialog} title={rule ? "Edit Split Rule" : "Create Split Rule"}
       description="Set how much salary to allocate to this Wallet."
       busy={saving} onClose={onClose}>
-      <form onSubmit={submit}>
+      <form method="post" onSubmit={submit}>
         <div className={styles.fields}>
           <div className={styles.twoFields}>
             <label>
