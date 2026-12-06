@@ -1,13 +1,14 @@
 "use client";
 
 import type { Wallet } from "@paysplit/contracts/wallets";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { CustomerHeader } from "@/components/customer-header";
 import { ApiRequestError } from "@/lib/api/client";
-import { getWallet, getWallets } from "@/lib/api/wallets";
+import { getWalletRule } from "@/lib/api/split-rules";
+import { getWallets } from "@/lib/api/wallets";
 import type { WalletPageState } from "@/types/pages/wallets";
 
 import { WalletDialog } from "./wallet-dialog";
@@ -23,11 +24,11 @@ export function WalletWorkspace({ walletId }: { walletId?: string }) {
   useEffect(() => {
     const request = new AbortController();
     const load = walletId
-      ? getWallet(walletId, request.signal).then((wallet) => [wallet])
-      : getWallets(request.signal);
+      ? getWalletRule(walletId, request.signal).then(({ wallet, rule }) => ({ wallets: [wallet], rule }))
+      : getWallets(request.signal).then((wallets) => ({ wallets, rule: null }));
 
     load.then(
-      (wallets) => setPage({ status: "ready", wallets }),
+      (data) => setPage({ status: "ready", ...data }),
       (error: unknown) => {
         if (request.signal.aborted) return;
 
@@ -53,31 +54,22 @@ export function WalletWorkspace({ walletId }: { walletId?: string }) {
     setDialogOpen(true);
   }
 
-  function onSaved(wallet: Wallet) {
+  function onSaved(wallet: Wallet, startRule: boolean) {
     setPage((previous) => {
       if (previous.status !== "ready") return previous;
       const wallets = walletId
         ? [wallet]
         : [wallet, ...previous.wallets.filter((item) => item.id !== wallet.id)];
-      return { status: "ready", wallets };
+      return { ...previous, wallets };
     });
     setNotice(walletId ? "Wallet updated." : "Wallet created.");
     setDialogOpen(false);
+    if (startRule) router.push(`/split-rules/wallets/${wallet.id}`);
   }
 
   return (
     <div className={styles.screen}>
-      <header className={styles.header}>
-        <Link href="/dashboard" className={styles.brand}>
-          <Image src="/wallets/brand.svg" width={30} height={30} alt="" /> PaySplit
-        </Link>
-        <nav aria-label="Main">
-          <Link href="/dashboard">Dashboard</Link>
-          <Link href="/destinations" className={styles.activeNav} aria-current={walletId ? undefined : "page"}>
-            Destinations
-          </Link>
-        </nav>
-      </header>
+      <CustomerHeader current="/destinations" />
       <main className={styles.main}>
         <div className={styles.titleBar}>
           <h1>Destinations</h1>
@@ -92,7 +84,7 @@ export function WalletWorkspace({ walletId }: { walletId?: string }) {
         <div className={styles.notice} role="status">{notice}</div>
         {page.status === "loading" && <p role="status" className={styles.feedback}>Loading Wallets…</p>}
         {page.status === "error" && <p role="alert" className={styles.feedback}>{page.message}</p>}
-        {currentWallet && <WalletDetails wallet={currentWallet} edit={showDialog} />}
+        {currentWallet && page.status === "ready" && <WalletDetails wallet={currentWallet} rule={page.rule} edit={showDialog} />}
         {!walletId && page.status === "ready" && <WalletCollection wallets={page.wallets} create={showDialog} />}
 
         {dialogOpen && (

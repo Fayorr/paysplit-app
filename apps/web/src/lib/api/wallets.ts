@@ -6,10 +6,6 @@ export function getWallets(signal?: AbortSignal) {
   return apiRequest<Wallet[]>("wallets", { signal });
 }
 
-export function getWallet(id: string, signal?: AbortSignal) {
-  return apiRequest<Wallet>(`wallets/${encodeURIComponent(id)}`, { signal });
-}
-
 export function createWallet(input: CreateWalletInput) {
   return apiRequest<Wallet>("wallets", { body: input });
 }
