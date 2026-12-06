@@ -173,17 +173,29 @@
 .select select { appearance: none; padding-right: 46px; }
 .select img { position: absolute; inset: calc(50% - 12px) 14px auto auto; pointer-events: none; }
 
-.destination {
+.destinationType { min-width: 0; margin: 0; padding: 0; border: 0; }
+.destinationType legend { padding: 0; }
+.destinationChoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.destinationChoices .destination {
+  position: relative;
   display: flex;
   min-height: 66px;
   align-items: center;
   gap: 9px;
   padding: 10px 12px;
-  border: 1px solid #171918;
+  border: 1px solid #e5e7ea;
   border-radius: 14px;
   color: #131316;
   font-size: 14px;
+  cursor: pointer;
 }
+
+.destination input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.destinationChoices .destination:has(input:checked) { border-color: #171918; }
+.destination:has(input:focus-visible) { outline: 2px solid #1782c4; outline-offset: 2px; }
+.destinationEmpty { margin: 0; color: #475467; font-size: 14px; }
+.destinationKind { display: block; color: #475467; font-size: 12px; }
 
 .destinationIcon {
   display: grid;
@@ -220,6 +232,18 @@
 .methods input:focus-visible + span { outline: 2px solid #1782c4; outline-offset: 1px; }
 .error { margin: 0; color: #b42318; font-size: 14px; line-height: 20px; }
 
+.removeDraft {
+  padding: 8px 16px;
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+  background: #fff;
+  color: #b42318;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.removeDraft:hover { background: #fff5f3; }
+
 @media (max-width: 650px) {
   .main { width: calc(100% - 32px); }
   .titleBar { padding-inline: 0; }
@@ -227,4 +251,5 @@
   .summary { padding: 18px; }
   .fields { padding-inline: 18px; }
   .twoFields { grid-template-columns: minmax(0, 1fr) minmax(90px, 30%); gap: 12px; }
+  .destinationChoices { grid-template-columns: 1fr; }
 }

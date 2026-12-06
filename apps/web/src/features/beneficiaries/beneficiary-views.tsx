@@ -1,8 +1,10 @@
 import type { Beneficiary } from "@paysplit/contracts/beneficiaries";
+import type { BeneficiarySplitRule } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
 import Link from "next/link";
 
 import { DestinationTabs } from "@/components/destination-tabs";
+import { formatAllocation } from "@/lib/money/split-allocation";
 
 import styles from "./beneficiaries.module.css";
 
@@ -46,8 +48,9 @@ export function BeneficiaryCollection({ beneficiaries, onAdd }: {
   );
 }
 
-export function BeneficiaryDetails({ beneficiary, onEdit, onRemove }: {
+export function BeneficiaryDetails({ beneficiary, rule, onEdit, onRemove }: {
   beneficiary: Beneficiary;
+  rule: BeneficiarySplitRule | null;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -60,7 +63,8 @@ export function BeneficiaryDetails({ beneficiary, onEdit, onRemove }: {
         </div>
         <div className={styles.detailActions}>
           <button className={styles.secondary} type="button" onClick={onEdit}>Edit Beneficiary</button>
-          <button className={`${styles.secondary} ${styles.remove}`} type="button" onClick={onRemove}>Remove Beneficiary</button>
+          <button className={`${styles.secondary} ${styles.remove}`} type="button" onClick={onRemove}
+            disabled={Boolean(rule)}>Remove Beneficiary</button>
         </div>
       </header>
       <dl className={styles.details}>
@@ -72,6 +76,18 @@ export function BeneficiaryDetails({ beneficiary, onEdit, onRemove }: {
         </time></dd></div>
         {beneficiary.narration && <div><dt>Payment narration</dt><dd>{beneficiary.narration}</dd></div>}
       </dl>
+      <section className={`${styles.activity} ${styles.linkedRule}`}>
+        <div>
+          <h3>Linked Rule</h3>
+          {rule ? (
+            <>
+              <p><strong>{rule.name}</strong> · {formatAllocation(rule.allocation)} · Priority {rule.priority} · Draft</p>
+              <p>Remove the draft before removing this Beneficiary.</p>
+            </>
+          ) : <p>No linked split rule.</p>}
+        </div>
+        <Link className={styles.secondary} href={`/split-rules/beneficiaries/${beneficiary.id}`}>{rule ? "Edit Rule" : "Create Rule"}</Link>
+      </section>
       <section className={styles.activity}>
         <h3>Transfer history</h3>
         <p>No transfers yet.</p>
