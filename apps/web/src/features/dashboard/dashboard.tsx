@@ -1,11 +1,13 @@
 "use client";
 
-import type { Account } from "@paysplit/contracts/auth";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { AuthRequestError, authRequest } from "@/lib/api/auth";
+import { authRequest } from "@/lib/api/auth";
+import { ApiRequestError } from "@/lib/api/client";
+import { getProfileOverview } from "@/lib/api/profile";
 import type { DashboardSession } from "@/types/pages/dashboard";
 
 export function Dashboard() {
@@ -17,12 +19,12 @@ export function Dashboard() {
   useEffect(() => {
     const controller = new AbortController();
 
-    authRequest<Account>("session", { signal: controller.signal }).then(
-      (account) => setSession({ state: "ready", account }),
+    getProfileOverview(controller.signal).then(
+      (overview) => setSession({ state: "ready", overview }),
       (error: unknown) => {
         if (controller.signal.aborted) return;
 
-        if (error instanceof AuthRequestError && [401, 403].includes(error.status)) {
+        if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
           router.replace("/sign-in");
         } else {
           setSession({ state: "error", message: "Could not load your account. Refresh to try again." });
@@ -65,11 +67,14 @@ export function Dashboard() {
         {session.state === "error" && <p role="alert">{session.message}</p>}
         {session.state === "ready" && (
           <>
-            <h1>{session.account.firstName ? `Welcome, ${session.account.firstName}` : "Welcome to PaySplit"}</h1>
+            <h1>{session.overview.account.firstName ? `Welcome, ${session.overview.account.firstName}` : "Welcome to PaySplit"}</h1>
             <section aria-label="Account verification">
               <p>Email verified</p>
               <h2>Identity verification required</h2>
               <p>Verify your identity before receiving salary or activating split rules.</p>
+              <Link className="site-action" href="/onboarding">
+                {session.overview.profile ? "Continue verification" : "Complete profile"}
+              </Link>
             </section>
           </>
         )}

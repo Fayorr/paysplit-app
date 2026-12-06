@@ -12,7 +12,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { AuthRequestError, authRequest } from "@/lib/api/auth";
+import { authRequest } from "@/lib/api/auth";
+import { ApiRequestError } from "@/lib/api/client";
 import type { AuthPage } from "@/types/pages/auth";
 
 import { CodeField, Field, PasswordField } from "./auth-fields";
@@ -83,7 +84,7 @@ export function AuthPanel({ mode }: { mode: AuthPage }) {
 
   function showError(error: unknown) {
     setFailed(true);
-    setFeedback(error instanceof AuthRequestError ? error.message : "Something went wrong. Try again.");
+    setFeedback(error instanceof ApiRequestError ? error.message : "Something went wrong. Try again.");
   }
 
   function goToCodePage(address: string, path: "/verify-email" | "/reset-password") {
@@ -118,7 +119,7 @@ export function AuthPanel({ mode }: { mode: AuthPage }) {
         router.replace(mode === "reset-password" ? "/sign-in" : "/dashboard");
       }
     } catch (error) {
-      if (mode === "sign-in" && error instanceof AuthRequestError && error.code === "EMAIL_UNVERIFIED") {
+      if (mode === "sign-in" && error instanceof ApiRequestError && error.code === "EMAIL_UNVERIFIED") {
         goToCodePage(input.data.email, "/verify-email");
       } else {
         showError(error);
