@@ -85,6 +85,9 @@ export function beneficiaryRepository({ client, account }: VerifiedSessionLocals
     async archive(id: string) {
       const { error } = await writer().update({ archived_at: new Date().toISOString() })
         .eq("id", id).eq("user_id", account.id).is("archived_at", null);
+      if (error?.code === "23503") {
+        throw new ApiError(409, "Remove this Beneficiary’s linked split rule first.", "BENEFICIARY_HAS_SPLIT_RULE");
+      }
       if (error) throw new ApiError(503, "Could not remove this Beneficiary.");
     },
   };
