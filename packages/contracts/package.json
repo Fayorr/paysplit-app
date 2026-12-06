@@ -11,6 +11,10 @@
       "types": "./dist/beneficiaries.d.ts",
       "default": "./dist/beneficiaries.js"
     },
+    "./identity-verification": {
+      "types": "./dist/identity-verification.d.ts",
+      "default": "./dist/identity-verification.js"
+    },
     "./profile": {
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"

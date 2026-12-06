@@ -53,3 +53,10 @@ Paystack’s sample lookup with a real bank code such as Zenith Bank counts towa
 The lookup shows the resolved account name for confirmation before saving. A saved
 Beneficiary shows the last four digits of its account number. Saving and editing
 Beneficiaries changes the user's configuration.
+
+## Identity verification sandbox
+
+Copy the Prembly sandbox secret (`test_sk_…`) from **Integrations & API** into
+`PREMBLY_TEST_SECRET_KEY` in `apps/api/.env`, then restart the Express API.
+Sign in with an email-confirmed account and open onboarding to try the BVN, NIN,
+and liveness sample checks. They use built-in samples and leave KYC pending.
