@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { Beneficiary } from "./beneficiaries.js";
 import type { Wallet } from "./wallets.js";
 
 export const splitPriorities = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -21,13 +22,25 @@ export const walletSplitSettingsSchema = z.strictObject({
 });
 
 export type WalletSplitSettings = z.infer<typeof walletSplitSettingsSchema>;
-export type WalletSplitRule = WalletSplitSettings & {
-  walletId: string;
+export type SplitRuleSettings = WalletSplitSettings;
+type DraftSplitRule = SplitRuleSettings & {
   status: "draft";
   createdAt: string;
 };
+export type WalletSplitRule = DraftSplitRule & { walletId: string };
+export type BeneficiarySplitRule = DraftSplitRule & { beneficiaryId: string };
+export type SplitRule = WalletSplitRule | BeneficiarySplitRule;
+export type SplitDestination = { kind: "wallet" | "beneficiary"; id: string };
+
+export function splitDestination(rule: SplitRule): SplitDestination {
+  return "walletId" in rule ? { kind: "wallet", id: rule.walletId } : { kind: "beneficiary", id: rule.beneficiaryId };
+}
+
 export type WalletRuleContext = { wallet: Wallet; rule: WalletSplitRule | null };
+export type BeneficiaryRuleContext = { beneficiary: Beneficiary; rule: BeneficiarySplitRule | null };
 export type SplitRulesOverview = {
   rules: WalletSplitRule[];
   wallets: Pick<Wallet, "id" | "name" | "category">[];
+  beneficiaryRules: BeneficiarySplitRule[];
+  beneficiaries: Pick<Beneficiary, "id" | "name" | "category" | "accountLastFour">[];
 };

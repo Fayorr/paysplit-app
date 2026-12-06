@@ -1,21 +1,21 @@
-import type { WalletSplitRule, WalletSplitSettings } from "@paysplit/contracts/split-rules";
+import type { SplitDestination, SplitRule, SplitRuleSettings } from "@paysplit/contracts/split-rules";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 
 type RuleRow = {
-  wallet_id: string;
+  wallet_id: string | null;
+  beneficiary_id: string | null;
   name: string;
-  priority: WalletSplitRule["priority"];
-  allocation_method: WalletSplitRule["allocation"]["method"];
+  priority: SplitRule["priority"];
+  allocation_method: SplitRule["allocation"]["method"];
   allocation_value: number;
   created_at: string;
-  status: WalletSplitRule["status"];
+  status: SplitRule["status"];
 };
 
-const columns = "wallet_id, name, priority, allocation_method, allocation_value, status, created_at";
+const columns = "wallet_id, beneficiary_id, name, priority, allocation_method, allocation_value, status, created_at";
 
-function toRule(row: RuleRow): WalletSplitRule {
-  return {
-    walletId: row.wallet_id,
+function toRule(row: RuleRow): SplitRule {
+  const settings: Omit<SplitRule, "walletId" | "beneficiaryId"> = {
     name: row.name,
     priority: row.priority,
     allocation: row.allocation_method === "fixed"
@@ -24,9 +24,16 @@ function toRule(row: RuleRow): WalletSplitRule {
     status: row.status,
     createdAt: row.created_at,
   };
+  if (row.wallet_id) return { ...settings, walletId: row.wallet_id };
+  if (row.beneficiary_id) return { ...settings, beneficiaryId: row.beneficiary_id };
+  throw new Error("Split rule destination is missing.");
 }
 
-function toColumns(settings: WalletSplitSettings) {
+function destinationColumn(destination: SplitDestination) {
+  return destination.kind === "wallet" ? "wallet_id" : "beneficiary_id";
+}
+
+function toColumns(settings: SplitRuleSettings) {
   const { allocation } = settings;
   return {
     name: settings.name,
@@ -37,34 +44,43 @@ function toColumns(settings: WalletSplitSettings) {
 }
 
 export function splitRuleRepository({ account, client }: VerifiedSessionLocals["session"]) {
+  const ruleTable = () => client.from("split_rules");
+
   return {
     async list() {
-      const result = await client.from("wallet_split_rules").select(columns)
-        .eq("user_id", account.id).order("priority").order("created_at").order("wallet_id");
+      const result = await ruleTable().select(columns)
+        .eq("user_id", account.id).order("priority").order("created_at").order("wallet_id").order("beneficiary_id");
       return { data: result.data?.map(toRule) ?? [], error: result.error };
     },
 
-    async find(walletId: string) {
-      const result = await client.from("wallet_split_rules").select(columns)
-        .eq("user_id", account.id).eq("wallet_id", walletId).maybeSingle();
+    async find(destination: SplitDestination) {
+      const result = await ruleTable().select(columns)
+        .eq("user_id", account.id).eq(destinationColumn(destination), destination.id).maybeSingle();
       return { data: result.data && toRule(result.data), error: result.error };
     },
 
-    async create(walletId: string, settings: WalletSplitSettings) {
-      const result = await client.from("wallet_split_rules")
-        .upsert({ user_id: account.id, wallet_id: walletId, ...toColumns(settings) }, {
-          onConflict: "wallet_id",
+    async create(destination: SplitDestination, settings: SplitRuleSettings) {
+      const column = destinationColumn(destination);
+      const result = await ruleTable()
+        .upsert({ user_id: account.id, [column]: destination.id, ...toColumns(settings) }, {
+          onConflict: column,
           ignoreDuplicates: true,
         })
         .select(columns).maybeSingle();
       return { data: result.data && toRule(result.data), error: result.error };
     },
 
-    async update(walletId: string, settings: WalletSplitSettings) {
-      const result = await client.from("wallet_split_rules").update(toColumns(settings))
-        .eq("user_id", account.id).eq("wallet_id", walletId).eq("status", "draft")
+    async update(destination: SplitDestination, settings: SplitRuleSettings) {
+      const result = await ruleTable().update(toColumns(settings))
+        .eq("user_id", account.id).eq(destinationColumn(destination), destination.id).eq("status", "draft")
         .select(columns).maybeSingle();
       return { data: result.data && toRule(result.data), error: result.error };
+    },
+    async remove(destination: SplitDestination) {
+      const { error } = await ruleTable().delete()
+        .eq("user_id", account.id).eq(destinationColumn(destination), destination.id).eq("status", "draft");
+
+      return { error };
     },
   };
 }
