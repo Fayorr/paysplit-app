@@ -4,6 +4,7 @@ import { apiErrorHandler, notFound } from "./middleware/api-errors.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { profileRouter } from "./modules/profile/profile.routes.js";
+import { salaryPreferencesRouter } from "./modules/salary-preferences/salary-preferences.routes.js";
 import { splitRulesRouter } from "./modules/split-rules/split-rule.routes.js";
 import { walletRouter } from "./modules/wallets/wallet.routes.js";
 
@@ -14,6 +15,7 @@ export function createApp() {
   app.use("/health", healthRouter);
   app.use("/auth", authRouter);
   app.use("/profile", profileRouter);
+  app.use("/salary-preferences", salaryPreferencesRouter);
   app.use("/wallets", walletRouter);
   app.use("/split-rules", splitRulesRouter);
   app.use(notFound);

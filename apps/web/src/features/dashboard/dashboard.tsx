@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { authRequest } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 import { getProfileOverview } from "@/lib/api/profile";
@@ -72,14 +73,17 @@ export function Dashboard() {
         {session.state === "ready" && (
           <>
             <h1>{session.overview.account.firstName ? `Welcome, ${session.overview.account.firstName}` : "Welcome to PaySplit"}</h1>
-            <section aria-label="Account verification">
-              <p>Email verified</p>
-              <h2>Identity verification required</h2>
-              <p>Verify your identity before receiving salary or activating split rules.</p>
-              <Link className="site-action" href="/onboarding">
-                {session.overview.profile ? "Continue verification" : "Complete profile"}
-              </Link>
-            </section>
+            <div className="dashboard-panels">
+              <section className="account-verification" aria-label="Account verification">
+                <p>Email verified</p>
+                <h2>Identity verification required</h2>
+                <p>Verify your identity before receiving salary or activating split rules.</p>
+                <Link className="site-action" href="/onboarding">
+                  {session.overview.profile ? "Continue verification" : "Complete profile"}
+                </Link>
+              </section>
+              <PaydayCard location="dashboard" />
+            </div>
           </>
         )}
         {signOutError && <p role="alert">{signOutError}</p>}
