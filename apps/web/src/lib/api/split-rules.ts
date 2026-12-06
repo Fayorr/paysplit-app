@@ -1,6 +1,7 @@
 import type {
   BeneficiaryRuleContext,
   SplitDestination,
+  SplitPreview,
   SplitRule,
   SplitRuleSettings,
   SplitRulesOverview,
@@ -11,6 +12,10 @@ import { apiRequest } from "./client";
 
 export function getSplitRules(signal?: AbortSignal) {
   return apiRequest<SplitRulesOverview>("split-rules", { signal });
+}
+
+export function previewSplit(amountMinor: number) {
+  return apiRequest<SplitPreview>("split-rules/preview", { body: { amountMinor } });
 }
 
 function rulePath(destination: SplitDestination) {

@@ -1,0 +1,62 @@
+.fields {
+  display: grid;
+  gap: 14px;
+  padding: 12px 24px 24px;
+}
+
+.fields label { display: grid; gap: 6px; color: #344054; font-size: 14px; font-weight: 500; }
+.fields input {
+  min-height: 60px;
+  padding: 12px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px #1018280d;
+  color: #101828;
+  font-size: 16px;
+}
+
+.primary {
+  border: 0;
+  border-radius: 12px;
+  background: #2fa4e7;
+  color: #0a2638;
+  font-weight: 600;
+  cursor: pointer;
+}
+.primary:hover { background: #59b9ed; }
+.primary:disabled { opacity: .65; cursor: wait; }
+.error { margin: 0; color: #b42318; font-size: 14px; }
+.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.result { display: grid; gap: 12px; }
+.result h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.totals div { padding: 12px; border-radius: 12px; background: #eaf6ff; overflow-wrap: anywhere; }
+.totals dt { color: #475467; font-size: 13px; }
+.totals dd { margin: 4px 0 0; font-weight: 600; }
+
+.allocations { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.allocations li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.allocations p { margin: 4px 0 0; color: #475467; }
+.allocations .requested { margin: 0; color: #171918; font-weight: 500; }
+
+@media (max-width: 650px) {
+  .fields { padding-inline: 18px; }
+}

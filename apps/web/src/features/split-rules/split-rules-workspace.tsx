@@ -1,6 +1,6 @@
 "use client";
 
-import { splitDestination, type SplitDestination, type SplitRule } from "@paysplit/contracts/split-rules";
+import { compareSplitRules, splitDestination, type SplitDestination, type SplitRule } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ import { getSplitRules } from "@/lib/api/split-rules";
 import { formatAllocation } from "@/lib/money/split-allocation";
 import type { SplitRulesPageState } from "@/types/pages/split-rules";
 
+import { SplitPreviewDialog } from "./split-preview-dialog";
 import { SplitRuleDialog } from "./split-rule-dialog";
 import styles from "./split-rules.module.css";
 
@@ -20,6 +21,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   const router = useRouter();
   const [page, setPage] = useState<SplitRulesPageState>({ status: "loading" });
   const [showEditor, setShowEditor] = useState(Boolean(initialDestination));
+  const [showPreview, setShowPreview] = useState(false);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -56,8 +58,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
     return { ...rule, destination, destinationName, label, collection };
   }).filter((rule) => `${rule.name} ${rule.label} ${rule.destinationName}`
     .toLocaleLowerCase("en-NG").includes(query))
-    .sort((first, second) => first.priority - second.priority || first.createdAt.localeCompare(second.createdAt) ||
-      second.destination.kind.localeCompare(first.destination.kind) || first.destination.id.localeCompare(second.destination.id));
+    .sort(compareSplitRules);
 
   function closeEditor() {
     setShowEditor(false);
@@ -95,9 +96,15 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
             </nav>
           </div>
           {validDestination && hasDestinations && (
-            <button className={styles.primary} type="button" onClick={() => { setNotice(""); setShowEditor(true); }}>
-              <Image src="/wallets/plus.svg" width={16} height={16} alt="" /> Add New Rule
-            </button>
+            <div className={styles.titleActions}>
+              {drafts.length > 0 && (
+                <button className={`${styles.primary} ${styles.previewButton}`} type="button"
+                  onClick={() => setShowPreview(true)}>Preview split</button>
+              )}
+              <button className={styles.primary} type="button" onClick={() => { setNotice(""); setShowEditor(true); }}>
+                <Image src="/wallets/plus.svg" width={16} height={16} alt="" /> Add New Rule
+              </button>
+            </div>
           )}
         </div>
         <p className={styles.notice} role="status">{notice}</p>
@@ -158,6 +165,8 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
             </section>
           </div>
         )}
+        {showPreview &&
+          <SplitPreviewDialog onClose={() => setShowPreview(false)} onSessionExpired={() => router.replace("/sign-in")} />}
         {overview && hasDestinations && showEditor && validDestination && (
           <SplitRuleDialog overview={overview} initialDestination={initialDestination} onClose={closeEditor}
             onSaved={(rule) => applyDraft(splitDestination(rule), rule)} onRemoved={applyDraft}
