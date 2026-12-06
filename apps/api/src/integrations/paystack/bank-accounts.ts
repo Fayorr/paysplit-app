@@ -5,6 +5,7 @@ import { ApiError } from "../../middleware/api-errors.js";
 import { getPaystack } from "./client.js";
 
 const name = z.string().trim().min(1).max(160);
+const sandboxBank: Bank = { code: "001", name: "Paystack Test Bank" };
 const bankList = z.object({
   status: z.literal(true),
   data: z.array(z.object({
@@ -52,6 +53,8 @@ export async function listNigerianBanks(): Promise<Bank[]> {
     query.set("next", next);
   }
 
+  // Paystack resolves this synthetic bank in Test Mode but omits it from the country catalogue.
+  banks.set(sandboxBank.code, sandboxBank);
   return [...banks.values()].sort((first, second) => first.name.localeCompare(second.name, "en-NG"));
 }
 
@@ -64,6 +67,9 @@ export async function resolveNigerianAccount(input: BankLookup) {
 
   const query = new URLSearchParams({ account_number: input.accountNumber, bank_code: bank.code });
   const response = await getPaystack("/bank/resolve", query);
+  if (response.status === 429) {
+    throw new ApiError(429, "Paystack’s lookup limit was reached. Try again later or choose Paystack Test Bank for a sample account.", "BANK_LOOKUP_RATE_LIMITED");
+  }
   if ([400, 404, 422].includes(response.status)) {
     throw new ApiError(422, "Paystack could not verify this account. Check the bank and account number.", "BANK_ACCOUNT_UNVERIFIED");
   }

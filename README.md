@@ -47,7 +47,8 @@ Set `SUPABASE_SECRET_KEY` to the local project's secret key from `supabase statu
 Generate a separate `BENEFICIARY_LOOKUP_SECRET` with `openssl rand -hex 32`. Keep these
 keys server-side and apply any pending local database migrations.
 
-For Paystack's documented sandbox example, select Zenith Bank and look up `1000000001`.
+For sandbox QA, select **Paystack Test Bank** (code `001`) and look up `1000000001`.
+Paystack’s sample lookup with a real bank code such as Zenith Bank counts toward its test-mode daily limit.
 
 The lookup shows the resolved account name for confirmation before saving. A saved
 Beneficiary shows the last four digits of its account number. Saving and editing
