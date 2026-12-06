@@ -3,7 +3,7 @@ import type {
 } from "@paysplit/contracts/beneficiaries";
 import type { z } from "zod";
 
-import { resolveNigerianAccount } from "../../integrations/kora/bank-accounts.js";
+import { resolveNigerianAccount } from "../../integrations/bank-accounts.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { issueBankConfirmation, readBankConfirmation } from "./bank-confirmation.js";
 import { beneficiaryRepository } from "./beneficiary.repository.js";
