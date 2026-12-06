@@ -14,6 +14,10 @@
     "./wallets": {
       "types": "./dist/wallets.d.ts",
       "default": "./dist/wallets.js"
+    },
+    "./split-rules": {
+      "types": "./dist/split-rules.d.ts",
+      "default": "./dist/split-rules.js"
     }
   },
   "scripts": {

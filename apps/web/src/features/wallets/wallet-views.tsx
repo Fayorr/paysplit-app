@@ -1,8 +1,10 @@
+import type { WalletSplitRule } from "@paysplit/contracts/split-rules";
 import type { Wallet } from "@paysplit/contracts/wallets";
 import Image from "next/image";
 import Link from "next/link";
 
 import { formatNaira } from "@/lib/money/naira";
+import { formatAllocation } from "@/lib/money/split-allocation";
 
 import styles from "./wallets.module.css";
 
@@ -83,7 +85,7 @@ export function WalletCollection({ wallets, create }: { wallets: Wallet[]; creat
   );
 }
 
-export function WalletDetails({ wallet, edit }: { wallet: Wallet; edit: () => void }) {
+export function WalletDetails({ wallet, rule, edit }: { wallet: Wallet; rule: WalletSplitRule | null; edit: () => void }) {
   return (
     <section className={styles.details} aria-labelledby="wallet-heading">
       <header className={styles.detailsHeading}>
@@ -104,7 +106,15 @@ export function WalletDetails({ wallet, edit }: { wallet: Wallet; edit: () => vo
         </section>
       </div>
       <section className={styles.linkedRule}>
-        <h3>Linked Rule</h3><p>No linked split rule.</p>
+        <div>
+          <h3>Linked Rule</h3>
+          {rule
+            ? <p><strong>{rule.name}</strong> · {formatAllocation(rule.allocation)} · Priority {rule.priority} · Draft</p>
+            : <p>No linked split rule.</p>}
+        </div>
+        <Link className={styles.secondary} href={`/split-rules/wallets/${wallet.id}`}>
+          {rule ? "Edit Rule" : "Create Rule"}
+        </Link>
       </section>
       <WalletActivity current />
     </section>
