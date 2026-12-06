@@ -21,6 +21,10 @@
 .card p { margin: 0; color: #475467; font-size: 14px; line-height: 20px; }
 .date { margin-top: 8px; font-size: clamp(21px, 3vw, 32px); font-weight: 600; line-height: 1.25; }
 .notice:empty { display: none; }
+.card[data-location="dashboard"] { gap: 6px; }
+.card[data-location="dashboard"] .heading h2 { font-weight: 400; }
+.card[data-location="dashboard"] .secondary { min-height: 32px; padding: 4px 8px; font-size: 12px; }
+.card[data-location="dashboard"] .date { font-size: clamp(18px, 2.2vw, 32px); }
 
 .secondary {
   min-height: 44px;
