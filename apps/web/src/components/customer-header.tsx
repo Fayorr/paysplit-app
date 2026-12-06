@@ -1,15 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import styles from "./customer-header.module.css";
 
 const sections = [
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/destinations", label: "Destinations" },
+  { href: "/destinations", label: "Destination" },
   { href: "/split-rules", label: "Split Rules" },
 ] as const;
 
-export function CustomerHeader({ current }: { current: typeof sections[number]["href"] }) {
+export function CustomerHeader({ current, actions }: { current?: typeof sections[number]["href"]; actions?: ReactNode }) {
   return (
     <header className={styles.header}>
       <Link href="/dashboard" className={styles.brand}>
@@ -20,6 +21,7 @@ export function CustomerHeader({ current }: { current: typeof sections[number]["
           <Link key={href} href={href} aria-current={current === href ? "page" : undefined}>{label}</Link>
         ))}
       </nav>
+      {actions && <div className={styles.actions}>{actions}</div>}
     </header>
   );
 }
