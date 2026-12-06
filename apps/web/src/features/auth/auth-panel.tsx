@@ -4,18 +4,21 @@ import {
   emailSchema,
   loginSchema,
   passwordResetSchema,
+  registrationIdentitySchema,
   registrationSchema,
+  type RegistrationIdentity,
   verificationSchema,
 } from "@paysplit/contracts/auth";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { authRequest } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 import type { AuthPage } from "@/types/pages/auth";
 
+import { AuthDialog } from "./auth-dialog";
 import { CodeField, Field, PasswordField } from "./auth-fields";
 import styles from "./auth.module.css";
 
@@ -69,12 +72,20 @@ export function AuthPanel({ mode, publicPreview }: { mode: AuthPage; publicPrevi
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [failed, setFailed] = useState(false);
+  const [identity, setIdentity] = useState<RegistrationIdentity | null>(null);
+  const [enteringPassword, setEnteringPassword] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const passwordStep = mode === "sign-up" && enteringPassword;
   const details = copy[mode];
   const needsCode = mode === "verify-email" || mode === "reset-password";
 
   useEffect(() => {
     if (needsCode) setEmail(sessionStorage.getItem(pendingEmailKey) ?? "");
   }, [needsCode]);
+
+  useEffect(() => {
+    if (identity) title.current?.focus();
+  }, [identity, passwordStep]);
 
   function begin() {
     setPending(true);
@@ -96,9 +107,23 @@ export function AuthPanel({ mode, publicPreview }: { mode: AuthPage; publicPrevi
     event.preventDefault();
     if (publicPreview) return;
     const fields = new FormData(event.currentTarget);
+    if (mode === "sign-up" && !passwordStep) {
+      const registration = registrationIdentitySchema.safeParse(Object.fromEntries(fields));
+      if (!registration.success) {
+        setFailed(true);
+        setFeedback(registration.error.issues[0]?.message ?? "Check your details and try again.");
+        return;
+      }
+      setIdentity(registration.data);
+      setFeedback("");
+      setFailed(false);
+      setEnteringPassword(true);
+      return;
+    }
     const input = details.schema.safeParse({
+      ...(passwordStep ? identity : null),
       ...Object.fromEntries(fields),
-      email: fields.get("email") ?? email,
+      email: passwordStep ? identity?.email : fields.get("email") ?? email,
       remember: fields.has("remember"),
     });
 
@@ -117,7 +142,8 @@ export function AuthPanel({ mode, publicPreview }: { mode: AuthPage; publicPrevi
         goToCodePage(input.data.email, mode === "sign-up" ? "/verify-email" : "/reset-password");
       } else {
         sessionStorage.removeItem(pendingEmailKey);
-        router.replace(mode === "reset-password" ? "/sign-in" : "/dashboard");
+        if (mode === "verify-email") router.replace("/welcome");
+        else router.replace(mode === "reset-password" ? "/sign-in" : "/dashboard");
       }
     } catch (error) {
       if (mode === "sign-in" && error instanceof ApiRequestError && error.code === "EMAIL_UNVERIFIED") {
@@ -152,73 +178,77 @@ export function AuthPanel({ mode, publicPreview }: { mode: AuthPage; publicPrevi
   }
 
   return (
-    <main className={styles.screen}>
-      <section className={styles.panel} aria-labelledby="auth-title">
-        <header className={styles.header}>
-          <Image src="/auth/auth-mark.svg" width={48} height={48} alt="PaySplit" priority />
-          <Link href="/" className={styles.close} aria-label="Close and return home">
-            <Image src="/auth/close.svg" width={24} height={24} alt="" />
-          </Link>
-          <div>
-            <h1 id="auth-title">{details.title}</h1>
-            <p>{publicPreview ? "Account access will open when the PaySplit backend is connected."
-              : mode === "verify-email" && email ? `We've sent a code to ${email}` : details.description}</p>
-          </div>
-        </header>
+    <AuthDialog mode={mode} closeHref="/">
+      <header className={styles.header}>
+        <Image src="/auth/auth-mark.svg" width={48} height={48} alt="PaySplit" priority />
+        <div>
+          <h1 id="auth-title" tabIndex={-1} ref={title}>{passwordStep ? "Create a password" : details.title}</h1>
+          <p>{passwordStep ? "Choose a password to secure your PaySplit account."
+            : mode === "verify-email" && email ? `We've sent a code to ${email}` : details.description}</p>
+        </div>
+      </header>
 
-        <form method="post" onSubmit={submit}>
-          <fieldset className={`${styles.fields} ${needsCode ? styles.verification : ""}`} disabled={publicPreview}>
-            {mode === "sign-up" && (
-              <div className={styles.nameFields}>
-                <Field label="First Name" name="firstName" placeholder="Enter first name" autoComplete="given-name" required maxLength={100} />
-                <Field label="Last Name" name="lastName" placeholder="Enter last name" autoComplete="family-name" required maxLength={100} />
-              </div>
-            )}
-
-            {(!needsCode || !email) && (
-              <Field label="Email" type="email" name="email" autoComplete="email" placeholder="Enter your email" required maxLength={254} />
-            )}
-
-            {needsCode && <CodeField />}
-
-            {mode === "sign-in" && (
-              <>
-                <PasswordField label="Password" id="password" name="password" autoComplete="current-password" placeholder="******" required maxLength={72} />
-                <div className={styles.options}>
-                  <label><input type="checkbox" name="remember" /> Remember for 30 days</label>
-                  <Link href="/forgot-password">Forgot password</Link>
-                </div>
-              </>
-            )}
-
-            {(mode === "sign-up" || mode === "reset-password") && (
-              <>
-                <PasswordField label="Password" id="password" name="password" autoComplete="new-password" placeholder="Enter password" hint="Use at least 8 characters." required minLength={8} maxLength={72} />
-                <PasswordField label="Confirm password" id="confirm-password" name="confirmPassword" autoComplete="new-password" placeholder="Confirm your password" required minLength={8} maxLength={72} />
-              </>
-            )}
-
-            {needsCode && (
-              <p className={styles.resend}>
-                Didn’t get a code?{" "}
-                <button type="button" disabled={pending} onClick={(event) => void resend(event.currentTarget.form)}>Click to resend.</button>
-              </p>
-            )}
-
-            {feedback && <p role={failed ? "alert" : "status"} className={failed ? styles.error : styles.hint}>{feedback}</p>}
-          </fieldset>
-
-          {!needsCode && (
-            <Image className={styles.divider} src="/auth/divider.svg" width={540} height={25} alt="" />
+      <form method="post" onSubmit={submit}>
+        <fieldset className={`${styles.fields} ${needsCode ? styles.verification : ""}`} disabled={publicPreview}>
+          {mode === "sign-up" && !passwordStep && (
+            <div className={styles.nameFields}>
+              <Field label="First Name" name="firstName" placeholder="Enter first name" autoComplete="given-name"
+                defaultValue={identity?.firstName} required maxLength={100} />
+              <Field label="Last Name" name="lastName" placeholder="Enter last name" autoComplete="family-name"
+                defaultValue={identity?.lastName} required maxLength={100} />
+            </div>
           )}
-          <div className={`${styles.actions} ${needsCode ? styles.codeActions : ""}`}>
-            <button className={styles.submit} disabled={pending || publicPreview}>{pending ? "Please wait…" : details.action}</button>
-            {"footer" in details && (
-              <p>{details.footer} <Link href={details.href}>{details.link}</Link></p>
-            )}
-          </div>
-        </form>
-      </section>
-    </main>
+
+          {!passwordStep && (!needsCode || !email) && (
+            <Field label="Email" type="email" name="email" autoComplete="email" placeholder="Enter your email"
+              defaultValue={identity?.email} required maxLength={254} />
+          )}
+
+          {needsCode && <CodeField />}
+
+          {mode === "sign-in" && (
+            <>
+              <PasswordField label="Password" id="password" name="password" autoComplete="current-password" placeholder="******" required maxLength={72} />
+              <div className={styles.options}>
+                <label><input type="checkbox" name="remember" /> Remember for 30 days</label>
+                <Link href="/forgot-password">Forgot password</Link>
+              </div>
+            </>
+          )}
+
+          {(passwordStep || mode === "reset-password") && (
+            <>
+              <PasswordField label="Password" id="password" name="password" autoComplete="new-password" placeholder="Enter password" hint="Use at least 8 characters." required minLength={8} maxLength={72} />
+              <PasswordField label="Confirm password" id="confirm-password" name="confirmPassword" autoComplete="new-password" placeholder="Confirm your password" required minLength={8} maxLength={72} />
+            </>
+          )}
+
+          {needsCode && (
+            <p className={styles.resend}>
+              Didn’t get a code?{" "}
+              <button type="button" disabled={pending} onClick={(event) => void resend(event.currentTarget.form)}>Click to resend.</button>
+            </p>
+          )}
+
+          {feedback && <p role={failed ? "alert" : "status"} className={failed ? styles.error : styles.hint}>{feedback}</p>}
+        </fieldset>
+
+        {!needsCode && (
+          <Image className={styles.divider} src="/auth/divider.svg" width={540} height={25} alt="" />
+        )}
+        <div className={`${styles.actions} ${needsCode ? styles.codeActions : ""}`}>
+          <button className={styles.submit} disabled={pending || publicPreview}>{pending ? "Please wait…" : details.action}</button>
+          {publicPreview && <p role="status" className={styles.preview}>Account access will open when the PaySplit backend is connected.</p>}
+          {passwordStep ? (
+            <button type="button" className={styles.back} disabled={pending} onClick={() => {
+              setEnteringPassword(false);
+              setFeedback("");
+            }}>Back to account details</button>
+          ) : "footer" in details && (
+            <p>{details.footer} <Link href={details.href}>{details.link}</Link></p>
+          )}
+        </div>
+      </form>
+    </AuthDialog>
   );
 }

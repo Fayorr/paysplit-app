@@ -1,0 +1,93 @@
+.art {
+  position: relative;
+  height: 269px;
+}
+
+.badge, .ray {
+  position: absolute;
+  top: 157.6px;
+  left: 50%;
+}
+
+.ray img {
+  position: absolute;
+  top: -88.2px;
+  left: 56.2px;
+  max-width: none;
+}
+
+.badge {
+  display: grid;
+  width: 143.186px;
+  height: 143.186px;
+  translate: -50% -50%;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(#000, #33a7f5);
+}
+
+.header {
+  position: relative;
+}
+
+.header > div > p {
+  max-width: 511px;
+}
+
+.steps {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.steps li {
+  padding: 15px 23px;
+  border: 1px solid #e4e4e4;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  border-radius: 50px;
+  background: #f0f1f5;
+  color: #62646c;
+  font-size: 12px;
+  letter-spacing: .3px;
+  line-height: 24px;
+}
+
+.steps h2 {
+  margin: 12px 0 8px;
+  color: #121212;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.steps p {
+  color: #4f4e55;
+  line-height: 24px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 var(--auth-gutter) 24px;
+}
+
+@media (max-width: 600px) {
+  .art { height: 175px; overflow: clip; }
+  .badge, .ray { top: 97px; }
+  .steps, .actions { grid-template-columns: 1fr; gap: 8px; }
+  .steps li { padding-inline: 16px; }
+}
