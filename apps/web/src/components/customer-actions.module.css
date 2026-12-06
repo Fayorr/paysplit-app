@@ -1,7 +1,7 @@
 .actions { display: flex; align-items: center; gap: 12px; }
 .actions details { position: relative; }
 
-.actions summary {
+.actions summary, .actions .profile {
   display: flex;
   min-width: 40px;
   min-height: 40px;
@@ -15,7 +15,7 @@
 }
 
 .actions summary::-webkit-details-marker { display: none; }
-.actions summary:hover { border-color: #bbd8ed; }
+.actions summary:hover, .actions .profile:hover { border-color: #bbd8ed; }
 .actions .profile { gap: 8px; padding: 6px 12px; font-size: 14px; }
 .name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -64,10 +64,29 @@
 
 .menu button { cursor: pointer; }
 .menu a:hover, .menu button:hover { background: #edf6fc; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.accountDialog { position: fixed; inset: 28px 28px auto auto; width: min(calc(100% - 40px), 400px); max-width: none; max-height: calc(100dvh - 56px); margin: 0; padding: 0; overflow: auto; border: 0; border-radius: 20px; background: white; color: #171918; box-shadow: 0 20px 24px rgb(16 24 40 / 12%); }
+.accountDialog::backdrop { background: rgb(0 0 0 / 40%); backdrop-filter: blur(4px); }
+.accountHeader { position: relative; display: flex; min-height: 90px; align-items: center; gap: 12px; padding: 24px 60px 24px 24px; border-bottom: 1px solid #dde3e8; }
+.accountHeader .avatar { width: 45px; height: 45px; flex-basis: 45px; font-size: 16px; }
+.accountHeader h2, .confirmHeader h2 { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.accountHeader p, .confirmHeader p { margin: 4px 0 0; color: #667085; font-size: 14px; line-height: 20px; }
+.close { position: absolute; top: 16px; right: 16px; display: grid; width: 44px; height: 44px; place-items: center; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.accountDetails { display: grid; gap: 16px; margin: 0; padding: 24px; }
+.accountDetails dt { margin-bottom: 4px; color: #667085; font-size: 14px; }
+.accountDetails dd { margin: 0; overflow-wrap: anywhere; }
+.accountDetails .accountNumber { font-size: 30px; font-weight: 500; }
+.divider { display: block; width: 100%; height: auto; }
+.confirmHeader { padding: 24px 24px 20px; }
+.dialogActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 24px 24px; }
+.dialogActions a, .dialogActions button { display: grid; min-height: 60px; place-items: center; padding: 8px; border: 1px solid transparent; border-radius: 12px; text-align: center; text-decoration: none; cursor: pointer; }
+.primary { background: #33a7f5; color: #0a2638; font-weight: 500; }
+.primary:hover { background: #63baf8; }
+.dialogActions .secondary { border-color: #d0d5dd; background: #fff; color: #344054; }
+.dialogActions button:disabled { opacity: .65; cursor: wait; }
 
 @media (max-width: 450px) {
   .actions { gap: 6px; }
   .actions .profile { padding-inline: 8px; }
   .name { display: none; }
+  .accountDialog { inset: 12px 12px auto auto; width: calc(100% - 24px); max-height: calc(100dvh - 24px); }
 }

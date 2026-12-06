@@ -79,9 +79,10 @@
 
 .notification::after { inset: 62px -92px auto auto; transform: rotate(8deg); opacity: .24; }
 .notificationHeader { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
-.notificationHeader span, .notificationHeader a { display: inline-flex; align-items: center; gap: 6px; }
-.notificationHeader a { color: #62bfff; text-decoration: none; }
-.notificationHeader a:hover { text-decoration: underline; }
+.notificationHeader span, .notificationHeader button { display: inline-flex; align-items: center; gap: 6px; }
+.notificationHeader button { padding: 0; border: 0; background: none; color: #62bfff; cursor: pointer; }
+.notificationHeader button:disabled { cursor: wait; }
+.notificationHeader button:hover, .balance a:hover { text-decoration: underline; }
 .notification p { margin-top: 43px; color: #fff; font-size: 18px; line-height: 1.45; }
 
 .onboarding {
@@ -127,6 +128,7 @@
 .balance strong, .stat strong { margin: 10px 0; font-size: clamp(24px, 3.2vw, 48px); line-height: 1.1; }
 .stat strong { margin: auto 0 6px; font-size: clamp(22px, 2.4vw, 32px); font-weight: 600; }
 .balance p, .stat p, .status { color: #555653; font-size: 14px; line-height: 1.5; }
+.balance a { margin-left: 8px; color: #0873b4; text-decoration: none; }
 .screen .status { margin: 16px var(--gutter); }
 
 .insights {
