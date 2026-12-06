@@ -19,6 +19,7 @@
 
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   padding: 15px;
   border: 1px solid #e4e4e4;
@@ -99,7 +100,7 @@
 .accountNumber dd { margin-bottom: 8px; font-size: clamp(19px, 2.1vw, 30px); font-weight: 500; }
 .bankConfirmation [role="status"] strong { color: #137732; }
 .bankConfirmation [role="status"] p { margin: 2px 0 0; color: #475467; }
-@media (max-width: 800px) { .detailColumns { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .detailColumns { grid-template-columns: minmax(0, 1fr); } }
 
 .fields {
   display: grid;

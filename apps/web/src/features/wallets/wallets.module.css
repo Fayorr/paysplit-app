@@ -55,9 +55,11 @@
 }
 
 .collection {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
 }
+
+.details { grid-template-columns: minmax(0, 1fr); }
 
 .collection > :nth-child(n + 3) { grid-column: 1 / -1; }
 
@@ -334,7 +336,7 @@
   .titleBar { padding: 18px 0; }
   .titleBar h1 { font-size: 21px; }
   .collection, .details { gap: 16px; padding: 0; border: 0; background: none; }
-  .collection { grid-template-columns: 1fr; reading-flow: grid-rows; }
+  .collection { grid-template-columns: minmax(0, 1fr); reading-flow: grid-rows; }
   .collection .add { min-width: 171px; grid-row: 3; justify-self: center; }
   .add img { width: 24px; height: 24px; }
   .cards {

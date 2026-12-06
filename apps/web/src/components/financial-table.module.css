@@ -1,4 +1,4 @@
-.ledger { padding: 8px; border: 1px solid #e4e4e4; border-radius: 24px; background: #f7f7f7; }
+.ledger { min-width: 0; padding: 8px; border: 1px solid #e4e4e4; border-radius: 24px; background: #f7f7f7; }
 .controls, .controls > div, .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .controls { min-height: 50px; padding: 0 16px 8px; }
 .controls h2 { margin: 0; color: #171918; font-size: 18px; font-weight: 400; }
@@ -17,7 +17,7 @@
 .footer button { padding: 7px 0; border: 0; background: none; color: #0873b4; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 580px) {
   .controls { padding-inline: 8px; }
-  .controls > div { width: 100%; }
+  .controls > div { min-width: 0; width: 100%; }
   .tableWrap table { min-width: 372px; }
   .tableWrap th { padding-inline: 7px; font-size: 11px; }
 }
