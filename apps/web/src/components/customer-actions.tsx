@@ -36,9 +36,11 @@ export function CustomerActions({ account, showOnboardingNotice = true }: { acco
         </summary>
         <div className={styles.menu}>
           <Link href="/dashboard">Dashboard</Link>
+          <Link href="/transactions">Transactions</Link>
           <Link href="/destinations">Wallets</Link>
           <Link href="/destinations/beneficiaries">Beneficiaries</Link>
           <Link href="/split-rules">Split Rules</Link>
+          <Link href="/analytics">Analytics</Link>
         </div>
       </details>
       <details>
@@ -56,7 +58,8 @@ export function CustomerActions({ account, showOnboardingNotice = true }: { acco
           <span className={styles.sr}>Account menu</span>
         </summary>
         <div className={styles.menu}>
-          <Link href="/onboarding">Profile and verification</Link>
+          <Link href="/settings">Profile &amp; Settings</Link>
+          <Link href="/onboarding">Identity verification</Link>
           <button type="button" disabled={signingOut} onClick={() => void signOut()}>
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
