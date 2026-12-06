@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { AuthPanel } from "@/features/auth/auth-panel";
+import { apiOrigin } from "@/lib/api/origin";
 import type { AuthPage } from "@/types/pages/auth";
 
 const authPages: readonly AuthPage[] = ["sign-in", "sign-up", "verify-email", "forgot-password", "reset-password"];
@@ -17,5 +18,5 @@ export default async function AccountPage({ params }: { params: Promise<{ authPa
 
   if (!mode) notFound();
 
-  return <AuthPanel key={mode} mode={mode} />;
+  return <AuthPanel key={mode} mode={mode} publicPreview={!apiOrigin} />;
 }
