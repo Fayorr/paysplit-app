@@ -6,6 +6,7 @@ import type { VerifiedSessionLocals } from "../../middleware/verified-session.js
 import { beneficiaryRepository } from "../beneficiaries/beneficiary.repository.js";
 import { walletRepository } from "../wallets/wallet.repository.js";
 import { getWallet, listWallets } from "../wallets/wallet.service.js";
+import { planAllocations } from "./allocation-planner.js";
 import { splitRuleRepository } from "./split-rule.repository.js";
 
 type Session = VerifiedSessionLocals["session"];
@@ -26,6 +27,15 @@ export async function overview(session: Session) {
     beneficiaryRules: rules.data.filter((rule) => "beneficiaryId" in rule),
     beneficiaries: beneficiaries.map(({ id, name, category, accountLastFour }) => ({ id, name, category, accountLastFour })),
   };
+}
+
+export async function preview(session: Session, amountMinor: number) {
+  const { rules, beneficiaryRules, wallets, beneficiaries } = await overview(session);
+  const walletNames = new Map(wallets.map(({ id, name }) => [id, name]));
+  const beneficiaryNames = new Map(beneficiaries.map(({ id, name }) => [id, name]));
+
+  return planAllocations([...rules, ...beneficiaryRules], amountMinor, ({ kind, id }) =>
+    kind === "wallet" ? walletNames.get(id) ?? "Wallet" : beneficiaryNames.get(id) ?? "Beneficiary");
 }
 
 export async function walletRule(session: Session, id: unknown) {

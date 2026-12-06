@@ -36,6 +36,39 @@ export function splitDestination(rule: SplitRule): SplitDestination {
   return "walletId" in rule ? { kind: "wallet", id: rule.walletId } : { kind: "beneficiary", id: rule.beneficiaryId };
 }
 
+export function compareSplitRules(first: SplitRule, second: SplitRule) {
+  const priorityOrder = first.priority - second.priority;
+  if (priorityOrder) return priorityOrder;
+  if (first.createdAt !== second.createdAt) return first.createdAt < second.createdAt ? -1 : 1;
+
+  const left = splitDestination(first);
+  const right = splitDestination(second);
+  if (left.kind !== right.kind) return left.kind === "wallet" ? -1 : 1;
+  return left.id.localeCompare(right.id);
+}
+
+export const splitPreviewInputSchema = z.strictObject({
+  amountMinor: z.int("Enter a valid amount in naira.").positive("Enter a sample salary above ₦0."),
+});
+
+export type SplitPreviewAllocation = {
+  destination: SplitDestination;
+  destinationName: string;
+  ruleName: string;
+  priority: SplitRuleSettings["priority"];
+  requestedMinor: number;
+  allocatedMinor: number;
+  availableBeforeMinor: number;
+  outcome: "planned" | "insufficient_funds" | "below_one_kobo";
+};
+
+export type SplitPreview = {
+  amountMinor: number;
+  allocatedMinor: number;
+  remainingMinor: number;
+  allocations: SplitPreviewAllocation[];
+};
+
 export type WalletRuleContext = { wallet: Wallet; rule: WalletSplitRule | null };
 export type BeneficiaryRuleContext = { beneficiary: Beneficiary; rule: BeneficiarySplitRule | null };
 export type SplitRulesOverview = {

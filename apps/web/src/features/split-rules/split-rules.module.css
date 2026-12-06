@@ -51,6 +51,9 @@
 
 .primary:hover { background: #59b9ed; }
 .primary:disabled { opacity: .65; cursor: wait; }
+.titleActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.previewButton { border: 1px solid #d0d5dd; background: #fff; }
+.previewButton:hover { background: #eaf6ff; }
 
 .panel {
   display: grid;
