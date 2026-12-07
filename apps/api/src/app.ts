@@ -6,6 +6,7 @@ import { beneficiaryRouter } from "./modules/beneficiaries/beneficiary.routes.js
 import { healthRouter } from "./modules/health/health.routes.js";
 import { identityVerificationRouter } from "./modules/identity-verification/identity-verification.routes.js";
 import { profileRouter } from "./modules/profile/profile.routes.js";
+import { monnifySandboxRouter } from "./modules/salary-collections/monnify-sandbox.routes.js";
 import { salaryPreferencesRouter } from "./modules/salary-preferences/salary-preferences.routes.js";
 import { splitRulesRouter } from "./modules/split-rules/split-rule.routes.js";
 import { walletRouter } from "./modules/wallets/wallet.routes.js";
@@ -17,6 +18,7 @@ export function createApp() {
   app.use("/health", healthRouter);
   app.use("/auth", authRouter);
   app.use("/profile", profileRouter);
+  app.use("/webhooks/monnify", monnifySandboxRouter);
   app.use("/identity-verification", identityVerificationRouter);
   app.use("/salary-preferences", salaryPreferencesRouter);
   app.use("/wallets", walletRouter);
