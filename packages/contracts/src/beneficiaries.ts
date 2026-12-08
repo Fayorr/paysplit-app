@@ -2,6 +2,11 @@ import { z } from "zod";
 
 export const beneficiaryCategories = ["Family", "Personal", "Rent", "Utilities", "Education", "Bills", "Other"] as const;
 
+export const paystackSandboxAccount = {
+  bank: { code: "001", name: "Paystack Test Bank" },
+  accountNumber: "1000000001",
+} as const;
+
 const bankCodeSchema = z.string().regex(/^[0-9]{2,12}$/, "Select a supported bank.");
 const accountNumberSchema = z.string().regex(/^[0-9]{10}$/, "Enter a 10-digit account number.");
 
