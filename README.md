@@ -131,10 +131,13 @@ Run the local Supabase migrations and add `MONNIFY_SANDBOX_ADMIN_EMAIL` to
 Express and sign in with that account. The console is restricted to that user
 and the local Supabase stack.
 
-1. Open `/admin` and link the reference of an active NGN reserved account from
-   your Monnify sandbox contract.
-2. Simulate a deposit. The credited test balance appears on `/dashboard`.
-3. Open **Disbursements** on the dashboard, select one of your saved
+1. Open **Manage Users** in `/admin` and select a customer who has completed
+   sandbox identity and liveness checks.
+2. Use **Set up sandbox account** if the customer has no reserved account.
+   PaySplit provisions it with Monnify sandbox sample data.
+3. Choose **Fund sandbox** and confirm the simulated deposit. The credited test
+   balance appears on that customer's `/dashboard`.
+4. As the customer, open **Disbursements**, select one of your saved
    beneficiaries, and simulate a disbursement. The debit and activity entry are
    written together, and the database rejects any debit above the test balance.
 
