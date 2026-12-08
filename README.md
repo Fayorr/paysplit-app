@@ -33,7 +33,28 @@ Copy `apps/api/.env.example` to `apps/api/.env` and set `SUPABASE_PUBLISHABLE_KE
 
 If the local stack is already running when you pull a schema change, run `npx supabase@3.5.0 migration up` to apply pending migrations locally while retaining existing users and data.
 
-For a hosted sandbox, set the API's `WEB_ORIGIN` to the web app's exact origin, enable email confirmations, and configure confirmation and recovery email templates using `supabase/templates/`. Connect SMTP before testing with external inboxes. Hosted environments should use HTTPS.
+To send local Auth emails to real inboxes with Resend, set these variables in
+the ignored `supabase/.env` file. Use an address on a verified sending domain
+and a Resend API key with Sending Access.
+
+```dotenv
+SUPABASE_AUTH_EMAIL_SMTP_ENABLED=true
+SUPABASE_AUTH_EMAIL_SMTP_HOST=smtp.resend.com
+SUPABASE_AUTH_EMAIL_SMTP_PORT=587
+SUPABASE_AUTH_EMAIL_SMTP_USER=resend
+SUPABASE_AUTH_EMAIL_SMTP_PASS=
+SUPABASE_AUTH_EMAIL_SMTP_ADMIN_EMAIL=auth@example.com
+SUPABASE_AUTH_EMAIL_SMTP_SENDER_NAME=PaySplit
+```
+
+Stop and start the local Supabase stack to apply the settings. Sign-up and
+password recovery continue to use the six-digit code templates in
+`supabase/templates/`. Set `SUPABASE_AUTH_EMAIL_SMTP_ENABLED=false` and
+restart the stack to use the local test inbox again.
+
+For a hosted sandbox, set the API's `WEB_ORIGIN` to the web app's exact HTTPS
+origin, enable email confirmations, and configure the email templates and
+custom SMTP in the hosted project's Auth settings.
 
 ## Beneficiary bank lookup
 
