@@ -9,6 +9,14 @@ const tokenSchema = z.object({ accessToken: z.string().min(1) });
 export const transactionReferenceSchema = z.string().max(96).regex(/^MNFY\|[a-z\d|_-]+$/i);
 const productSchema = z.object({ type: z.string(), reference: z.string().min(1).max(128) });
 const reservationSchema = z.object({ accountReference: z.string(), contractCode: z.string() });
+const activeReservationSchema = reservationSchema.extend({
+  status: z.literal("ACTIVE"),
+  currencyCode: z.literal("NGN"),
+  accounts: z.array(z.object({
+    accountNumber: z.string().regex(/^\d{10}$/),
+    bankName: z.string().trim().min(1).max(160),
+  })).min(1),
+});
 const amountSchema = z.union([z.number().nonnegative(), z.string()]).transform((amount, context) => {
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(amount));
   const minor = match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : NaN;
@@ -55,14 +63,36 @@ async function requestMonnify(path: string, authorization: string, signal: Abort
   return body.data.responseBody;
 }
 
-export async function getMonnifySandboxTransaction(reference: string) {
+async function loginToMonnifySandbox(signal: AbortSignal) {
   const { apiKey, secret } = monnifySandboxCredentials();
-  const signal = AbortSignal.timeout(6500);
   const basic = Buffer.from(`${apiKey}:${secret}`).toString("base64");
   const login = tokenSchema.safeParse(await requestMonnify("/api/v1/auth/login", `Basic ${basic}`, signal, "POST"));
   if (!login.success) throw new ApiError(503, "Monnify sandbox did not return an access token.");
+  return `Bearer ${login.data.accessToken}`;
+}
 
-  const body = await requestMonnify(`/api/v2/transactions/${encodeURIComponent(reference)}`, `Bearer ${login.data.accessToken}`, signal);
+export async function getMonnifySandboxAccount(reference: string) {
+  const contractCode = process.env.MONNIFY_TEST_CONTRACT_CODE?.trim();
+  if (!contractCode) throw new ApiError(503, "The Monnify sandbox contract is unavailable.");
+
+  const signal = AbortSignal.timeout(6500);
+  const authorization = await loginToMonnifySandbox(signal);
+  const response = await requestMonnify(
+    `/api/v2/bank-transfer/reserved-accounts/${encodeURIComponent(reference)}`, authorization, signal,
+  );
+  const reservation = activeReservationSchema.safeParse(response);
+  if (!reservation.success || reservation.data.accountReference !== reference || reservation.data.contractCode !== contractCode) {
+    throw new ApiError(422, "Select an active NGN account from this Monnify sandbox contract.");
+  }
+
+  const [account] = reservation.data.accounts;
+  return { reference, bankName: account.bankName, accountLastFour: account.accountNumber.slice(-4) };
+}
+
+export async function getMonnifySandboxTransaction(reference: string) {
+  const signal = AbortSignal.timeout(6500);
+  const authorization = await loginToMonnifySandbox(signal);
+  const body = await requestMonnify(`/api/v2/transactions/${encodeURIComponent(reference)}`, authorization, signal);
   const transaction = transactionSchema.safeParse(body);
   if (!transaction.success) throw new ApiError(503, "Monnify sandbox returned incomplete transaction details.");
 
@@ -73,7 +103,7 @@ export async function getMonnifySandboxTransaction(reference: string) {
 
     const reservation = reservationSchema.safeParse(await requestMonnify(
       `/api/v2/bank-transfer/reserved-accounts/${encodeURIComponent(product.reference)}`,
-      `Bearer ${login.data.accessToken}`,
+      authorization,
       signal,
     ));
     if (!reservation.success) throw new ApiError(503, "Monnify sandbox returned incomplete reserved account details.");
