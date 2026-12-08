@@ -50,7 +50,8 @@
 }
 
 .primary:disabled { opacity: .65; cursor: wait; }
-.titleActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.titleActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.titleActions a { text-decoration: none; }
 .previewButton { border: 1px solid #d0d5dd; background: #fff; color: #0a2638; }
 .previewButton:hover { background: #eaf6ff; }
 
@@ -129,7 +130,7 @@
 .tableScroll td:nth-child(2) { min-width: 110px; overflow-wrap: anywhere; }
 .tableScroll tbody tr:last-child > * { border-bottom: 0; }
 
-.draft {
+.ruleStatus {
   display: inline-block;
   padding: 4px 9px;
   border-radius: 8px;
@@ -138,9 +139,35 @@
   font-size: 12px;
   font-weight: 600;
 }
+.ruleStatus[data-status="active"] { background: #edf4ee; color: #257638; }
+.ruleStatus[data-status="paused"] { background: #f1f2f3; color: #475467; }
 
-.edit { display: inline-grid; width: 36px; height: 36px; place-items: center; border-radius: 6px; }
-.edit:hover { background: #eaf6ff; }
+.ruleActions { display: flex; align-items: center; gap: 4px; }
+.edit, .statusAction {
+  display: inline-grid;
+  min-width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #171918;
+  cursor: pointer;
+}
+.statusAction { color: #0873b4; font-size: 13px; }
+.edit:hover, .statusAction:hover { background: #eaf6ff; }
+.edit:disabled, .statusAction:disabled { opacity: .6; cursor: wait; }
+.pauseIcon { display: flex; gap: 2px; }
+.pauseIcon::before, .pauseIcon::after { width: 5px; height: 15px; border: 1.5px solid currentColor; border-radius: 2px; content: ""; }
+.statusFilters { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid #e4e4e4; border-radius: 11px; background: #f1f1f1; }
+.statusFilters button { min-height: 31px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 13px; cursor: pointer; }
+.statusFilters [aria-pressed="true"] { background: #fff; }
+.activation { display: grid; gap: 14px; padding: 12px 24px 24px; }
+.activation dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.activation dt { color: #475467; font-size: 13px; }
+.activation dd { margin: 3px 0 0; overflow-wrap: anywhere; }
+.activation p { margin: 0; line-height: 1.5; }
 .empty { padding: 24px 16px; color: #475467; font-size: 14px; }
 .rulesFoot { margin: 14px 8px 4px; color: #667085; font-size: 14px; }
 

@@ -23,12 +23,17 @@ export const walletSplitSettingsSchema = z.strictObject({
 
 export type WalletSplitSettings = z.infer<typeof walletSplitSettingsSchema>;
 export type SplitRuleSettings = WalletSplitSettings;
-type DraftSplitRule = SplitRuleSettings & {
-  status: "draft";
+export const splitRuleStatusLabels = { draft: "Draft", active: "Active", paused: "Paused" } as const;
+export type SplitRuleStatus = keyof typeof splitRuleStatusLabels;
+export const splitRuleStatusSchema = z.strictObject({ status: z.enum(["active", "paused"]) });
+export type SplitRuleStatusInput = z.infer<typeof splitRuleStatusSchema>;
+
+type SavedSplitRule = SplitRuleSettings & {
+  status: SplitRuleStatus;
   createdAt: string;
 };
-export type WalletSplitRule = DraftSplitRule & { walletId: string };
-export type BeneficiarySplitRule = DraftSplitRule & { beneficiaryId: string };
+export type WalletSplitRule = SavedSplitRule & { walletId: string };
+export type BeneficiarySplitRule = SavedSplitRule & { beneficiaryId: string };
 export type SplitRule = WalletSplitRule | BeneficiarySplitRule;
 export type SplitDestination = { kind: "wallet" | "beneficiary"; id: string };
 

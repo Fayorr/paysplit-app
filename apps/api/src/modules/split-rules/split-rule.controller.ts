@@ -1,9 +1,11 @@
 import {
   splitPreviewInputSchema,
+  splitRuleStatusSchema,
   walletSplitSettingsSchema,
   type BeneficiaryRuleContext,
   type SplitDestination,
   type SplitRuleSettings,
+  type SplitRuleStatusInput,
   type SplitRulesOverview,
   type WalletRuleContext,
 } from "@paysplit/contracts/split-rules";
@@ -38,15 +40,21 @@ export function createDraft(kind: SplitDestination["kind"]) {
   });
 }
 
-export function updateDraft(kind: SplitDestination["kind"]) {
+export function updateRule(kind: SplitDestination["kind"]) {
   return withBody<SplitRuleSettings, VerifiedSessionLocals>(walletSplitSettingsSchema, async (settings, request, response) => {
-    response.json(await rules.updateDraft(response.locals.session, kind, request.params.id, settings));
+    response.json(await rules.updateRule(response.locals.session, kind, request.params.id, settings));
   });
 }
 
-export function removeDraft(kind: SplitDestination["kind"]): VerifiedRequestHandler {
+export function setStatus(kind: SplitDestination["kind"]) {
+  return withBody<SplitRuleStatusInput, VerifiedSessionLocals>(splitRuleStatusSchema, async ({ status }, request, response) => {
+    response.json(await rules.setRuleStatus(response.locals.session, kind, request.params.id, status));
+  });
+}
+
+export function removeRule(kind: SplitDestination["kind"]): VerifiedRequestHandler {
   return async (request, response) => {
-    await rules.removeDraft(response.locals.session, kind, request.params.id);
+    await rules.removeRule(response.locals.session, kind, request.params.id);
     response.status(204).end();
   };
 }

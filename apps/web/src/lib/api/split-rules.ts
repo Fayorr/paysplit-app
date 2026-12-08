@@ -4,6 +4,7 @@ import type {
   SplitPreview,
   SplitRule,
   SplitRuleSettings,
+  SplitRuleStatusInput,
   SplitRulesOverview,
   WalletRuleContext,
 } from "@paysplit/contracts/split-rules";
@@ -40,4 +41,8 @@ export function saveSplitRule(destination: SplitDestination, settings: SplitRule
 
 export function removeSplitRule(destination: SplitDestination) {
   return apiRequest<void>(rulePath(destination), { method: "DELETE" });
+}
+
+export function updateSplitRuleStatus(destination: SplitDestination, status: SplitRuleStatusInput["status"]) {
+  return apiRequest<SplitRule>(`${rulePath(destination)}/status`, { body: { status }, method: "PUT" });
 }
