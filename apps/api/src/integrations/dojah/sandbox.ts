@@ -6,11 +6,16 @@ import { sandboxImageBase64 } from "../sandbox-identity-image.js";
 
 const origin = "https://sandbox.dojah.io";
 const numbers = nigeriaSandboxNumbers.dojah;
+const matchedField = z.object({ status: z.literal(true) });
 const checks = {
   bvn: {
     path: "/api/v1/kyc/bvn",
     query: { bvn: numbers.bvn, first_name: "John", last_name: "Musa", dob: "1997-05-16" },
-    result: z.object({ entity: z.object({ bvn: z.object({ status: z.literal(true) }) }) }),
+    result: z.object({ entity: z.object({
+      bvn: z.union([z.string().regex(/^[\d*]{11}$/), matchedField]),
+      first_name: matchedField,
+      last_name: matchedField,
+    }) }),
   },
   nin: {
     path: "/api/v1/kyc/nin",
