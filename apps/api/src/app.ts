@@ -1,6 +1,7 @@
 import express from "express";
 
 import { apiErrorHandler, notFound } from "./middleware/api-errors.js";
+import { adminRouter } from "./modules/admin/admin.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { beneficiaryRouter } from "./modules/beneficiaries/beneficiary.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
@@ -19,6 +20,7 @@ export function createApp() {
   app.use("/health", healthRouter);
   app.use("/auth", authRouter);
   app.use("/profile", profileRouter);
+  app.use("/admin", adminRouter);
   app.use("/webhooks/monnify", monnifySandboxRouter);
   app.use("/monnify-sandbox", sandboxLedgerRouter);
   app.use("/identity-verification", identityVerificationRouter);
