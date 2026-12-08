@@ -1,9 +1,11 @@
-import type { SplitDestination, SplitRule, SplitRuleSettings } from "@paysplit/contracts/split-rules";
+import type { SplitDestination, SplitRule, SplitRuleSettings, SplitRuleStatusInput } from "@paysplit/contracts/split-rules";
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
+import { isLocalSandbox } from "../../middleware/local-admin.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { beneficiaryRepository } from "../beneficiaries/beneficiary.repository.js";
+import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
 import { walletRepository } from "../wallets/wallet.repository.js";
 import { getWallet, listWallets } from "../wallets/wallet.service.js";
 import { planAllocations } from "./allocation-planner.js";
@@ -34,7 +36,8 @@ export async function preview(session: Session, amountMinor: number) {
   const walletNames = new Map(wallets.map(({ id, name }) => [id, name]));
   const beneficiaryNames = new Map(beneficiaries.map(({ id, name }) => [id, name]));
 
-  return planAllocations([...rules, ...beneficiaryRules], amountMinor, ({ kind, id }) =>
+  const previewRules = [...rules, ...beneficiaryRules].filter((rule) => rule.status !== "paused");
+  return planAllocations(previewRules, amountMinor, ({ kind, id }) =>
     kind === "wallet" ? walletNames.get(id) ?? "Wallet" : beneficiaryNames.get(id) ?? "Beneficiary");
 }
 
@@ -87,19 +90,41 @@ export async function createDraft(session: Session, kind: SplitDestination["kind
   if (existing.data && matches(existing.data, settings)) {
     return { rule: existing.data, created: false };
   }
-  throw new ApiError(409, "This destination already has a split rule. Reopen it to edit the saved draft.");
+  throw new ApiError(409, "This destination already has a split rule. Reopen it to edit the saved rule.");
 }
 
-export async function updateDraft(session: Session, kind: SplitDestination["kind"], id: unknown, settings: SplitRuleSettings) {
+export async function updateRule(session: Session, kind: SplitDestination["kind"], id: unknown, settings: SplitRuleSettings) {
   const destination = await ownedDestination(session, kind, id);
   const { data, error } = await splitRuleRepository(session).update(destination, settings);
-  if (error) throw new ApiError(503, "Could not save this draft. Try again shortly.");
-  if (!data) throw new ApiError(404, "Split rule draft not found.");
+  if (error) throw new ApiError(503, "Could not save this rule. Try again shortly.");
+  if (!data) throw new ApiError(404, "Split rule not found.");
   return data;
 }
 
-export async function removeDraft(session: Session, kind: SplitDestination["kind"], id: unknown) {
+export async function setRuleStatus(session: Session, kind: SplitDestination["kind"], id: unknown, status: SplitRuleStatusInput["status"]) {
+  const destination = await ownedDestination(session, kind, id);
+  if (status === "active") {
+    if (!isLocalSandbox()) throw new ApiError(403, "Rule activation is currently available in the local sandbox.");
+    const { stage } = await getIdentityVerificationProgress(session);
+    if (stage !== "complete") {
+      throw new ApiError(409, "Complete sandbox identity and liveness checks before activating a split rule.", "SPLIT_KYC_REQUIRED");
+    }
+  }
+
+  const repository = splitRuleRepository(session);
+  const updated = await repository.setStatus(destination, status);
+  if (updated.error) throw new ApiError(503, "Could not change the rule status. Try again shortly.");
+  if (updated.data) return updated.data;
+
+  const existing = await repository.find(destination);
+  if (existing.error) throw new ApiError(503, "Could not confirm the rule status. Try again shortly.");
+  if (!existing.data) throw new ApiError(404, "Split rule not found.");
+  if (existing.data.status === status) return existing.data;
+  throw new ApiError(409, "Only an active rule can be paused.");
+}
+
+export async function removeRule(session: Session, kind: SplitDestination["kind"], id: unknown) {
   const destination = await ownedDestination(session, kind, id);
   const { error } = await splitRuleRepository(session).remove(destination);
-  if (error) throw new ApiError(503, "Could not remove this draft. Try again shortly.");
+  if (error) throw new ApiError(503, "Could not remove this rule. Try again shortly.");
 }
