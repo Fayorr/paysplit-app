@@ -27,6 +27,9 @@ otp_length = 6
 otp_expiry = 900
 max_frequency = "60s"
 
+[auth.email.smtp]
+enabled = false
+
 [auth.email.template.confirmation]
 subject = "Verify your PaySplit email"
 content_path = "./supabase/templates/confirmation.html"
