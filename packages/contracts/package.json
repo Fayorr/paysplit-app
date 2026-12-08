@@ -38,6 +38,10 @@
     "./split-rules": {
       "types": "./dist/split-rules.d.ts",
       "default": "./dist/split-rules.js"
+    },
+    "./split-allocations": {
+      "types": "./dist/split-allocations.d.ts",
+      "default": "./dist/split-allocations.js"
     }
   },
   "scripts": {
