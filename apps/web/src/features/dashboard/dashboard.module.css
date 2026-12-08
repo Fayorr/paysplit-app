@@ -37,8 +37,8 @@
   padding: 10px 20px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: #33a7f5;
-  color: #071e2f;
+  background: var(--button-blue);
+  color: var(--button-blue-text);
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
@@ -46,7 +46,6 @@
   cursor: pointer;
 }
 
-.primary:hover { background: #60bbf8; }
 .secondary { border-color: #62717c; background: #ffffff0b; color: #fff; }
 .secondary:hover { background: #ffffff20; }
 .primary:disabled, .secondary:disabled { opacity: .65; cursor: wait; }

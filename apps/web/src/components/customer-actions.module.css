@@ -79,8 +79,7 @@
 .confirmHeader { padding: 24px 24px 20px; }
 .dialogActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 24px 24px; }
 .dialogActions a, .dialogActions button { display: grid; min-height: 60px; place-items: center; padding: 8px; border: 1px solid transparent; border-radius: 12px; text-align: center; text-decoration: none; cursor: pointer; }
-.primary { background: #33a7f5; color: #0a2638; font-weight: 500; }
-.primary:hover { background: #63baf8; }
+.primary { background: var(--button-blue); color: var(--button-blue-text); font-weight: 500; }
 .dialogActions .secondary { border-color: #d0d5dd; background: #fff; color: #344054; }
 .dialogActions button:disabled { opacity: .65; cursor: wait; }
 
