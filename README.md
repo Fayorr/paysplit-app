@@ -74,3 +74,22 @@ receipt. Use an official test card to check webhook delivery and the bank simula
 to test reserved-account deposits. A signed local fixture can exercise notification
 handling. A card receipt does not fund a salary account and a receipt alone does not
 credit a balance or trigger a transfer.
+
+### Local deposit and disbursement console
+
+Run the local Supabase migrations and add `MONNIFY_SANDBOX_ADMIN_EMAIL` to
+`apps/api/.env` with the verified email of your local PaySplit account. Restart
+Express and sign in with that account. The console is restricted to that user
+and the local Supabase stack.
+
+1. Open `/admin` and link the reference of an active NGN reserved account from
+   your Monnify sandbox contract.
+2. Simulate a deposit. The credited test balance appears on `/dashboard`.
+3. Open **Disbursements** on the dashboard, select one of your saved
+   beneficiaries, and simulate a disbursement. The debit and activity entry are
+   written together, and the database rejects any debit above the test balance.
+
+The console posts simulated entries to a separate PaySplit ledger. Monnify
+provider receipts continue to be verified and recorded separately. Actual
+Monnify disbursements require a funded merchant wallet and any OTP authorization
+enabled for that wallet.
