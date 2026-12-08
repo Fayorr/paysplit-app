@@ -1,5 +1,6 @@
 import {
   nigeriaSandboxNumbers,
+  type IdentityVerificationProgress,
   type NigeriaSandboxProgress,
   type NigeriaSandboxStepResult,
   type SandboxCheckInput,
@@ -13,6 +14,7 @@ import { isPremblySandboxConfigured, submitPremblySample } from "../../integrati
 import { ApiError } from "../../middleware/api-errors.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { getProfile } from "../profile/profile.service.js";
+import { internationalVerification } from "./international-verification.service.js";
 import { nigeriaSandboxProgressRepository } from "./nigeria-sandbox-progress.repository.js";
 
 const providers = {
@@ -59,6 +61,23 @@ export async function getNigeriaSandboxProgress(userId: string): Promise<Nigeria
   const availability = getSandboxAvailability();
   const stage = await nigeriaSandboxProgressRepository(userId, availability.provider).read();
   return { ...availability, stage };
+}
+
+export async function getIdentityVerificationProgress(
+  { client, account }: VerifiedSessionLocals["session"],
+): Promise<IdentityVerificationProgress> {
+  const profile = await getProfile(client, account.id);
+  if (!profile) return { mode: "sandbox", stage: "not_started" };
+
+  if (profile.country === "NG") {
+    const { stage } = await getNigeriaSandboxProgress(account.id);
+    return { mode: "sandbox", stage: stage === "identity" ? "not_started" : stage === "liveness" ? "in_progress" : "complete" };
+  }
+
+  const { status } = await internationalVerification(account.id, profile.country);
+  const stage = status === "approved" ? "complete"
+    : status === "pending" || status === "in_review" ? "in_progress" : "not_started";
+  return { mode: "sandbox", stage };
 }
 
 export async function runNigeriaSandboxStep(userId: string, input: SandboxCheckInput): Promise<NigeriaSandboxStepResult> {

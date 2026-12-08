@@ -4,10 +4,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
+import type { IdentityProgressState } from "@/types/pages/onboarding";
+
 import styles from "./onboarding-summary.module.css";
 
-export function OnboardingSummary({ onClose, openChecklist }: { onClose: () => void; openChecklist: () => void }) {
+export function OnboardingSummary({ identity, onClose, openChecklist }: {
+  identity: IdentityProgressState;
+  onClose: () => void;
+  openChecklist: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const stage = identity.status === "ready" ? identity.progress.stage : null;
+  const completed = stage === "complete" ? 2 : 1;
+  const percentage = Math.round(completed / 3 * 100);
 
   useEffect(() => {
     const element = dialog.current;
@@ -28,20 +37,26 @@ export function OnboardingSummary({ onClose, openChecklist }: { onClose: () => v
             <h3>Complete your account setup</h3>
             <p>Verify your identity and prepare your account to receive and split salary deposits.</p>
           </div>
-          <div className={styles.ring} aria-label="1 of 3 phases complete">
-            <Image src="/onboarding/onboarding-ring-base.svg" width={118} height={118} alt="" />
-            <Image className={styles.progress} src="/onboarding/onboarding-ring-progress.svg" width={59} height={66.289} alt="" />
-            <span>33%</span>
+          <div className={styles.ring} role="img" aria-label={`${completed} of 3 phases complete`}
+            style={{ backgroundImage: `conic-gradient(#33a7f5 ${percentage}%, #eaf6ff 0)` }}>
+            <span aria-hidden="true">{percentage}%</span>
           </div>
         </div>
         <ol className={styles.steps}>
           <li>
             <div><h3>Signup Account</h3><p>Create and verify your PaySplit account.</p></div>
-            <span className={styles.done}><Image src="/onboarding/onboarding-done.svg" width={18} height={18} alt="" /> Done</span>
+            <Done />
           </li>
           <li>
-            <div><h3>Complete KYC</h3><p>Verify using a government-issued ID.</p></div>
-            <Link href="/onboarding" className={styles.start} aria-label="Start identity verification">Start</Link>
+            <div>
+              <h3>Complete KYC</h3>
+              <p>{stage === "complete" ? "Identity and liveness checks completed in sandbox." : "Verify using a government-issued ID."}</p>
+            </div>
+            {stage === "complete" && <Done />}
+            {stage === "not_started" && <Link href="/onboarding" className={styles.start} aria-label="Start identity verification">Start</Link>}
+            {stage === "in_progress" && <Link href="/onboarding" className={styles.start} aria-label="Continue identity verification">Continue</Link>}
+            {identity.status === "loading" && <span className={styles.done} role="status">Checking…</span>}
+            {identity.status === "error" && <Link href="/onboarding" className={styles.start} aria-label="View identity verification status">View status</Link>}
           </li>
           <li>
             <div><h3>Setup Checklist</h3><p>Set your payday and prepare your first split rule.</p></div>
@@ -51,4 +66,8 @@ export function OnboardingSummary({ onClose, openChecklist }: { onClose: () => v
       </div>
     </dialog>
   );
+}
+
+function Done() {
+  return <span className={styles.done}><Image src="/onboarding/onboarding-done.svg" width={18} height={18} alt="" /> Done</span>;
 }
