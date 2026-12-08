@@ -12,3 +12,10 @@ export type ExpectedPayday = SalaryPreferencesInput & {
 };
 
 export type SalaryPreferences = { expectedPayday: ExpectedPayday | null };
+
+export const salaryIncomeSchema = z.strictObject({
+  employer: z.string().trim().min(1).max(160, "Enter an employer name up to 160 characters.").nullable(),
+  monthlySalaryMinor: z.int().positive("Enter a monthly salary above ₦0.").nullable(),
+});
+
+export type SalaryIncome = z.infer<typeof salaryIncomeSchema>;

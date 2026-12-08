@@ -1,5 +1,5 @@
 import {
-  salaryPreferencesInputSchema, type SalaryPreferences, type SalaryPreferencesInput,
+  salaryIncomeSchema, salaryPreferencesInputSchema, type SalaryIncome, type SalaryPreferences, type SalaryPreferencesInput,
 } from "@paysplit/contracts/salary-preferences";
 
 import { withBody } from "../../middleware/request-body.js";
@@ -20,5 +20,18 @@ export const saveSalaryPreferences = withBody<SalaryPreferencesInput, VerifiedSe
     const expectedPayday = await preferences.saveExpectedPayday(client, account.id, input);
 
     response.json({ expectedPayday });
+  },
+);
+
+export const getSalaryIncome: VerifiedRequestHandler<SalaryIncome> = async (_request, response) => {
+  const { account, client } = response.locals.session;
+  response.json(await preferences.getSalaryIncome(client, account.id));
+};
+
+export const saveSalaryIncome = withBody<SalaryIncome, VerifiedSessionLocals>(
+  salaryIncomeSchema,
+  async (income, _request, response) => {
+    const { account, client } = response.locals.session;
+    response.json(await preferences.saveSalaryIncome(client, account.id, income));
   },
 );
