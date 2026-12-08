@@ -27,6 +27,9 @@
 .income label { display: grid; min-width: 0; gap: 6px; color: #344054; font-size: 14px; font-weight: 500; }
 .income input { min-width: 0; min-height: 60px; padding: 10px 14px; border: 1px solid #d0d5dd; border-radius: 12px; background: #fff; opacity: 1; }
 .income input::placeholder { color: #667085; }
+.incomeNotice, .incomeError { margin: 0; color: #475467; font-size: 14px; }
+.incomeError { color: #b42318; }
+.incomeRetry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .section { display: flex; min-height: 128px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; border: 1px solid #e4e4e4; border-radius: 16px; background: #f8fbfd; }
 .section strong { font-weight: 600; }
 .section p { margin: 8px 0 0; color: #475467; font-size: 14px; line-height: 1.5; }
@@ -34,6 +37,7 @@
 .secondary { border-color: #d0d5dd; background: #fff; color: #344054; }
 .primary:hover { background: #63baf8; }
 .secondary:hover { border-color: #33a7f5; }
+.primary:disabled, .secondary:disabled, .track button:disabled { opacity: 0.65; cursor: default; }
 @media (max-width: 500px) {
   .track { margin-inline: 12px; }
   .track button { font-size: 13px; }
