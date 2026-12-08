@@ -13,6 +13,10 @@
 .tableWrap td { height: 260px; padding: 24px; color: #171918; text-align: center; }
 .tableWrap strong { font-size: 18px; font-weight: 500; }
 .tableWrap p { max-width: 440px; margin: 8px auto 0; color: #475467; font-size: 14px; line-height: 1.5; }
+.tableWrap .entry td { height: auto; padding: 13px 14px; border-bottom: 1px solid #ededed; font-size: 13px; text-align: left; }
+.entry td:first-child, .entry time, .entry td:last-child { white-space: nowrap; }
+.entry td:last-child { font-variant-numeric: tabular-nums; }
+.reference { padding: 0; border: 0; background: transparent; color: #0873b4; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .footer { min-height: 52px; padding: 8px 10px 0; color: #667085; font-size: 14px; }
 .footer button { padding: 7px 0; border: 0; background: none; color: #0873b4; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 580px) {
