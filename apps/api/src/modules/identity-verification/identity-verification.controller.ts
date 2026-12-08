@@ -14,6 +14,10 @@ export const getNigeriaSandboxProgress: VerifiedRequestHandler = async (_request
   response.json(await identityVerification.getNigeriaSandboxProgress(session.account.id));
 };
 
+export const getIdentityVerificationProgress: VerifiedRequestHandler = async (_request, response) => {
+  response.json(await identityVerification.getIdentityVerificationProgress(response.locals.session));
+};
+
 export const submitSandboxCheck = withBody<SandboxCheckInput, VerifiedSessionLocals>(
   sandboxCheckSchema,
   async (input, _request, response) => {
