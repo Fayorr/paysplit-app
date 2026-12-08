@@ -2,9 +2,13 @@ import Image from "next/image";
 
 import styles from "./onboarding.module.css";
 
-const labels = ["Profile Basics", "Identity Verification", "Biometrics Liveness"];
+const nigeriaSteps = ["Profile Basics", "Identity Verification", "Biometrics Liveness"];
+const internationalSteps = ["Profile Basics", "Identity & Liveness"];
 
-export function OnboardingProgress({ current, profileComplete }: { current: number; profileComplete: boolean }) {
+export function OnboardingProgress({ current, profileComplete, combined }: {
+  current: number; profileComplete: boolean; combined: boolean;
+}) {
+  const labels = combined ? internationalSteps : nigeriaSteps;
   return (
     <>
       <aside className={styles.sidebar} aria-label="Verification steps">

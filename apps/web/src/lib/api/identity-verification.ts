@@ -1,4 +1,5 @@
 import type {
+  InternationalVerification,
   SandboxVerificationAvailability,
   SandboxVerificationMethod,
   SandboxVerificationResult,
@@ -14,4 +15,12 @@ export function getSandboxAvailability(signal: AbortSignal) {
 
 export function runSandboxCheck(method: SandboxVerificationMethod, signal: AbortSignal) {
   return apiRequest<SandboxVerificationResult>(endpoint, { body: { method }, signal });
+}
+
+export function getInternationalVerification(signal?: AbortSignal) {
+  return apiRequest<InternationalVerification>("identity-verification/international", { signal });
+}
+
+export function startInternationalVerification() {
+  return apiRequest<InternationalVerification>("identity-verification/international", { method: "POST" });
 }

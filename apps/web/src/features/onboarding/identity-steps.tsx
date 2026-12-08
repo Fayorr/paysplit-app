@@ -9,10 +9,7 @@ import { SuccessArtwork } from "@/features/auth/success-artwork";
 import { SandboxCheck } from "./sandbox-check";
 import styles from "./onboarding.module.css";
 
-const methods = {
-  nigeria: ["Bank Verification Number (BVN)", "National ID (NIN)"],
-  international: ["Passport", "Driver’s Licence"],
-} as const;
+const methods = ["Bank Verification Number (BVN)", "National ID (NIN)"];
 
 export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: {
   heading: RefObject<HTMLHeadingElement | null>;
@@ -20,10 +17,7 @@ export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: 
   edit: () => void;
   sandboxAvailable: boolean;
 }) {
-  const [region, setRegion] = useState<keyof typeof methods>("nigeria");
   const [method, setMethod] = useState(0);
-  const nigeria = region === "nigeria";
-  const sandboxEnabled = nigeria && sandboxAvailable;
   const sampleMethod = method === 0 ? "bvn" : "nin";
   const identityLabel = method === 0 ? "BVN" : "NIN";
 
@@ -31,44 +25,23 @@ export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: 
     <section className={styles.panel} aria-labelledby="identity-title">
       <div className={styles.content}>
         <div className={styles.intro}>
-          <h2 id="identity-title" tabIndex={-1} ref={heading}>Select Verification Region</h2>
-          <p>Choose the government identification method for your country.</p>
+          <h2 id="identity-title" tabIndex={-1} ref={heading}>Nigeria Identity Verification</h2>
+          <p>Choose BVN or NIN to verify your identity.</p>
         </div>
         <div className={styles.identityFields}>
-          <fieldset className={styles.regionChoices}>
-            <legend className={styles.visuallyHidden}>Verification region</legend>
-            {([
-              ["nigeria", "Nigeria Identity", "BVN or NIN"],
-              ["international", "International ID", "Passport or Driver’s Licence"],
-            ] as const).map(([value, label, description]) => (
-              <label key={value}>
-                <span>{label}<small>{description}</small></span>
-                <input type="radio" name="verification-region" value={value} checked={value === region}
-                  onChange={() => { setRegion(value); setMethod(0); }} />
-              </label>
-            ))}
-          </fieldset>
           <div className={styles.method}>
             <p>Select Identity Verification Method</p>
             <div className={styles.methodControls} role="group" aria-label="Verification method">
-              {methods[region].map((label, index) => (
+              {methods.map((label, index) => (
                 <button type="button" key={label} aria-pressed={method === index} onClick={() => setMethod(index)}>{label}</button>
               ))}
             </div>
-            {nigeria ? (
-              <label className={styles.identityInput}>
-                <span className={styles.visuallyHidden}>{methods[region][method]}</span>
-                <input type="text" placeholder={sandboxEnabled ? `Built-in ${identityLabel} sample` : `Enter 11-digit ${identityLabel}`} disabled />
-              </label>
-            ) : (
-              <div className={styles.uploadPlaceholder}>
-                <Image src="/onboarding/upload.svg" alt="" width={20} height={20} />
-                <span>Upload {method === 0 ? "passport" : "driver’s licence"}</span>
-                <small>Document uploads are unavailable</small>
-              </div>
-            )}
+            <label className={styles.identityInput}>
+              <span className={styles.visuallyHidden}>{methods[method]}</span>
+              <input type="text" placeholder={sandboxAvailable ? `Built-in ${identityLabel} sample` : `Enter 11-digit ${identityLabel}`} disabled />
+            </label>
             <p className={styles.unavailable}>
-              {sandboxEnabled
+              {sandboxAvailable
                 ? "Sandbox mode uses sample data. Your identity status stays pending."
                 : "Identity verification is currently unavailable. Your profile is saved."}
             </p>
@@ -76,9 +49,9 @@ export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: 
         </div>
       </div>
       <div className={styles.identityActions}>
-        {sandboxEnabled ? <SandboxCheck key={sampleMethod} method={sampleMethod} /> : (
+        {sandboxAvailable ? <SandboxCheck key={sampleMethod} method={sampleMethod} /> : (
           <button className={styles.action} type="button" disabled>
-            {nigeria ? `Verify ${identityLabel}` : "Submit for verification"}
+            Verify {identityLabel}
           </button>
         )}
         <div>
