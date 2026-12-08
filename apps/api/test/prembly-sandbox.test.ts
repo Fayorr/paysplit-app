@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sandboxCheckSchema, sandboxIdentityNumbers } from "@paysplit/contracts/identity-verification";
+import { nigeriaSandboxNumbers, sandboxCheckSchema } from "@paysplit/contracts/identity-verification";
 
 import { ApiError } from "../src/middleware/api-errors.js";
 import { getSandboxAvailability, runSandboxCheck } from "../src/modules/identity-verification/identity-verification.service.js";
@@ -9,11 +9,13 @@ import { getSandboxAvailability, runSandboxCheck } from "../src/modules/identity
 const expectedError = (status: number, code: string) => (error: unknown) =>
   error instanceof ApiError && error.status === status && error.code === code;
 
+process.env.NIGERIA_IDENTITY_PROVIDER = "prembly";
+
 test("the sandbox accepts only the test number for the selected method", () => {
   assert.equal(sandboxCheckSchema.safeParse({ method: "bvn" }).success, true);
-  assert.equal(sandboxCheckSchema.safeParse({ method: "bvn", number: sandboxIdentityNumbers.bvn }).success, true);
-  assert.equal(sandboxCheckSchema.safeParse({ method: "nin", number: sandboxIdentityNumbers.nin }).success, true);
-  assert.equal(sandboxCheckSchema.safeParse({ method: "nin", number: sandboxIdentityNumbers.bvn }).success, false);
+  assert.equal(sandboxCheckSchema.safeParse({ method: "bvn", number: nigeriaSandboxNumbers.prembly.bvn }).success, true);
+  assert.equal(sandboxCheckSchema.safeParse({ method: "nin", number: nigeriaSandboxNumbers.prembly.nin }).success, true);
+  assert.equal(sandboxCheckSchema.safeParse({ method: "nin", number: nigeriaSandboxNumbers.prembly.bvn }).success, false);
   assert.equal(sandboxCheckSchema.safeParse({ method: "bvn", number: "00000000000" }).success, false);
   assert.equal(sandboxCheckSchema.safeParse({ method: "liveness", image: "photo" }).success, false);
   assert.equal(sandboxCheckSchema.safeParse({ method: "passport" }).success, false);
@@ -24,7 +26,7 @@ test("the adapter refuses missing, public, and live keys before sending any requ
 
   for (const key of ["", "test_pk_fixture", "live_sk_fixture"]) {
     process.env.PREMBLY_TEST_SECRET_KEY = key;
-    assert.deepEqual(getSandboxAvailability(), { available: false });
+    assert.deepEqual(getSandboxAvailability(), { provider: "prembly", available: false });
     await assert.rejects(runSandboxCheck("bvn"), expectedError(503, "IDENTITY_SANDBOX_UNAVAILABLE"));
   }
 
@@ -54,7 +56,7 @@ test("each method sends its built-in sample and discards the provider data", asy
     });
   });
 
-  assert.deepEqual(getSandboxAvailability(), { available: true });
+  assert.deepEqual(getSandboxAvailability(), { provider: "prembly", available: true });
   for (const [method, path] of samples) {
     assert.deepEqual(await runSandboxCheck(method), { mode: "sandbox", method, outcome: "sample_received" });
     const [url, options] = fetch.mock.calls.at(-1)!.arguments;
