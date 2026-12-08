@@ -45,7 +45,7 @@ function PreviewResult({ result }: { result: SplitPreview }) {
             );
           })}
         </ol>
-      ) : <p>There are no saved drafts to preview.</p>}
+      ) : <p>There are no active or draft rules to preview.</p>}
     </section>
   );
 }
@@ -95,7 +95,7 @@ export function SplitPreviewDialog({ onClose, onSessionExpired, onCalculated }: 
 
   return (
     <FormDialog dialog={dialog} title="Preview split"
-      description="See how your saved drafts would allocate a sample salary." busy={busy} onClose={onClose}>
+      description="See how active and draft rules would allocate a sample salary." busy={busy} onClose={onClose}>
       <form method="post" onSubmit={(event) => void calculate(event)}>
         <div className={styles.fields}>
           <label>Sample salary amount (₦)

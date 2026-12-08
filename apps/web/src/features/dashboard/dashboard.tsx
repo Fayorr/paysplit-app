@@ -87,7 +87,7 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
   const onboardingDescription = kycComplete ? "Your sandbox identity checks are complete. Open the setup checklist to continue."
     : "Prepare your account for salary deposits and splits.";
   const wallets = data.state === "ready" ? data.wallets : [];
-  const draftRules = data.state === "ready" ? data.splits.rules.length + data.splits.beneficiaryRules.length : null;
+  const savedRuleCount = data.state === "ready" ? data.splits.rules.length + data.splits.beneficiaryRules.length : null;
   const now = new Date();
   const hour = Number(lagosHour.format(now));
   const greeting = hour < 12 ? "Good Morning" : hour < 18 ? "Good Afternoon" : "Good Evening";
@@ -146,7 +146,7 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
                 <h2 id="split-allocation"><Link href="/split-rules">Split Allocation
                   <Image src="/dashboard/arrow.svg" width={24} height={24} alt="" /></Link></h2>
                 <strong>₦0.00</strong>
-                <p>{draftRules === null ? "Draft rules unavailable" : draftRules === 1 ? "1 draft rule" : `${draftRules} draft rules`}</p>
+                <p>{savedRuleCount === null ? "Split rules unavailable" : savedRuleCount === 1 ? "1 split rule" : `${savedRuleCount} split rules`}</p>
               </section>
               <section className={styles.stat} aria-labelledby="wallet-total">
                 <h2 id="wallet-total"><Link href="/destinations">Total in Wallets
@@ -179,7 +179,7 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
       )}
       {onboardingDialog === "checklist" && data.state === "ready" && (
         <SetupChecklist walletCount={wallets.length} beneficiaryCount={data.splits.beneficiaries.length}
-          ruleCount={draftRules ?? 0} onClose={() => {
+          ruleCount={savedRuleCount ?? 0} onClose={() => {
             setOnboardingDialog(null);
             if (startChecklist) router.replace("/dashboard");
           }} />

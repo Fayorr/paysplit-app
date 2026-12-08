@@ -1,4 +1,4 @@
-import type { WalletSplitRule } from "@paysplit/contracts/split-rules";
+import { splitRuleStatusLabels, type WalletSplitRule } from "@paysplit/contracts/split-rules";
 import type { Wallet } from "@paysplit/contracts/wallets";
 import Image from "next/image";
 import Link from "next/link";
@@ -116,7 +116,7 @@ export function WalletDetails({ wallet, rule, edit }: { wallet: Wallet; rule: Wa
         <div>
           <h3>Linked Rule</h3>
           {rule
-            ? <p><strong>{rule.name}</strong> · {formatAllocation(rule.allocation)} · Priority {rule.priority} · Draft</p>
+            ? <p><strong>{rule.name}</strong> · {formatAllocation(rule.allocation)} · Priority {rule.priority} · {splitRuleStatusLabels[rule.status]}</p>
             : <p>No linked split rule.</p>}
         </div>
         <Link className={styles.secondary} href={`/split-rules/wallets/${wallet.id}`}>

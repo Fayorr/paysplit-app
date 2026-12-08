@@ -1,5 +1,5 @@
 import type { Beneficiary } from "@paysplit/contracts/beneficiaries";
-import type { BeneficiarySplitRule } from "@paysplit/contracts/split-rules";
+import { splitRuleStatusLabels, type BeneficiarySplitRule } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -111,9 +111,9 @@ export function BeneficiaryDetails({ beneficiary, rule, onEdit, onRemove }: {
           <h3 className={styles.detailHeading}>Linked Rule</h3>
           <section className={styles.rule}>
             <p>{rule ? "Allocation Method & Value" : "No linked split rule."}</p>
-            {rule && <strong>{formatAllocation(rule.allocation)} · Priority {rule.priority} · Draft</strong>}
+            {rule && <strong>{formatAllocation(rule.allocation)} · Priority {rule.priority} · {splitRuleStatusLabels[rule.status]}</strong>}
             <Link className={styles.secondary} href={`/split-rules/beneficiaries/${beneficiary.id}`}>{rule ? "Reconfigure Rule" : "Create Rule"}</Link>
-            {rule && <p>Remove the draft before removing this Beneficiary.</p>}
+            {rule && <p>Remove the split rule before removing this Beneficiary.</p>}
           </section>
           <dl className={styles.details}>
             <div className={styles.accountNumber}><dt>Account Number</dt><dd>{displayAccount(beneficiary)}</dd></div>
