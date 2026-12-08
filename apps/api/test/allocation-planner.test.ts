@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { planAllocations } from "@paysplit/contracts/split-allocations";
 import type { SplitRule } from "@paysplit/contracts/split-rules";
-
-import { planAllocations } from "../src/modules/split-rules/allocation-planner.js";
 
 const createdAt = "2026-12-06T08:00:00.001+00:00";
 

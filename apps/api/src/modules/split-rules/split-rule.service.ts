@@ -1,3 +1,4 @@
+import { planAllocations } from "@paysplit/contracts/split-allocations";
 import type { SplitDestination, SplitRule, SplitRuleSettings, SplitRuleStatusInput } from "@paysplit/contracts/split-rules";
 import { z } from "zod";
 
@@ -8,7 +9,6 @@ import { beneficiaryRepository } from "../beneficiaries/beneficiary.repository.j
 import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
 import { walletRepository } from "../wallets/wallet.repository.js";
 import { getWallet, listWallets } from "../wallets/wallet.service.js";
-import { planAllocations } from "./allocation-planner.js";
 import { splitRuleRepository } from "./split-rule.repository.js";
 
 type Session = VerifiedSessionLocals["session"];
