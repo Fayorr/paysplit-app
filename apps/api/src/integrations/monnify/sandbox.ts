@@ -94,16 +94,6 @@ function activeSandboxAccount(body: unknown, reference: string, contractCode: st
   return { reference, bankName: account.bankName, accountLastFour: account.accountNumber.slice(-4) };
 }
 
-export async function getMonnifySandboxAccount(reference: string) {
-  const contractCode = sandboxContractCode();
-  const signal = AbortSignal.timeout(6500);
-  const authorization = await loginToMonnifySandbox(signal);
-  const body = await requestMonnify(
-    `${reservedAccountsPath}/${encodeURIComponent(reference)}`, authorization, signal,
-  );
-  return activeSandboxAccount(body, reference, contractCode);
-}
-
 export async function createMonnifySandboxAccount(userId: string) {
   const contractCode = sandboxContractCode();
   const suffix = createHash("sha256").update(userId).digest("hex").slice(0, 24);
