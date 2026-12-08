@@ -20,8 +20,9 @@ export function FormDialog({ dialog, title, description, busy, onClose, children
   }, [dialog]);
 
   return (
-    <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} onClose={onClose}
-      onCancel={(event) => { if (busy) event.preventDefault(); }}>
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId}
+      onClose={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      onCancel={(event) => { if (event.target === event.currentTarget && busy) event.preventDefault(); }}>
       <header className={styles.header}>
         <h2 id={titleId}>{title}</h2>
         {description && <p>{description}</p>}
