@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { AccountWorkspace } from "@/components/account-workspace";
 import frame from "@/components/account-workspace.module.css";
 import { WalletSummary } from "@/features/dashboard/dashboard-activity";
+import { useIdentityProgress } from "@/features/onboarding/use-identity-progress";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { getWallets } from "@/lib/api/wallets";
 
@@ -17,6 +18,7 @@ import styles from "./settings.module.css";
 
 const channels = ["Push Notifications", "SMS Alerts", "Email Notifications"] as const;
 const preferences = ["Salary deposit alerts", "Split activity alerts", "Wallet activity alerts"];
+const verificationLabels = { not_started: "Pending", in_progress: "In progress", complete: "Sandbox complete" };
 
 export function Settings() {
   return (
@@ -32,6 +34,9 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
   const [walletState, setWalletState] = useState<"loading" | "ready" | "error">("loading");
   const [copyStatus, setCopyStatus] = useState("");
   const [channel, setChannel] = useState<typeof channels[number]>("Push Notifications");
+  const identity = useIdentityProgress(account.id);
+  const verificationStatus = identity.status === "ready" ? verificationLabels[identity.progress.stage]
+    : identity.status === "loading" ? "Checking…" : "Unavailable";
   const fullName = [account.firstName, account.lastName].filter(Boolean).join(" ") || "Your account";
   const initials = [account.firstName, account.lastName].flatMap((name) => Array.from(name).slice(0, 1)).join("") || "PS";
 
@@ -71,7 +76,7 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
                 <Image src="/account/copy.svg" width={24} height={24} alt="" />
               </button>
             </dd></div>
-            <div><dt>Identity verification</dt><dd>Pending</dd></div>
+            <div><dt>Identity verification</dt><dd>{verificationStatus}</dd></div>
           </dl>
           {copyStatus && <p role="status">{copyStatus}</p>}
           <Link className={frame.secondary} href="/onboarding">Manage verification</Link>

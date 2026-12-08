@@ -68,8 +68,7 @@
 }
 
 .login { width: 93px; }
-.getStarted { width: 133px; background: #33a7f5; font-size: 13.846px; line-height: 1.3; }
-.getStarted:hover { background: #1685d0; }
+.getStarted { width: 133px; background: var(--button-blue); color: var(--button-blue-text); font-size: 13.846px; line-height: 1.3; }
 
 .hero {
   position: relative;

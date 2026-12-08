@@ -11,6 +11,7 @@ import { CustomerActions } from "@/components/customer-actions";
 import { CustomerHeader } from "@/components/customer-header";
 import { OnboardingSummary } from "@/features/onboarding/onboarding-summary";
 import { SetupChecklist } from "@/features/onboarding/setup-checklist";
+import { useIdentityProgress } from "@/features/onboarding/use-identity-progress";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { WalletDialog } from "@/features/wallets/wallet-dialog";
 import { ApiRequestError } from "@/lib/api/client";
@@ -33,7 +34,11 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
   const [data, setData] = useState<DashboardOverview>({ state: "loading" });
   const [createWallet, setCreateWallet] = useState(false);
   const [onboardingDialog, setOnboardingDialog] = useState<"summary" | "checklist" | null>(startChecklist ? "checklist" : null);
+  const [identityRefresh, setIdentityRefresh] = useState(0);
   const [notice, setNotice] = useState("");
+  const overview = session.state === "ready" ? session.overview : null;
+  const identity = useIdentityProgress(overview?.account.id, identityRefresh);
+  const kycComplete = identity.status === "ready" && identity.progress.stage === "complete";
 
   useEffect(() => {
     const request = new AbortController();
@@ -74,7 +79,13 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
     if (startRule) router.push(`/split-rules/wallets/${wallet.id}`);
   }
 
-  const overview = session.state === "ready" ? session.overview : null;
+  function openOnboardingSummary() {
+    setIdentityRefresh((revision) => revision + 1);
+    setOnboardingDialog("summary");
+  }
+
+  const onboardingDescription = kycComplete ? "Your sandbox identity checks are complete. Open the setup checklist to continue."
+    : "Prepare your account for salary deposits and splits.";
   const wallets = data.state === "ready" ? data.wallets : [];
   const draftRules = data.state === "ready" ? data.splits.rules.length + data.splits.beneficiaryRules.length : null;
   const now = new Date();
@@ -93,12 +104,11 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
           <div className={styles.notification}>
             <div className={styles.notificationHeader}>
               <span><Image src="/dashboard/bell-white.svg" width={14} height={14} alt="" /> Notification</span>
-              <button type="button" disabled={data.state !== "ready"} onClick={() => setOnboardingDialog("summary")}>
+              <button type="button" disabled={data.state !== "ready"} onClick={openOnboardingSummary}>
                 View <Image src="/dashboard/arrow-blue.svg" width={18} height={18} alt="" />
               </button>
             </div>
-            <p>{overview?.profile ? "Continue your identity verification to complete onboarding."
-              : "Welcome to PaySplit. Your next step is to complete onboarding."}</p>
+            <p>{onboardingDescription}</p>
           </div>
           <div className={styles.heroActions}>
             <button className={styles.secondary} type="button" onClick={() => setOnboardingDialog("checklist")} disabled={data.state !== "ready"}>
@@ -121,11 +131,12 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
                 </span>
                 <div>
                   <h2 id="dashboard-setup">Complete Onboarding</h2>
-                  <p>Verify your account to prepare for salary deposits and splits.</p>
+                  <p>{onboardingDescription}</p>
                 </div>
               </div>
-              <button type="button" className={styles.primary} disabled={data.state !== "ready"} onClick={() => setOnboardingDialog("summary")}>
-                Complete Onboarding <Image src="/landing/start-arrow.svg" width={16} height={16} alt="" />
+              <button type="button" className={styles.primary} disabled={data.state !== "ready"} onClick={openOnboardingSummary}>
+                {kycComplete ? "View Onboarding Progress" : "Complete Onboarding"}
+                <Image src="/landing/start-arrow.svg" width={16} height={16} alt="" />
               </button>
             </section>
 
@@ -163,7 +174,8 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
           onSessionExpired={() => router.replace("/sign-in")} />
       )}
       {onboardingDialog === "summary" && (
-        <OnboardingSummary onClose={() => setOnboardingDialog(null)} openChecklist={() => setOnboardingDialog("checklist")} />
+        <OnboardingSummary identity={identity} onClose={() => setOnboardingDialog(null)}
+          openChecklist={() => setOnboardingDialog("checklist")} />
       )}
       {onboardingDialog === "checklist" && data.state === "ready" && (
         <SetupChecklist walletCount={wallets.length} beneficiaryCount={data.splits.beneficiaries.length}

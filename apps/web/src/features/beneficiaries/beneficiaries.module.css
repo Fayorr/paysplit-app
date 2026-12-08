@@ -44,14 +44,13 @@
   padding: 8px 16px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: #2fa4e7;
-  color: #0a2638;
+  background: var(--button-blue);
+  color: var(--button-blue-text);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.primary:hover { background: #59b9ed; }
 .primary:disabled, .secondary:disabled { opacity: .6; cursor: default; }
 .secondary { border-color: #d0d5dd; background: white; color: #344054; font-weight: 500; text-decoration: none; }
 .secondary:hover { background: #f7fafc; }
