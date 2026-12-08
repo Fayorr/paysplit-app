@@ -29,7 +29,7 @@ export function RuleActivationDialog({ rule, busy, error, onConfirm, onClose }: 
           <div><dt>Allocation</dt><dd>{formatAllocation(rule.allocation)}</dd></div>
           <div><dt>Priority</dt><dd>{rule.priority}</dd></div>
         </dl>
-        <p>Sandbox disbursements are made manually from the salary account balance.</p>
+        <p>Use Run Now to review how active rules apply to a sandbox salary deposit.</p>
         {error && <p role="alert" className={styles.error}>{error}</p>}
       </div>
       <FormDialogActions>

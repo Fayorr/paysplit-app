@@ -1,4 +1,7 @@
 import type { Wallet, WalletSettings } from "@paysplit/contracts/wallets";
+
+import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
+import { isLocalSandbox } from "../../middleware/local-admin.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 
 type WalletRow = {
@@ -13,7 +16,7 @@ type WalletRow = {
 
 const walletColumns = "id, name, category, accent, description, target_amount_minor, created_at";
 
-function toWallet(row: WalletRow): Wallet {
+function toWallet(row: WalletRow, balances?: ReadonlyMap<string, number>): Wallet {
   return {
     id: row.id,
     name: row.name,
@@ -22,6 +25,7 @@ function toWallet(row: WalletRow): Wallet {
     description: row.description,
     targetAmountMinor: row.target_amount_minor,
     createdAt: row.created_at,
+    sandboxBalanceMinor: balances?.get(row.id),
   };
 }
 
@@ -35,24 +39,34 @@ function settingsColumns(settings: WalletSettings) {
   };
 }
 
+async function sandboxBalances(userId: string) {
+  if (!isLocalSandbox()) return { balances: undefined, error: null };
+  const { data, error } = await createSupabaseServiceClient().rpc("monnify_sandbox_wallet_balances", {
+    p_user_id: userId,
+  });
+  const rows: { wallet_id: string; balance_minor: number }[] = data ?? [];
+  return { balances: new Map(rows.map(({ wallet_id, balance_minor }) => [wallet_id, balance_minor])), error };
+}
+
 export function walletRepository({ client, account }: VerifiedSessionLocals["session"]) {
   return {
     async list() {
-      const { data, error } = await client.from("wallets").select(walletColumns)
-        .eq("user_id", account.id)
-        .order("created_at", { ascending: false })
-        .order("id");
+      const [{ data, error }, sandbox] = await Promise.all([
+        client.from("wallets").select(walletColumns).eq("user_id", account.id)
+          .order("created_at", { ascending: false }).order("id"),
+        sandboxBalances(account.id),
+      ]);
 
-      return { data: data?.map(toWallet) ?? [], error };
+      return { data: data?.map((row) => toWallet(row, sandbox.balances)) ?? [], error: error ?? sandbox.error };
     },
 
     async find(id: string) {
-      const { data, error } = await client.from("wallets").select(walletColumns)
-        .eq("user_id", account.id)
-        .eq("id", id)
-        .maybeSingle();
+      const [{ data, error }, sandbox] = await Promise.all([
+        client.from("wallets").select(walletColumns).eq("user_id", account.id).eq("id", id).maybeSingle(),
+        sandboxBalances(account.id),
+      ]);
 
-      return { data: data && toWallet(data), error };
+      return { data: data && toWallet(data, sandbox.balances), error: error ?? sandbox.error };
     },
 
     async insert(id: string, settings: WalletSettings) {

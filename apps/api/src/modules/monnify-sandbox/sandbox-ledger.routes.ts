@@ -12,3 +12,5 @@ sandboxLedgerRouter.use(protectBrowserRequest, requireVerifiedSession);
 sandboxLedgerRouter.get("/", controller.getOverview);
 sandboxLedgerRouter.post(["/admin/account", "/admin/deposits"], requireLocalAdmin, controller.rejectUnscopedFunding);
 sandboxLedgerRouter.post("/disbursements", parseJson, controller.recordDisbursement);
+sandboxLedgerRouter.get("/splits/review", controller.reviewSplit);
+sandboxLedgerRouter.post("/splits", parseJson, controller.confirmSplit);
