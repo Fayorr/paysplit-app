@@ -7,7 +7,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { CustomerHeader } from "@/components/customer-header";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
@@ -20,6 +20,7 @@ import type { SplitRuleReview, SplitRulesPageState } from "@/types/pages/split-r
 
 import { AllocationSummary } from "./allocation-summary";
 import { RuleActivationDialog } from "./rule-activation-dialog";
+import { SandboxSplitDialog } from "./sandbox-split-dialog";
 import { SplitPreviewDialog } from "./split-preview-dialog";
 import { SplitRuleDialog } from "./split-rule-dialog";
 import styles from "./split-rules.module.css";
@@ -32,6 +33,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   const [page, setPage] = useState<SplitRulesPageState>({ status: "loading" });
   const [showEditor, setShowEditor] = useState(Boolean(initialDestination));
   const [showPreview, setShowPreview] = useState(false);
+  const [showSandboxSplit, setShowSandboxSplit] = useState(false);
   const [preview, setPreview] = useState<SplitPreview | null>(null);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
@@ -40,6 +42,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusError, setStatusError] = useState("");
   const [hasSandboxAccount, setHasSandboxAccount] = useState(false);
+  const goToSignIn = useCallback(() => router.replace("/sign-in"), [router]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -140,6 +143,9 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
             {hasSandboxAccount && (
               <Link href="/dashboard/disbursements" className={`${styles.primary} ${styles.previewButton}`}>Sandbox disbursements</Link>
             )}
+            {hasSandboxAccount && savedRules.some((rule) => rule.status === "active") && (
+              <button className={styles.primary} type="button" onClick={() => setShowSandboxSplit(true)}>Run Now</button>
+            )}
             {validDestination && hasDestinations && <>
               {savedRules.some((rule) => rule.status !== "paused") && (
                 <button className={`${styles.primary} ${styles.previewButton}`} type="button"
@@ -233,6 +239,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
         {showPreview &&
           <SplitPreviewDialog onClose={() => setShowPreview(false)} onCalculated={setPreview}
             onSessionExpired={() => router.replace("/sign-in")} />}
+        {showSandboxSplit && <SandboxSplitDialog onClose={() => setShowSandboxSplit(false)} onSessionExpired={goToSignIn} />}
         {overview && hasDestinations && showEditor && validDestination && (
           <SplitRuleDialog overview={overview} initialDestination={initialDestination} onClose={closeEditor}
             onSaved={(rule) => applyRule(splitDestination(rule), rule)} onRemoved={applyRule}
