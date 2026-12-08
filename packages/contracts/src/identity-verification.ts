@@ -14,3 +14,18 @@ export type SandboxVerificationResult = {
   method: SandboxVerificationMethod;
   outcome: "sample_received";
 };
+
+export type InternationalVerificationStatus =
+  | "not_started"
+  | "pending"
+  | "in_review"
+  | "approved"
+  | "rejected"
+  | "expired";
+
+export type InternationalVerification = {
+  mode: "sandbox";
+  available: boolean;
+  status: InternationalVerificationStatus;
+  url: string | null;
+};

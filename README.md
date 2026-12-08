@@ -83,6 +83,23 @@ Copy the Prembly sandbox secret (`test_sk_…`) from **Integrations & API** into
 Sign in with an email-confirmed account and open onboarding to try the BVN, NIN,
 and liveness sample checks. They use built-in samples and leave KYC pending.
 
+For international profiles, use [Didit Console](https://business.didit.me/) in
+**Test mode**. Create a user verification workflow with ID Verification, Passive
+Liveness, and Face Match. Copy the test application's API key and the workflow
+ID into `apps/api/.env` and restart Express.
+
+```dotenv
+DIDIT_SANDBOX_API_KEY=
+DIDIT_SANDBOX_WORKFLOW_ID=
+```
+
+Apply the local migrations and select a country other than Nigeria in Profile
+Basics. PaySplit opens Didit's hosted sandbox, then reads the decision through
+the server after the user returns. If Didit restricts callback domains, allow
+the exact `WEB_ORIGIN` such as `http://localhost:3000`. The local flow uses a
+server-side status check and needs no webhook secret. Sandbox approvals are
+shown as test results.
+
 ## Monnify sandbox collections
 
 Keep the test API key, secret key and contract code in `apps/api/.env`. Set
