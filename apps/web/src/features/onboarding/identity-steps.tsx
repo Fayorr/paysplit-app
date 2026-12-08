@@ -1,5 +1,6 @@
 "use client";
 
+import { sandboxIdentityNumbers } from "@paysplit/contracts/identity-verification";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState, type RefObject } from "react";
@@ -18,8 +19,10 @@ export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: 
   sandboxAvailable: boolean;
 }) {
   const [method, setMethod] = useState(0);
+  const [number, setNumber] = useState("");
   const sampleMethod = method === 0 ? "bvn" : "nin";
   const identityLabel = method === 0 ? "BVN" : "NIN";
+  const sample = sandboxIdentityNumbers[sampleMethod];
 
   return (
     <section className={styles.panel} aria-labelledby="identity-title">
@@ -33,13 +36,27 @@ export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: 
             <p>Select Identity Verification Method</p>
             <div className={styles.methodControls} role="group" aria-label="Verification method">
               {methods.map((label, index) => (
-                <button type="button" key={label} aria-pressed={method === index} onClick={() => setMethod(index)}>{label}</button>
+                <button type="button" key={label} aria-pressed={method === index} onClick={() => {
+                  if (method !== index) {
+                    setMethod(index);
+                    setNumber("");
+                  }
+                }}>{label}</button>
               ))}
             </div>
             <label className={styles.identityInput}>
               <span className={styles.visuallyHidden}>{methods[method]}</span>
-              <input type="text" placeholder={sandboxAvailable ? `Built-in ${identityLabel} sample` : `Enter 11-digit ${identityLabel}`} disabled />
+                <input type="text" inputMode="numeric" autoComplete="off" maxLength={11} value={number}
+                  onChange={(event) => setNumber(event.target.value)} disabled={!sandboxAvailable}
+                  aria-describedby={sandboxAvailable ? "prembly-sample-number" : undefined}
+                  placeholder={`Enter 11-digit ${identityLabel} test number`} />
             </label>
+            {sandboxAvailable && (
+              <div className={styles.sandboxNumberHint}>
+                <p id="prembly-sample-number">Prembly test number <code>{sample}</code></p>
+                <button type="button" onClick={() => setNumber(sample)}>Use sample number</button>
+              </div>
+            )}
             <p className={styles.unavailable}>
               {sandboxAvailable
                 ? "Sandbox mode uses sample data. Your identity status stays pending."
@@ -49,7 +66,7 @@ export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: 
         </div>
       </div>
       <div className={styles.identityActions}>
-        {sandboxAvailable ? <SandboxCheck key={sampleMethod} method={sampleMethod} /> : (
+        {sandboxAvailable ? <SandboxCheck key={`${sampleMethod}-${number === sample}`} method={sampleMethod} number={number} /> : (
           <button className={styles.action} type="button" disabled>
             Verify {identityLabel}
           </button>
