@@ -1,7 +1,7 @@
 import type { Account } from "@paysplit/contracts/auth";
 import type { SandboxDepositInput, SandboxLedger, SandboxOverview } from "@paysplit/contracts/monnify-sandbox";
 
-import { createMonnifySandboxAccount, getMonnifySandboxAccount } from "../../integrations/monnify/sandbox.js";
+import { createMonnifySandboxAccount } from "../../integrations/monnify/sandbox.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
 import { isLocalAdmin, isLocalSandbox } from "../../middleware/local-admin.js";
@@ -16,14 +16,11 @@ export async function getSandboxOverview(account: Account): Promise<SandboxOverv
   return { isAdmin: isLocalAdmin(account), ledger: isLocalSandbox() ? await readSandboxLedger(account.id) : null };
 }
 
-export async function linkSandboxAccount(userId: string, reference?: string) {
+export async function linkSandboxAccount(userId: string) {
   const existing = await readSandboxLedger(userId);
-  if (existing) {
-    if (!reference || existing.account.reference === reference) return existing;
-    throw new ApiError(409, "This user already has a linked sandbox account.");
-  }
+  if (existing) return existing;
 
-  const reservation = reference ? await getMonnifySandboxAccount(reference) : await createMonnifySandboxAccount(userId);
+  const reservation = await createMonnifySandboxAccount(userId);
   const { error } = await createSupabaseServiceClient().from("monnify_sandbox_accounts").upsert({
     user_id: userId,
     account_reference: reservation.reference,
