@@ -1,21 +1,60 @@
 "use client";
 
+import type { SandboxHistoryEntry } from "@paysplit/contracts/monnify-sandbox";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AccountWorkspace } from "@/components/account-workspace";
 import frame from "@/components/account-workspace.module.css";
-import table from "@/components/financial-table.module.css";
+import { ActivityLedger } from "@/components/activity-ledger";
+import { SplitAllocationBreakdown } from "@/features/split-rules/split-preview-dialog";
+import { formatNaira } from "@/lib/money/naira";
+import { activityCategory, activityStatus, formatActivityDate } from "@/lib/sandbox-activity";
 
 import styles from "./transactions.module.css";
 
-const filters = ["All", "Wallet", "Beneficiary"] as const;
-const headings = ["Reference", "Destination", "Category", "Date", "Status", "Amount"];
+const filters = [
+  { label: "All" },
+  { label: "Wallet", kind: "wallet" },
+  { label: "Beneficiary", kind: "beneficiary" },
+  { label: "Splits", kind: "split" },
+] as const;
+
+function TransactionDetails({ entry, onClose }: { entry: SandboxHistoryEntry; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog ref={dialog} className={styles.receipt} aria-labelledby="receipt-title" onClose={onClose}>
+      <header>
+        <h2 id="receipt-title">{entry.split ? "Split Details" : "Transaction Details"}</h2>
+        <button type="button" aria-label="Close details" onClick={() => dialog.current?.close()}>
+          <Image src="/auth/close.svg" width={24} height={24} alt="" />
+        </button>
+      </header>
+      <div className={styles.receiptBody}>
+        <div className={styles.receiptAmount}>
+          <p>{activityCategory[entry.kind]}</p>
+          <strong>{formatNaira(entry.amountMinor)}</strong>
+          <span>{activityStatus(entry)} · Sandbox</span>
+        </div>
+        <dl className={styles.receiptMetadata}>
+          <div><dt>Destination</dt><dd>{entry.destinationName}</dd></div>
+          <div><dt>Timestamp</dt><dd><time dateTime={entry.createdAt}>{formatActivityDate(entry.createdAt)}</time></dd></div>
+          <div><dt>{entry.split ? "Source deposit reference" : "Transaction reference"}</dt><dd>{entry.id}</dd></div>
+        </dl>
+        {entry.split && <div className={styles.splitBreakdown}>
+          <SplitAllocationBreakdown result={entry.split} availableMinor={entry.split.availableMinor} completed />
+        </div>}
+      </div>
+    </dialog>
+  );
+}
 
 export function Transactions() {
-  const [filter, setFilter] = useState<typeof filters[number]>("All");
-  const [query, setQuery] = useState("");
-  const receipt = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState<SandboxHistoryEntry | null>(null);
 
   return (
     <AccountWorkspace title="Transactions" current="/transactions" action={(
@@ -25,55 +64,10 @@ export function Transactions() {
     )}>
       {() => (
         <div className={frame.surface}>
-          <section className={table.ledger} aria-labelledby="history-title">
-            <header className={table.controls}>
-              <h2 id="history-title">Transaction &amp; Splits History</h2>
-              <div>
-                <label className={table.search}>
-                  <Image src="/account/search-muted.svg" width={20} height={20} alt="" />
-                  <input type="search" aria-label="Search transactions" value={query} placeholder="Search"
-                    onChange={(event) => setQuery(event.target.value)} />
-                </label>
-                <div className={table.filters} role="group" aria-label="Destination type">
-                  {filters.map((item) => (
-                    <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>
-                  ))}
-                </div>
-              </div>
-            </header>
-            <div className={table.tableWrap} role="region" aria-label="Transaction history table" tabIndex={0}>
-              <table>
-                <thead><tr>{headings.map((item) => <th scope="col" key={item}>{item}</th>)}</tr></thead>
-                <tbody>
-                  <tr>
-                    <td colSpan={headings.length}>
-                      <strong>{query.trim() ? "No matching transactions" : filter === "All" ? "No transactions yet" : `No ${filter} transactions yet`}</strong>
-                      <p>Confirmed deposits and splits will appear here. Statements and receipts become available once you have activity.</p>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <footer className={table.footer}>
-              <span>0 activity entries</span>
-              <button type="button" onClick={() => receipt.current?.showModal()}>Preview receipt</button>
-            </footer>
-          </section>
-          <dialog ref={receipt} className={styles.receipt} aria-labelledby="receipt-title">
-            <header>
-              <h2 id="receipt-title">Transaction Details</h2>
-              <button type="button" aria-label="Close receipt" onClick={() => receipt.current?.close()}>
-                <Image src="/auth/close.svg" width={24} height={24} alt="" />
-              </button>
-            </header>
-            <div className={styles.receiptBody}>
-              <div className={styles.receiptAmount}><p>Total Disbursed Amount</p><strong>—</strong><span>Receipt preview</span></div>
-              <dl>{["Recipient / Destination", "Destination Type", "Timestamp", "Settlement Reference"].map((label) => (
-                <div key={label}><dt>{label}</dt><dd>—</dd></div>
-              ))}</dl>
-            </div>
-            <footer><button type="button" disabled><Image src="/account/export-dark.svg" width={16} height={16} alt="" /> Export</button></footer>
-          </dialog>
+          <ActivityLedger title="Transaction & Splits History" emptyTitle="No transactions yet" searchLabel="Search transactions"
+            description="Salary deposits, Wallet allocations, and Beneficiary disbursements appear here."
+            filters={filters} onSelect={setSelected} />
+          {selected && <TransactionDetails entry={selected} onClose={() => setSelected(null)} />}
         </div>
       )}
     </AccountWorkspace>
