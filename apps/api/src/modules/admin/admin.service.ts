@@ -53,9 +53,9 @@ export async function getAdminFundingLedger(admin: Account, userId: string) {
   return readSandboxLedger(userId);
 }
 
-export async function setupAdminSandboxAccount(admin: Account, userId: string, reference?: string) {
+export async function setupAdminSandboxAccount(admin: Account, userId: string) {
   await requireFundingEligibility(admin, userId);
-  return linkSandboxAccount(userId, reference);
+  return linkSandboxAccount(userId);
 }
 
 export async function fundAdminSandboxAccount(admin: Account, userId: string, input: SandboxDepositInput) {
