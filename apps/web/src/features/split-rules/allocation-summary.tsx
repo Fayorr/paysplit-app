@@ -6,7 +6,7 @@ import styles from "./split-rules.module.css";
 
 const colors = ["#33a7f5", "#1f6c8c", "#121212", "#7f4fc7", "#14787b", "#1b456f"];
 
-export function AllocationSummary({ result, drafts }: { result: SplitPreview | null; drafts: number }) {
+export function AllocationSummary({ result, ruleCount }: { result: SplitPreview | null; ruleCount: number }) {
   const items = result?.allocations.filter((item) => item.allocatedMinor > 0) ?? [];
   const allocatedPercentage = result ? Math.round(result.allocatedMinor / result.amountMinor * 100) : 0;
 
@@ -20,7 +20,7 @@ export function AllocationSummary({ result, drafts }: { result: SplitPreview | n
         </dl>
       </div>
       <div className={styles.summaryProgress}>
-        <p>{result ? `Allocation progress: ${allocatedPercentage}% of the sample salary` : `${drafts} saved ${drafts === 1 ? "draft" : "drafts"} · Preview a split to calculate allocation.`}</p>
+        <p>{result ? `Allocation progress: ${allocatedPercentage}% of the sample salary` : `${ruleCount} saved ${ruleCount === 1 ? "rule" : "rules"}`}</p>
         <div className={styles.allocationBar} aria-hidden="true">
           {result && items.map(({ destination, allocatedMinor }, index) => (
             <span key={`${destination.kind}-${destination.id}`}

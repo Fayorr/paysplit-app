@@ -25,7 +25,7 @@ export function SalaryBalance() {
       <h2 id="salary-balance">{ledger ? "Test Salary Account Balance" : "Salary Account Balance"}</h2>
       <strong>{ledger ? formatNaira(ledger.balanceMinor) : "₦0.00"}</strong>
       {ledger ? (
-        <p>Monnify sandbox <Link href="/dashboard/disbursements">Disbursements</Link></p>
+        <Link href="/dashboard/disbursements" className={`${styles.primary} ${styles.sandboxAction}`}>Sandbox disbursements</Link>
       ) : (
         <p>Salary account pending {overview?.isAdmin
           ? <Link href="/admin">Open deposit console</Link>
