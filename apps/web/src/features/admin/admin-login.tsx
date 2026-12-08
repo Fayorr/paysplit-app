@@ -13,14 +13,16 @@ import { ApiRequestError } from "@/lib/api/client";
 import { AdminBrand } from "./admin-shell";
 import styles from "./admin.module.css";
 
-export function AdminLogin() {
+export function AdminLogin({ sessionUnavailable }: { sessionUnavailable: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [showSessionNotice, setShowSessionNotice] = useState(sessionUnavailable);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    setShowSessionNotice(false);
     const input = new FormData(event.currentTarget);
     const parsed = loginSchema.safeParse({
       email: input.get("email"), password: input.get("password"), remember: input.has("remember"),
@@ -37,7 +39,13 @@ export function AdminLogin() {
       const next = new URLSearchParams(window.location.search).get("next") ?? "";
       router.replace(/^\/admin(?:\/settings|\/users(?:\/[0-9a-f-]{36})?)?$/i.test(next) ? next : "/admin");
     } catch (failure) {
-      setError(failure instanceof ApiRequestError ? failure.message : "Could not sign in. Try again.");
+      if (failure instanceof TypeError || (
+        failure instanceof ApiRequestError && (failure.status === 404 || failure.status >= 500)
+      )) {
+        setError("The PaySplit API is unavailable. Try signing in again in a moment.");
+      } else {
+        setError(failure instanceof ApiRequestError ? failure.message : "Could not sign in. Try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -52,6 +60,9 @@ export function AdminLogin() {
             <h1>Welcome back!</h1>
             <p>Please enter your details to log in to your admin account.</p>
           </div>
+          {showSessionNotice && <p className={styles.error} role="status">
+            We couldn’t check your admin session. Sign in to try again.
+          </p>}
           <Field id="admin-email" label="Email" name="email" type="email" placeholder="Enter your email" autoComplete="username" required />
           <PasswordField id="admin-password" label="Password" name="password" placeholder="Enter your password"
             autoComplete="current-password" required />
