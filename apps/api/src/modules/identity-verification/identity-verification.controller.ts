@@ -1,7 +1,6 @@
 import {
   sandboxCheckSchema,
   type SandboxCheckInput,
-  type SandboxVerificationAvailability,
 } from "@paysplit/contracts/identity-verification";
 
 import { withBody } from "../../middleware/request-body.js";
@@ -9,16 +8,18 @@ import type { VerifiedRequestHandler, VerifiedSessionLocals } from "../../middle
 import * as identityVerification from "./identity-verification.service.js";
 import { internationalVerification } from "./international-verification.service.js";
 
-export const getSandboxAvailability: VerifiedRequestHandler<SandboxVerificationAvailability> = async (_request, response) => {
-  await identityVerification.getVerificationCountry(response.locals.session, "nigeria");
-  response.json(identityVerification.getSandboxAvailability());
+export const getNigeriaSandboxProgress: VerifiedRequestHandler = async (_request, response) => {
+  const { session } = response.locals;
+  await identityVerification.getVerificationCountry(session, "nigeria");
+  response.json(await identityVerification.getNigeriaSandboxProgress(session.account.id));
 };
 
 export const submitSandboxCheck = withBody<SandboxCheckInput, VerifiedSessionLocals>(
   sandboxCheckSchema,
   async (input, _request, response) => {
-    await identityVerification.getVerificationCountry(response.locals.session, "nigeria");
-    response.json(await identityVerification.runSandboxCheck(input.method, "number" in input ? input.number : undefined));
+    const { session } = response.locals;
+    await identityVerification.getVerificationCountry(session, "nigeria");
+    response.json(await identityVerification.runNigeriaSandboxStep(session.account.id, input));
   },
 );
 

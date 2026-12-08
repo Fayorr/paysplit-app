@@ -26,11 +26,16 @@ export type SandboxVerificationMethod = SandboxCheckInput["method"];
 
 export type SandboxVerificationAvailability = { provider: NigeriaIdentityProvider; available: boolean };
 
+export type NigeriaSandboxStage = "identity" | "liveness" | "complete";
+export type NigeriaSandboxProgress = SandboxVerificationAvailability & { stage: NigeriaSandboxStage };
+
 export type SandboxVerificationResult = {
   mode: "sandbox";
   method: SandboxVerificationMethod;
   outcome: "sample_received";
 };
+
+export type NigeriaSandboxStepResult = SandboxVerificationResult & { stage: NigeriaSandboxStage };
 
 export type InternationalVerificationStatus =
   | "not_started"
