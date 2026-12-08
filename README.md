@@ -79,7 +79,7 @@ Beneficiaries changes the user's configuration.
 ## Identity verification sandbox
 
 Set the Nigerian verification provider in `apps/api/.env` and restart Express
-after changing it. Both providers accept sandbox data and leave KYC pending.
+after changing it. Sandbox progress is tracked separately per provider.
 
 - **Dojah:** Copy the App ID and secret key from the **Sandbox** app into
   `DOJAH_SANDBOX_APP_ID` and `DOJAH_SANDBOX_SECRET_KEY`. Set
@@ -90,7 +90,8 @@ after changing it. Both providers accept sandbox data and leave KYC pending.
 
 Sign in with an email-confirmed Nigerian profile and open onboarding to try the
 BVN, NIN, and liveness sample checks. Type the test number shown for the active
-provider or select **Use sample number**.
+provider or select **Use sample number**. A successful ID check opens liveness.
+Completing the liveness sample offers the setup checklist.
 
 For international profiles, use [Didit Console](https://business.didit.me/) in
 **Test mode**. Create a user verification workflow with ID Verification, Passive

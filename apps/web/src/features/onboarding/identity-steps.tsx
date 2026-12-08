@@ -1,9 +1,9 @@
 "use client";
 
-import { nigeriaSandboxNumbers, type SandboxVerificationAvailability } from "@paysplit/contracts/identity-verification";
+import { nigeriaSandboxNumbers, type NigeriaSandboxProgress, type NigeriaSandboxStage } from "@paysplit/contracts/identity-verification";
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 
 import { SuccessArtwork } from "@/features/auth/success-artwork";
 
@@ -12,11 +12,11 @@ import styles from "./onboarding.module.css";
 
 const methods = ["Bank Verification Number (BVN)", "National ID (NIN)"];
 
-export function IdentityStep({ heading, showLiveness, edit, sandbox }: {
+export function IdentityStep({ heading, edit, sandbox, onComplete }: {
   heading: RefObject<HTMLHeadingElement | null>;
-  showLiveness: () => void;
   edit: () => void;
-  sandbox: SandboxVerificationAvailability | null;
+  sandbox: NigeriaSandboxProgress | null;
+  onComplete: (stage: NigeriaSandboxStage) => void;
 }) {
   const [method, setMethod] = useState(0);
   const [number, setNumber] = useState("");
@@ -62,21 +62,22 @@ export function IdentityStep({ heading, showLiveness, edit, sandbox }: {
             )}
             <p className={styles.unavailable}>
               {sandboxAvailable
-                ? "Sandbox mode uses sample data. Your identity status stays pending."
+                ? "Use the test number to continue to the liveness check."
                 : "Identity verification is currently unavailable. Your profile is saved."}
             </p>
           </div>
         </div>
       </div>
       <div className={styles.identityActions}>
-        {sandboxAvailable ? <SandboxCheck key={`${sampleMethod}-${number === sample}`} method={sampleMethod} number={number} /> : (
+        {sandboxAvailable ? (
+          <SandboxCheck key={`${sampleMethod}-${number === sample}`} method={sampleMethod} number={number} onComplete={onComplete} />
+        ) : (
           <button className={styles.action} type="button" disabled>
             Verify {identityLabel}
           </button>
         )}
         <div>
           <button type="button" onClick={edit}>Edit profile details</button>
-          <button type="button" onClick={showLiveness}>Preview liveness step</button>
           <Link href="/dashboard">Back to dashboard</Link>
         </div>
       </div>
@@ -84,19 +85,18 @@ export function IdentityStep({ heading, showLiveness, edit, sandbox }: {
   );
 }
 
-export function LivenessPreview({ heading, back, sandboxAvailable }: {
+export function LivenessStep({ heading, back, sandboxAvailable, onComplete }: {
   heading: RefObject<HTMLHeadingElement | null>;
   back: () => void;
   sandboxAvailable: boolean;
+  onComplete: (stage: NigeriaSandboxStage) => void;
 }) {
-  const approval = useRef<HTMLDialogElement>(null);
-
   return (
     <section className={styles.panel} aria-labelledby="identity-title">
       <div className={styles.content}>
         <div className={styles.intro}>
           <h2 id="identity-title" tabIndex={-1} ref={heading}>Biometric Liveness Verification</h2>
-          <p>Ensure you are in good lighting. Look directly into the camera frame.</p>
+          <p>Your sandbox ID check is complete. Run the sample liveness check to continue.</p>
         </div>
         <figure className={styles.livenessFigure}>
           <div className={styles.cameraExample}>
@@ -105,35 +105,32 @@ export function LivenessPreview({ heading, back, sandboxAvailable }: {
               <Image src="/onboarding/liveness-portrait.png" alt="Example selfie positioned inside the oval" fill sizes="260px" />
             </div>
           </div>
-          <figcaption>
-            {sandboxAvailable
-              ? "The sandbox uses a built-in test image. Camera capture is currently unavailable."
-              : "Example only. The camera will be available after identity verification."}
-          </figcaption>
+          <figcaption>The sandbox liveness check uses a built-in test image.</figcaption>
         </figure>
       </div>
       <div className={styles.identityActions}>
-        {sandboxAvailable ? <SandboxCheck method="liveness" /> : (
-          <button className={styles.action} type="button" disabled>Take shot</button>
+        {sandboxAvailable ? <SandboxCheck method="liveness" onComplete={onComplete} /> : (
+          <button className={styles.action} type="button" disabled>Run liveness sandbox check</button>
         )}
         <div>
           <button type="button" onClick={back}>Back to identity verification</button>
-          <button type="button" onClick={() => approval.current?.showModal()}>Preview approval screen</button>
         </div>
       </div>
-      <dialog ref={approval} className={styles.approvalDialog} aria-labelledby="approval-preview-title">
+    </section>
+  );
+}
+
+export function NigeriaSandboxCompletion({ heading }: { heading: RefObject<HTMLHeadingElement | null> }) {
+  return (
+    <section className={`${styles.panel} ${styles.sandboxComplete}`} aria-labelledby="identity-title">
+      <div className={styles.content}>
         <SuccessArtwork />
-        <button type="button" className={styles.approvalClose} aria-label="Close approval preview"
-          onClick={() => approval.current?.close()}><Image src="/auth/close.svg" width={24} height={24} alt="" /></button>
-        <div className={styles.approvalHeader}>
-          <h2 id="approval-preview-title">Identity Approved</h2>
-          <p>Screen preview. Your identity verification is still pending.</p>
+        <div className={styles.intro}>
+          <h2 id="identity-title" tabIndex={-1} ref={heading}>Sandbox checks complete</h2>
+          <p>Your sample identity and liveness checks are complete. Continue to set up your PaySplit account.</p>
         </div>
-        <Image className={styles.approvalDivider} src="/onboarding/identity-divider.svg" width={415} height={25} alt="" />
-        <div className={styles.approvalActions}>
-          <Link href="/dashboard?setup=1" className={styles.action}>Continue to Setup Checklist</Link>
-        </div>
-      </dialog>
+      </div>
+      <Link href="/dashboard?setup=1" className={styles.action}>Continue to Setup Checklist</Link>
     </section>
   );
 }

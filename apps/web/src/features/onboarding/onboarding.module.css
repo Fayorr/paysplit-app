@@ -314,8 +314,6 @@
 }
 .method .unavailable { color: #667085; }
 .identityActions { display: grid; gap: 12px; }
-.sandboxStatus { margin: 0; color: #344054; font-size: 14px; line-height: 20px; }
-.sandboxStatus:empty { position: absolute; }
 .identityActions div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; font-size: 14px; }
 .identityActions div button, .identityActions div a {
   padding: 0;
@@ -332,27 +330,11 @@
 .cameraOval { position: relative; width: min(60%, 260px); aspect-ratio: 1; overflow: hidden; border: 3px solid #1d9852; border-radius: 50%; }
 .cameraOval img { object-fit: cover; object-position: 50% 26%; }
 .livenessFigure figcaption { padding-top: 12px; color: #475467; font-size: 14px; }
-.approvalDialog {
+.sandboxComplete {
   --success-art-height: 245px;
   --success-art-center: 145px;
-  width: min(calc(100% - 24px), 415px);
-  max-width: none;
-  max-height: calc(100dvh - 24px);
-  padding: 0;
-  overflow: hidden auto;
-  border: 0;
-  border-radius: 20px;
-  background: #fff;
-  color: #171918;
-  box-shadow: 0 20px 24px rgb(16 24 40 / 12%);
+  text-align: center;
 }
-.approvalDialog::backdrop { background: rgb(0 0 0 / 40%); backdrop-filter: blur(4px); }
-.approvalClose { position: absolute; top: 12px; right: 12px; display: grid; width: 40px; height: 40px; place-items: center; border: 0; border-radius: 8px; background: #fffc; cursor: pointer; }
-.approvalHeader { position: relative; padding: 20px 24px 24px; background: #ffffff8f; text-align: center; }
-.approvalHeader h2 { margin: 0; font-size: 24px; font-weight: 500; }
-.approvalHeader p { margin: 8px auto 0; max-width: 330px; color: #475467; font-size: 16px; line-height: 24px; }
-.approvalDivider { display: block; width: 100%; height: auto; }
-.approvalActions { padding: 0 24px 24px; }
 
 .error {
   margin: 0;

@@ -25,7 +25,7 @@ const checks = {
   liveness: {
     path: "/api/v1/ml/liveness",
     body: { image: sandboxImageBase64 },
-    result: z.object({ entity: z.object({ liveness: z.object({ liveness_check: z.boolean() }) }) }),
+    result: z.object({ entity: z.object({ liveness: z.object({ liveness_check: z.literal(true) }) }) }),
   },
 } as const;
 
