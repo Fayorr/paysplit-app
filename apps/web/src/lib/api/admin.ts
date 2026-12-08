@@ -1,9 +1,11 @@
 import type { AdminAccount, AdminOverview, AdminProfileInput, AdminUserDetails } from "@paysplit/contracts/admin";
 
-import { apiRequest } from "./client";
+import { ApiRequestError, apiRequest } from "./client";
 
-export function getAdminSession(signal?: AbortSignal) {
-  return apiRequest<AdminAccount>("admin/session", { signal });
+export async function getAdminSession(signal?: AbortSignal) {
+  const account = await apiRequest<AdminAccount>("admin/session", { signal });
+  if (!account?.id) throw new ApiRequestError("Could not check the admin session.", 503);
+  return account;
 }
 
 export function getAdminOverview(signal?: AbortSignal) {
