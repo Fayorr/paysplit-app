@@ -1,5 +1,6 @@
 "use client";
 
+import { planAllocations } from "@paysplit/contracts/split-allocations";
 import {
   compareSplitRules, splitDestination, splitRuleStatusLabels,
   type SplitDestination, type SplitPreview, type SplitRule, type SplitRuleStatusInput,
@@ -13,10 +14,11 @@ import { CustomerHeader } from "@/components/customer-header";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { ApiRequestError } from "@/lib/api/client";
 import { getSandboxOverview } from "@/lib/api/monnify-sandbox";
+import { getSalaryIncome } from "@/lib/api/salary-preferences";
 import { getSplitRules, updateSplitRuleStatus } from "@/lib/api/split-rules";
 import { formatNaira } from "@/lib/money/naira";
 import { formatAllocation } from "@/lib/money/split-allocation";
-import type { SplitRuleReview, SplitRulesPageState } from "@/types/pages/split-rules";
+import type { MonthlySalaryState, SplitRuleReview, SplitRulesPageState } from "@/types/pages/split-rules";
 
 import { AllocationSummary } from "./allocation-summary";
 import { RuleActivationDialog } from "./rule-activation-dialog";
@@ -35,6 +37,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   const [showPreview, setShowPreview] = useState(false);
   const [showSandboxSplit, setShowSandboxSplit] = useState(false);
   const [preview, setPreview] = useState<SplitPreview | null>(null);
+  const [monthlySalary, setMonthlySalary] = useState<MonthlySalaryState>({ status: "loading" });
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [statusFilter, setStatusFilter] = useState<typeof statusFilters[number]>("all");
@@ -60,6 +63,12 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
     getSandboxOverview(request.signal)
       .then(({ ledger }) => { if (!request.signal.aborted) setHasSandboxAccount(Boolean(ledger)); })
       .catch(() => {});
+    getSalaryIncome(request.signal).then(
+      ({ monthlySalaryMinor }) => {
+        if (!request.signal.aborted) setMonthlySalary({ status: "ready", amountMinor: monthlySalaryMinor });
+      },
+      () => { if (!request.signal.aborted) setMonthlySalary({ status: "error" }); },
+    );
     return () => request.abort();
   }, [router]);
 
@@ -71,7 +80,14 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
     ? walletsById.has(initialDestination.id) : beneficiariesById.has(initialDestination.id));
   const query = search.trim().toLocaleLowerCase("en-NG");
   const savedRules = overview ? [...overview.rules, ...overview.beneficiaryRules] : [];
-  const previewAllocations = new Map(preview?.allocations.map(({ destination, allocatedMinor }) =>
+  const activeRules = savedRules.filter((rule) => rule.status === "active");
+  const hasActiveRules = activeRules.length > 0;
+  const baseline = hasActiveRules && monthlySalary.status === "ready" && monthlySalary.amountMinor !== null
+    ? planAllocations(activeRules, monthlySalary.amountMinor, ({ kind, id }) =>
+      kind === "wallet" ? walletsById.get(id)?.name ?? "Wallet" : beneficiariesById.get(id)?.name ?? "Beneficiary")
+    : null;
+  const displayedAllocations = hasActiveRules ? baseline : preview;
+  const allocationsByDestination = new Map(displayedAllocations?.allocations.map(({ destination, allocatedMinor }) =>
     [`${destination.kind}-${destination.id}`, allocatedMinor]));
   const rules = savedRules.filter((rule) => statusFilter === "all" || rule.status === statusFilter).map((rule) => {
     const destination = splitDestination(rule);
@@ -79,7 +95,8 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
     const details = (isWallet ? walletsById : beneficiariesById).get(destination.id);
     const label = isWallet ? "Wallet" : "Beneficiary";
     const collection = isWallet ? "wallets" : "beneficiaries";
-    return { ...rule, destination, destinationName: details?.name ?? "", destinationCategory: details?.category, label, collection };
+    const allocatedMinor = allocationsByDestination.get(`${destination.kind}-${destination.id}`);
+    return { ...rule, destination, destinationName: details?.name ?? "", destinationCategory: details?.category, label, collection, allocatedMinor };
   }).filter((rule) => `${rule.name} ${rule.label} ${rule.destinationName}`
     .toLocaleLowerCase("en-NG").includes(query))
     .sort(compareSplitRules);
@@ -143,7 +160,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
             {hasSandboxAccount && (
               <Link href="/dashboard/disbursements" className={`${styles.primary} ${styles.previewButton}`}>Sandbox disbursements</Link>
             )}
-            {hasSandboxAccount && savedRules.some((rule) => rule.status === "active") && (
+            {hasSandboxAccount && hasActiveRules && (
               <button className={styles.primary} type="button" onClick={() => setShowSandboxSplit(true)}>Run Now</button>
             )}
             {validDestination && hasDestinations && <>
@@ -164,7 +181,8 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
         {overview && !validDestination && <p className={styles.feedback} role="alert">Destination not found.</p>}
         {overview && (
           <div className={styles.panel}>
-            <AllocationSummary result={preview} ruleCount={savedRules.length} />
+            <AllocationSummary result={displayedAllocations} ruleCount={savedRules.length}
+              monthlySalary={hasActiveRules ? monthlySalary : undefined} />
             <section className={styles.rules} aria-labelledby="rules-title">
               <header className={styles.rulesHeader}>
                 <h2 id="rules-title">All Salary Rules</h2>
@@ -184,7 +202,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
                   <table>
                     <thead>
                       <tr><th scope="col">Rule Name</th><th scope="col">Destination</th><th scope="col">Method</th>
-                        <th scope="col">Date Created</th><th scope="col">Preview Allocation</th>
+                        <th scope="col">Date Created</th><th scope="col">{hasActiveRules ? "Monthly Allocation" : "Preview Allocation"}</th>
                         <th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Action</th></tr>
                     </thead>
                     <tbody>
@@ -194,8 +212,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
                           <td>{rule.destinationName} <span className={styles.destinationKind}>{rule.label}</span></td>
                           <td>{formatAllocation(rule.allocation)}</td>
                           <td><time dateTime={rule.createdAt}>{dateFormatter.format(new Date(rule.createdAt))}</time></td>
-                          <td>{preview && rule.status !== "paused"
-                            ? formatNaira(previewAllocations.get(`${rule.destination.kind}-${rule.destination.id}`) ?? 0) : "—"}</td>
+                          <td>{rule.allocatedMinor === undefined ? "—" : formatNaira(rule.allocatedMinor)}</td>
                           <td>{rule.priority}</td>
                           <td><span className={styles.ruleStatus} data-status={rule.status}>{splitRuleStatusLabels[rule.status]}</span></td>
                           <td><div className={styles.ruleActions}>

@@ -4,7 +4,7 @@ import {
   type SplitPreview,
   type SplitPreviewAllocation,
   type SplitRule,
-} from "@paysplit/contracts/split-rules";
+} from "./split-rules.js";
 
 export function planAllocations(rules: readonly SplitRule[], amountMinor: number, destinationName: (
   destination: SplitPreviewAllocation["destination"],
