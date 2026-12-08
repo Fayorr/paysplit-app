@@ -1,4 +1,5 @@
-import type { SplitDestination, SplitRule, SplitRuleSettings } from "@paysplit/contracts/split-rules";
+import type { SplitDestination, SplitRule, SplitRuleSettings, SplitRuleStatusInput } from "@paysplit/contracts/split-rules";
+import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 
 type RuleRow = {
@@ -72,13 +73,21 @@ export function splitRuleRepository({ account, client }: VerifiedSessionLocals["
 
     async update(destination: SplitDestination, settings: SplitRuleSettings) {
       const result = await ruleTable().update(toColumns(settings))
-        .eq("user_id", account.id).eq(destinationColumn(destination), destination.id).eq("status", "draft")
+        .eq("user_id", account.id).eq(destinationColumn(destination), destination.id)
         .select(columns).maybeSingle();
       return { data: result.data && toRule(result.data), error: result.error };
     },
+    async setStatus(destination: SplitDestination, status: SplitRuleStatusInput["status"]) {
+      const from = status === "active" ? ["draft", "paused"] : ["active"];
+      const result = await createSupabaseServiceClient().from("split_rules").update({ status })
+        .eq("user_id", account.id).eq(destinationColumn(destination), destination.id).in("status", from)
+        .select(columns).maybeSingle();
+      return { data: result.data && toRule(result.data), error: result.error };
+    },
+
     async remove(destination: SplitDestination) {
       const { error } = await ruleTable().delete()
-        .eq("user_id", account.id).eq(destinationColumn(destination), destination.id).eq("status", "draft");
+        .eq("user_id", account.id).eq(destinationColumn(destination), destination.id);
 
       return { error };
     },

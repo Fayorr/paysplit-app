@@ -1,6 +1,7 @@
 "use client";
 
 import type { AdminUserDetails } from "@paysplit/contracts/admin";
+import { splitRuleStatusLabels } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useState } from "react";
@@ -51,10 +52,10 @@ function UserRules({ details }: { details: AdminUserDetails }) {
     return { id, rule, destination: destinations.get(id) ?? "Unavailable" };
   }).filter(({ rule, destination }) => `${rule.name} ${destination}`.toLowerCase().includes(query));
   return <AdminPanel title="All Split Rules" actions={<AdminSearch label="Search split rules" value={search} onChange={setSearch} />}
-    footer={<span>{entries.length} saved drafts</span>}>
-    <AdminTable columns={["Rule Name", "Destination", "Method", "Priority", "Date Created", "Status"]} empty="No split-rule drafts to show."
+    footer={<span>{entries.length} saved rules</span>}>
+    <AdminTable columns={["Rule Name", "Destination", "Method", "Priority", "Date Created", "Status"]} empty="No split rules to show."
       rows={entries.map(({ id, rule, destination }) => ({
-        id, cells: [rule.name, destination, formatAllocation(rule.allocation), rule.priority, adminDate(rule.createdAt), <Status>Draft</Status>],
+        id, cells: [rule.name, destination, formatAllocation(rule.allocation), rule.priority, adminDate(rule.createdAt), <Status tone={rule.status === "active" ? "good" : "neutral"}>{splitRuleStatusLabels[rule.status]}</Status>],
       }))} />
   </AdminPanel>;
 }
@@ -147,7 +148,7 @@ export function AdminUserPage({ id }: { id: string }) {
     <MetricCards metrics={[
       { label: "Active Wallets", value: details.wallets.length },
       { label: "Saved Beneficiaries", value: details.beneficiaries.length },
-      { label: "Split Rule Drafts", value: details.rules.length },
+      { label: "Active Split Rules", value: details.rules.filter((rule) => rule.status === "active").length },
       { label: "Expected Salary Date", value: user.payday ? `${ordinal(user.payday)} of month` : "Not set" },
     ]} />
     <div className={`${styles.segments} ${styles.detailTabs}`} role="group" aria-label="User details">

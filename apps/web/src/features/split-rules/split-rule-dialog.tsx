@@ -105,7 +105,7 @@ export function SplitRuleDialog({ overview, initialDestination, onClose, onSaved
         onSessionExpired();
         return;
       }
-      setError(cause instanceof ApiRequestError ? cause.message : "Could not save your draft. Try again.");
+      setError(cause instanceof ApiRequestError ? cause.message : "Could not save your rule. Try again.");
     } finally {
       setSaving(false);
     }
@@ -125,7 +125,7 @@ export function SplitRuleDialog({ overview, initialDestination, onClose, onSaved
         onSessionExpired();
         return;
       }
-      setError(cause instanceof ApiRequestError ? cause.message : "Could not remove your draft. Try again.");
+      setError(cause instanceof ApiRequestError ? cause.message : "Could not remove your rule. Try again.");
     } finally {
       setSaving(false);
     }
@@ -199,20 +199,20 @@ export function SplitRuleDialog({ overview, initialDestination, onClose, onSaved
               Priority 1 runs first.
             </p>
           </fieldset>
-          {confirmRemoval && <p className={styles.destinationEmpty} role="status">Remove the draft for this {destinationLabel}?</p>}
+          {confirmRemoval && <p className={styles.destinationEmpty} role="status">Remove the split rule for this {destinationLabel}?</p>}
           {error && <p className={styles.error} role="alert">{error}</p>}
         </div>
         <FormDialogActions>
           {rule && (
             <button className={styles.removeDraft} type="button" disabled={saving}
               onClick={() => { if (confirmRemoval) void remove(); else setConfirmRemoval(true); }}>
-              {confirmRemoval ? "Confirm removal" : "Remove Draft"}
+              {confirmRemoval ? "Confirm removal" : "Remove Rule"}
             </button>
           )}
           {confirmRemoval
-            ? <button className={styles.primary} type="button" disabled={saving} onClick={() => setConfirmRemoval(false)}>Keep draft</button>
+            ? <button className={styles.primary} type="button" disabled={saving} onClick={() => setConfirmRemoval(false)}>Keep rule</button>
             : <button className={styles.primary} type="submit" disabled={saving || !options.length}>
-              {saving ? "Saving…" : "Save Draft"}
+              {saving ? "Saving…" : rule && rule.status !== "draft" ? "Save Changes" : "Save Draft"}
             </button>}
         </FormDialogActions>
       </form>

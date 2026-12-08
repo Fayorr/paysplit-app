@@ -155,7 +155,7 @@ export function SetupChecklist({ walletCount, beneficiaryCount, ruleCount, onClo
         {step === 2 && <ChecklistLink count={beneficiaryCount} noun="Beneficiary" plural="Beneficiaries"
           href="/destinations/beneficiaries" action="Manage Beneficiaries"
           description="Add a verified bank recipient for a future salary split." />}
-        {step === 3 && <ChecklistLink count={ruleCount} noun="draft rule" href="/split-rules" action="Manage Split Rules"
+        {step === 3 && <ChecklistLink count={ruleCount} noun="split rule" href="/split-rules" action="Manage Split Rules"
           description="Choose a fixed amount or percentage and preview how the split will be allocated." />}
       </div>
       <FormDialogActions>
