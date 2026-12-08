@@ -37,7 +37,7 @@ test("Dojah sends only fixed samples to its sandbox with raw server-side authori
       case "/api/v1/ml/liveness":
         assert.equal(options.method, "POST");
         assert.match(JSON.parse(String(options.body)).image, /^iVBOR/);
-        return Response.json({ entity: { liveness: { liveness_check: false } } });
+        return Response.json({ entity: { liveness: { liveness_check: true } } });
       default:
         throw new Error("Unexpected Dojah endpoint");
     }
@@ -85,4 +85,15 @@ test("Dojah accepts the documented BVN object only when the sandbox names match"
   assert.deepEqual(await runSandboxCheck("bvn", dojah.bvn), {
     mode: "sandbox", method: "bvn", outcome: "sample_received",
   });
+});
+
+test("a negative sandbox liveness result cannot advance onboarding", async (context) => {
+  process.env.NIGERIA_IDENTITY_PROVIDER = "dojah";
+  process.env.DOJAH_SANDBOX_APP_ID = "fixture-app";
+  process.env.DOJAH_SANDBOX_SECRET_KEY = "fixture-secret";
+  context.mock.method(globalThis, "fetch", async () => Response.json({
+    entity: { liveness: { liveness_check: false } },
+  }));
+
+  await assert.rejects(runSandboxCheck("liveness"), isError(502, "IDENTITY_SANDBOX_PROVIDER_ERROR"));
 });

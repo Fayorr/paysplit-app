@@ -1,4 +1,4 @@
-import { sandboxCheckSchema, type SandboxVerificationMethod } from "@paysplit/contracts/identity-verification";
+import { sandboxCheckSchema, type NigeriaSandboxStage, type SandboxVerificationMethod } from "@paysplit/contracts/identity-verification";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -10,9 +10,10 @@ import styles from "./onboarding.module.css";
 
 const labels = { bvn: "BVN", nin: "NIN", liveness: "liveness" };
 
-export function SandboxCheck({ method, number }: {
+export function SandboxCheck({ method, number, onComplete }: {
   method: SandboxVerificationMethod;
   number?: string;
+  onComplete: (stage: NigeriaSandboxStage) => void;
 }) {
   const router = useRouter();
   const request = useRef<AbortController | null>(null);
@@ -38,9 +39,14 @@ export function SandboxCheck({ method, number }: {
       const result = await runSandboxCheck(input.data, controller.signal);
       if (controller.signal.aborted) return;
 
-      setState(result?.mode === "sandbox" && result.method === method && result.outcome === "sample_received"
-        ? { status: "success" }
-        : { status: "error", message: "Could not read the sample result. Try again." });
+      if (result?.mode !== "sandbox" || result.method !== method || result.outcome !== "sample_received" ||
+        (result.stage !== "liveness" && result.stage !== "complete") ||
+        (method === "liveness" && result.stage !== "complete")) {
+        setState({ status: "error", message: "Could not read the next sandbox stage. Try again." });
+        return;
+      }
+      setState({ status: "idle" });
+      onComplete(result.stage);
     } catch (cause) {
       if (controller.signal.aborted) return;
 
@@ -63,9 +69,6 @@ export function SandboxCheck({ method, number }: {
       <button className={styles.action} type="button" disabled={state.status === "running"} onClick={check}>
         {state.status === "running" ? "Checking sample…" : `Run ${label} sandbox check`}
       </button>
-      <p className={styles.sandboxStatus} role="status">
-        {state.status === "success" && `Sample ${label} result received. Identity verification is still pending.`}
-      </p>
       {state.status === "error" && <p className={styles.error} role="alert">{state.message}</p>}
     </>
   );
