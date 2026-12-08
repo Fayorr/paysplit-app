@@ -43,8 +43,11 @@ const copy = {
   },
   "verify-email": {
     title: "Please check your email",
-    description: "Enter the six-digit code we sent you.",
+    description: "Enter the six-digit code from your verification email.",
     action: "Verify email",
+    footer: "Already verified?",
+    link: "Sign in",
+    href: "/sign-in",
     schema: verificationSchema,
   },
   "forgot-password": {
@@ -184,7 +187,7 @@ export function AuthPanel({ mode, publicPreview }: { mode: AuthPage; publicPrevi
         <div>
           <h1 id="auth-title" tabIndex={-1} ref={title}>{passwordStep ? "Create a password" : details.title}</h1>
           <p>{passwordStep ? "Choose a password to secure your PaySplit account."
-            : mode === "verify-email" && email ? `We've sent a code to ${email}` : details.description}</p>
+            : mode === "verify-email" && email ? `Check ${email} for a six-digit code.` : details.description}</p>
         </div>
       </header>
 
