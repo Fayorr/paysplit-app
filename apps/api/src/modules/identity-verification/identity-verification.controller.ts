@@ -16,9 +16,9 @@ export const getSandboxAvailability: VerifiedRequestHandler<SandboxVerificationA
 
 export const submitSandboxCheck = withBody<SandboxCheckInput, VerifiedSessionLocals>(
   sandboxCheckSchema,
-  async ({ method }, _request, response) => {
+  async (input, _request, response) => {
     await identityVerification.getVerificationCountry(response.locals.session, "nigeria");
-    response.json(await identityVerification.runSandboxCheck(method));
+    response.json(await identityVerification.runSandboxCheck(input.method, "number" in input ? input.number : undefined));
   },
 );
 
