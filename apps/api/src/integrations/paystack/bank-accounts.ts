@@ -1,11 +1,10 @@
-import type { Bank, BankLookup } from "@paysplit/contracts/beneficiaries";
+import { paystackSandboxAccount, type Bank, type BankLookup } from "@paysplit/contracts/beneficiaries";
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
 import { getPaystack } from "./client.js";
 
 const name = z.string().trim().min(1).max(160);
-const sandboxBank: Bank = { code: "001", name: "Paystack Test Bank" };
 const bankList = z.object({
   status: z.literal(true),
   data: z.array(z.object({
@@ -54,7 +53,7 @@ export async function listNigerianBanks(): Promise<Bank[]> {
   }
 
   // Paystack resolves this synthetic bank in Test Mode but omits it from the country catalogue.
-  banks.set(sandboxBank.code, sandboxBank);
+  banks.set(paystackSandboxAccount.bank.code, paystackSandboxAccount.bank);
   return [...banks.values()].sort((first, second) => first.name.localeCompare(second.name, "en-NG"));
 }
 
