@@ -5,6 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
+import { formatNaira } from "@/lib/money/naira";
+import { activityCategory, activityStatus, formatActivityDate } from "@/lib/sandbox-activity";
+import type { SandboxInsightsState } from "@/types/pages/monnify-sandbox";
+
 import styles from "./dashboard.module.css";
 
 const filters = ["All Transactions", "Wallets", "Beneficiaries"] as const;
@@ -14,8 +18,12 @@ const emptyActivity = {
   Beneficiaries: "No Beneficiary activity yet",
 };
 
-export function RecentActivity() {
+export function RecentActivity({ state }: { state: SandboxInsightsState }) {
   const [filter, setFilter] = useState<typeof filters[number]>("All Transactions");
+  const kind = filter === "Wallets" ? "wallet" : filter === "Beneficiaries" ? "beneficiary" : null;
+  const entries = state.status === "ready"
+    ? state.insights.summary?.recentActivity.filter((entry) => !kind || entry.kind === kind) ?? []
+    : [];
 
   return (
     <section className={styles.activity} aria-labelledby="recent-activity">
@@ -30,12 +38,26 @@ export function RecentActivity() {
       <div className={styles.tableBox}>
         <table aria-label="Recent activity">
           <thead><tr>{["Destination / Rule", "Category", "Date", "Status", "Amount"].map((name) => <th key={name}>{name}</th>)}</tr></thead>
-          <tbody><tr><td colSpan={5}>
-            <strong>{emptyActivity[filter]}</strong>
-            <p>Confirmed salary and split activity will appear here.</p>
-          </td></tr></tbody>
+          <tbody>
+            {entries.map((entry) => (
+              <tr key={`${entry.kind}:${entry.id}`} className={styles.activityRow}>
+                <td>{entry.destinationName}</td>
+                <td>{activityCategory[entry.kind]}</td>
+                <td><time dateTime={entry.createdAt}>{formatActivityDate(entry.createdAt)}</time></td>
+                <td>{activityStatus(entry)}</td>
+                <td>{formatNaira(entry.amountMinor)}</td>
+              </tr>
+            ))}
+            {entries.length === 0 && <tr><td colSpan={5}>
+              {state.status === "loading" ? <p role="status">Loading activity…</p>
+                : state.status === "error" ? <p>Activity unavailable.</p>
+                : <><strong>{emptyActivity[filter]}</strong><p>Confirmed salary and split activity will appear here.</p></>}
+            </td></tr>}
+          </tbody>
         </table>
       </div>
+      {state.status === "ready" && Boolean(state.insights.summary?.recentActivity.length) &&
+        <Link className={styles.historyLink} href="/transactions">View transaction history</Link>}
     </section>
   );
 }
@@ -54,7 +76,7 @@ export function WalletSummary({ wallets, loading, unavailable, create }: {
       </div>
       {wallets.length > 0 ? (
         <ul className={styles.walletList}>
-          {wallets.slice(0, 3).map(({ id, name, category, accent }) => {
+          {wallets.slice(0, 3).map(({ id, name, category, accent, sandboxBalanceMinor }) => {
             const icon = category === "Travel" ? "travel" : category === "Emergency" ? "emergency" : "wallet";
             return (
               <li key={id} data-accent={accent}>
@@ -63,7 +85,7 @@ export function WalletSummary({ wallets, loading, unavailable, create }: {
                     <Image src={`/wallets/${icon}.svg`} width={37} height={37} alt="" />
                   </span>
                   <span>{name}<small>{category}</small></span>
-                  <strong>₦0.00</strong>
+                  <strong>{formatNaira(sandboxBalanceMinor ?? 0)}</strong>
                 </Link>
               </li>
             );

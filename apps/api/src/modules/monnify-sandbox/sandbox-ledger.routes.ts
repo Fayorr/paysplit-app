@@ -10,6 +10,8 @@ const parseJson = json({ limit: "4kb" });
 
 sandboxLedgerRouter.use(protectBrowserRequest, requireVerifiedSession);
 sandboxLedgerRouter.get("/", controller.getOverview);
+sandboxLedgerRouter.get("/activity", controller.getActivity);
+sandboxLedgerRouter.get("/insights", controller.getInsights);
 sandboxLedgerRouter.post(["/admin/account", "/admin/deposits"], requireLocalAdmin, controller.rejectUnscopedFunding);
 sandboxLedgerRouter.post("/disbursements", parseJson, controller.recordDisbursement);
 sandboxLedgerRouter.get("/splits/review", controller.reviewSplit);
