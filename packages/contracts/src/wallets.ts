@@ -21,4 +21,4 @@ export const createWalletSchema = walletSettingsSchema.extend({ id: walletIdSche
 
 export type WalletSettings = z.output<typeof walletSettingsSchema>;
 export type CreateWalletInput = z.output<typeof createWalletSchema>;
-export type Wallet = WalletSettings & { id: string; createdAt: string };
+export type Wallet = WalletSettings & { id: string; createdAt: string; sandboxBalanceMinor?: number };
