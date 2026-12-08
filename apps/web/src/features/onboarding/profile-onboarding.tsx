@@ -1,6 +1,6 @@
 "use client";
 
-import { profileInputSchema } from "@paysplit/contracts/profile";
+import { profileCountrySchema, profileInputSchema, type ProfileCountry } from "@paysplit/contracts/profile";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,7 +13,9 @@ import { getSandboxAvailability } from "@/lib/api/identity-verification";
 import { getProfileOverview, saveProfileBasics } from "@/lib/api/profile";
 import type { OnboardingState } from "@/types/pages/onboarding";
 
+import { residenceCountries } from "./countries";
 import { IdentityStep, LivenessPreview } from "./identity-steps";
+import { InternationalIdentity } from "./international-identity";
 import { OnboardingProgress } from "./onboarding-progress";
 import styles from "./onboarding.module.css";
 
@@ -21,6 +23,7 @@ export function ProfileOnboarding() {
   const router = useRouter();
   const [state, setState] = useState<OnboardingState>({ status: "loading" });
   const [editing, setEditing] = useState(false);
+  const [countryInput, setCountryInput] = useState<ProfileCountry | null>(null);
   const [livenessPreview, setLivenessPreview] = useState(false);
   const [sandboxAvailable, setSandboxAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,7 +52,9 @@ export function ProfileOnboarding() {
 
   const overview = state.status === "ready" ? state.overview : null;
   const profile = overview?.profile;
+  const selectedCountry = countryInput ?? profile?.country ?? "NG";
   const showIdentity = Boolean(profile && !editing);
+  const nigeriaIdentity = showIdentity && profile?.country === "NG";
   const currentStep = showIdentity ? (livenessPreview ? 2 : 1) : 0;
 
   useEffect(() => {
@@ -57,7 +62,7 @@ export function ProfileOnboarding() {
   }, [showIdentity, livenessPreview]);
 
   useEffect(() => {
-    if (!showIdentity) return;
+    if (!nigeriaIdentity) return;
 
     const request = new AbortController();
     getSandboxAvailability(request.signal).then(
@@ -66,7 +71,7 @@ export function ProfileOnboarding() {
     );
 
     return () => request.abort();
-  }, [showIdentity]);
+  }, [nigeriaIdentity]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,6 +94,7 @@ export function ProfileOnboarding() {
     try {
       const savedProfile = await saveProfileBasics(input.data);
       setState({ status: "ready", overview: { ...overview, profile: savedProfile } });
+      setCountryInput(null);
       setEditing(false);
     } catch (cause) {
       if (cause instanceof ApiRequestError && (cause.status === 401 || cause.status === 403)) {
@@ -122,7 +128,7 @@ export function ProfileOnboarding() {
         {state.status === "error" && <p role="alert">{state.message}</p>}
         {overview && (
           <div className={styles.layout}>
-            <OnboardingProgress current={currentStep} profileComplete={Boolean(profile)} />
+            <OnboardingProgress current={currentStep} profileComplete={Boolean(profile)} combined={selectedCountry !== "NG"} />
             <div className={styles.workspace}>
               <div className={styles.toolbar}>
                 <button type="button" disabled={!showIdentity} onClick={() => {
@@ -133,7 +139,9 @@ export function ProfileOnboarding() {
                 </button>
                 <Link href="/dashboard">Skip step <Image src="/onboarding/skip.svg" width={18} height={18} alt="" /></Link>
               </div>
-              {showIdentity ? (
+              {showIdentity ? !nigeriaIdentity ? (
+                <InternationalIdentity key={profile?.country} heading={sectionHeading} edit={() => setEditing(true)} />
+              ) : (
                 livenessPreview
                   ? <LivenessPreview heading={sectionHeading} sandboxAvailable={sandboxAvailable} back={() => setLivenessPreview(false)} />
                   : <IdentityStep heading={sectionHeading} sandboxAvailable={sandboxAvailable}
@@ -143,14 +151,18 @@ export function ProfileOnboarding() {
                   <div className={styles.content}>
                     <div className={styles.intro}>
                       <h2 id="profile-title">Profile Basics</h2>
-                      <p>Select your operating region and default currency for salary processing.</p>
+                      <p>Choose your country of residence and enter your mobile number.</p>
                     </div>
                     <div className={styles.fields}>
                       <label>
                         <span><span className={styles.desktopCountry}>Country</span><span className={styles.mobileCountry}>Residence Country</span></span>
                         <span className={styles.select}>
-                          <select name="country" defaultValue={profile?.country ?? "NG"} required>
-                            <option value="NG">Nigeria</option>
+                          <select name="country" value={selectedCountry} required aria-label="Residence country"
+                            onChange={(event) => {
+                              setCountryInput(profileCountrySchema.parse(event.target.value));
+                              setError("");
+                            }}>
+                            {residenceCountries.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                           </select>
                           <Image className={styles.desktopCountry} src="/onboarding/country.svg" width={24} height={24} alt="" />
                           <Image className={styles.mobileCountry} src="/onboarding/mobile-country.svg" width={24} height={24} alt="" />
@@ -159,9 +171,13 @@ export function ProfileOnboarding() {
                       <label className={styles.mobileField}>
                         <span>Mobile Phone Number</span>
                         <span className={styles.phone}>
-                          <span aria-hidden="true">+234</span>
-                          <input name="phoneNumber" type="tel" autoComplete="tel-national" placeholder="803 456 7890"
-                            defaultValue={profile?.phoneNumber.replace(/^\+234/, "")}
+                          {selectedCountry === "NG" && <span aria-hidden="true">+234</span>}
+                          <input key={selectedCountry} name="phoneNumber" type="tel"
+                            autoComplete={selectedCountry === "NG" ? "tel-national" : "tel"}
+                            placeholder={selectedCountry === "NG" ? "803 456 7890" : "Mobile number with country code"}
+                            defaultValue={profile?.country === selectedCountry
+                              ? selectedCountry === "NG" ? profile.phoneNumber.replace(/^\+234/, "") : profile.phoneNumber
+                              : ""}
                             aria-describedby={error ? "profile-error" : undefined} maxLength={32} required />
                         </span>
                       </label>
