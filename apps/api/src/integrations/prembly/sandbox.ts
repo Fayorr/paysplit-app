@@ -1,4 +1,4 @@
-import type { SandboxVerificationMethod } from "@paysplit/contracts/identity-verification";
+import { sandboxIdentityNumbers, type SandboxVerificationMethod } from "@paysplit/contracts/identity-verification";
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
@@ -7,8 +7,8 @@ const verificationUrl = "https://api.prembly.com/api/v1/verification/api/";
 // A generated solid PNG exercises the sandbox image schema without a face photo.
 const sampleImage = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAeAAAAHgAQAAAABVr4M4AAAAM0lEQVR42u3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4GnJgAAFv+CCIAAAAAElFTkSuQmCC";
 const samples = {
-  bvn: { endpoint: "bvn/", body: { number: "54651333604" } },
-  nin: { endpoint: "nin_level_2/", body: { number: "01234567890" } },
+  bvn: { endpoint: "bvn/", body: { number: sandboxIdentityNumbers.bvn } },
+  nin: { endpoint: "nin_level_2/", body: { number: sandboxIdentityNumbers.nin } },
   liveness: { endpoint: "liveliness_check/", body: { image: sampleImage } },
 } satisfies Record<SandboxVerificationMethod, { endpoint: string; body: Record<string, string> }>;
 
