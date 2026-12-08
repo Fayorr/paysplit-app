@@ -1,5 +1,5 @@
-import { SandboxWorkspace } from "@/features/monnify-sandbox/sandbox-workspace";
+import { AdminOverviewPage } from "@/features/admin/admin-overview";
 
-export default function SandboxAdminPage() {
-  return <SandboxWorkspace mode="admin" />;
+export default function AdminPage() {
+  return <AdminOverviewPage mode="overview" />;
 }
