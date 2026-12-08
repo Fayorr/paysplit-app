@@ -42,17 +42,16 @@
   padding: 10px 16px;
   border: 0;
   border-radius: 12px;
-  background: #2fa4e7;
-  color: #0a2638;
+  background: var(--button-blue);
+  color: var(--button-blue-text);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.primary:hover { background: #59b9ed; }
 .primary:disabled { opacity: .65; cursor: wait; }
 .titleActions { display: flex; flex-wrap: wrap; gap: 8px; }
-.previewButton { border: 1px solid #d0d5dd; background: #fff; }
+.previewButton { border: 1px solid #d0d5dd; background: #fff; color: #0a2638; }
 .previewButton:hover { background: #eaf6ff; }
 
 .panel {

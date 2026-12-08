@@ -1,4 +1,5 @@
 import type {
+  IdentityVerificationProgress,
   InternationalVerification,
   NigeriaSandboxProgress,
   NigeriaSandboxStepResult,
@@ -8,6 +9,10 @@ import type {
 import { apiRequest } from "./client";
 
 const endpoint = "identity-verification/sandbox";
+
+export function getIdentityVerificationProgress(signal: AbortSignal) {
+  return apiRequest<IdentityVerificationProgress>("identity-verification/status", { signal });
+}
 
 export function getNigeriaSandboxProgress(signal: AbortSignal) {
   return apiRequest<NigeriaSandboxProgress>(endpoint, { signal });

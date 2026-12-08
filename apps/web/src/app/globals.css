@@ -1,4 +1,6 @@
 :root {
+  --button-blue: #33a7f5;
+  --button-blue-text: #fff;
   color: #171918;
   background: #f8fafc;
   font-family: "Inter Variable", system-ui, sans-serif;

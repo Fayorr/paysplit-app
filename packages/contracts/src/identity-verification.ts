@@ -37,6 +37,11 @@ export type SandboxVerificationResult = {
 
 export type NigeriaSandboxStepResult = SandboxVerificationResult & { stage: NigeriaSandboxStage };
 
+export type IdentityVerificationProgress = {
+  stage: "not_started" | "in_progress" | "complete";
+  mode: "sandbox";
+};
+
 export type InternationalVerificationStatus =
   | "not_started"
   | "pending"
