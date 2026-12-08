@@ -1,7 +1,7 @@
 "use client";
 
 import { profileCountrySchema, profileInputSchema, type ProfileCountry } from "@paysplit/contracts/profile";
-import type { SandboxVerificationAvailability } from "@paysplit/contracts/identity-verification";
+import type { NigeriaSandboxProgress, NigeriaSandboxStage } from "@paysplit/contracts/identity-verification";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,12 +10,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CustomerActions } from "@/components/customer-actions";
 import { CustomerHeader } from "@/components/customer-header";
 import { ApiRequestError } from "@/lib/api/client";
-import { getSandboxAvailability } from "@/lib/api/identity-verification";
+import { getNigeriaSandboxProgress } from "@/lib/api/identity-verification";
 import { getProfileOverview, saveProfileBasics } from "@/lib/api/profile";
 import type { OnboardingState } from "@/types/pages/onboarding";
 
 import { residenceCountries } from "./countries";
-import { IdentityStep, LivenessPreview } from "./identity-steps";
+import { IdentityStep, LivenessStep, NigeriaSandboxCompletion } from "./identity-steps";
 import { InternationalIdentity } from "./international-identity";
 import { OnboardingProgress } from "./onboarding-progress";
 import styles from "./onboarding.module.css";
@@ -25,8 +25,8 @@ export function ProfileOnboarding() {
   const [state, setState] = useState<OnboardingState>({ status: "loading" });
   const [editing, setEditing] = useState(false);
   const [countryInput, setCountryInput] = useState<ProfileCountry | null>(null);
-  const [livenessPreview, setLivenessPreview] = useState(false);
-  const [sandbox, setSandbox] = useState<SandboxVerificationAvailability | null>(null);
+  const [reviewingIdentity, setReviewingIdentity] = useState(false);
+  const [sandbox, setSandbox] = useState<NigeriaSandboxProgress | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -56,23 +56,31 @@ export function ProfileOnboarding() {
   const selectedCountry = countryInput ?? profile?.country ?? "NG";
   const showIdentity = Boolean(profile && !editing);
   const nigeriaIdentity = showIdentity && profile?.country === "NG";
-  const currentStep = showIdentity ? (livenessPreview ? 2 : 1) : 0;
+  const stage = reviewingIdentity ? "identity" : sandbox?.stage ?? "identity";
+  const showLiveness = nigeriaIdentity && stage === "liveness";
+  const sandboxComplete = nigeriaIdentity && stage === "complete";
+  const currentStep = showIdentity ? (showLiveness || sandboxComplete ? 2 : 1) : 0;
 
   useEffect(() => {
     if (showIdentity) sectionHeading.current?.focus();
-  }, [showIdentity, livenessPreview]);
+  }, [showIdentity, stage]);
 
   useEffect(() => {
     if (!nigeriaIdentity) return;
 
     const request = new AbortController();
-    getSandboxAvailability(request.signal).then(
+    getNigeriaSandboxProgress(request.signal).then(
       (result) => { if (!request.signal.aborted) setSandbox(result); },
       () => { if (!request.signal.aborted) setSandbox(null); },
     );
 
     return () => request.abort();
   }, [nigeriaIdentity]);
+
+  function updateSandboxStage(stage: NigeriaSandboxStage) {
+    setSandbox((current) => current ? { ...current, stage } : current);
+    setReviewingIdentity(false);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,6 +104,8 @@ export function ProfileOnboarding() {
       const savedProfile = await saveProfileBasics(input.data);
       setState({ status: "ready", overview: { ...overview, profile: savedProfile } });
       setCountryInput(null);
+      setSandbox(null);
+      setReviewingIdentity(false);
       setEditing(false);
     } catch (cause) {
       if (cause instanceof ApiRequestError && (cause.status === 401 || cause.status === 403)) {
@@ -129,25 +139,32 @@ export function ProfileOnboarding() {
         {state.status === "error" && <p role="alert">{state.message}</p>}
         {overview && (
           <div className={styles.layout}>
-            <OnboardingProgress current={currentStep} profileComplete={Boolean(profile)} combined={selectedCountry !== "NG"} />
+            <OnboardingProgress current={currentStep} profileComplete={Boolean(profile)} combined={selectedCountry !== "NG"}
+              completedIdentity={nigeriaIdentity && (sandbox?.stage === "liveness" || sandbox?.stage === "complete")}
+              completedLiveness={sandboxComplete} />
             <div className={styles.workspace}>
               <div className={styles.toolbar}>
                 <button type="button" disabled={!showIdentity} onClick={() => {
-                  if (livenessPreview) setLivenessPreview(false);
+                  if (showLiveness) setReviewingIdentity(true);
                   else setEditing(true);
                 }}>
                   <Image src="/onboarding/previous.svg" width={18} height={18} alt="" /> Previous
                 </button>
                 <Link href="/dashboard">Skip step <Image src="/onboarding/skip.svg" width={18} height={18} alt="" /></Link>
               </div>
-              {showIdentity ? !nigeriaIdentity ? (
+              {showIdentity && !nigeriaIdentity && (
                 <InternationalIdentity key={profile?.country} heading={sectionHeading} edit={() => setEditing(true)} />
-              ) : (
-                livenessPreview
-                  ? <LivenessPreview heading={sectionHeading} sandboxAvailable={sandbox?.available === true} back={() => setLivenessPreview(false)} />
-                  : <IdentityStep heading={sectionHeading} sandbox={sandbox}
-                    showLiveness={() => setLivenessPreview(true)} edit={() => setEditing(true)} />
-              ) : (
+              )}
+              {nigeriaIdentity && stage === "identity" && (
+                <IdentityStep heading={sectionHeading} sandbox={sandbox}
+                  onComplete={updateSandboxStage} edit={() => setEditing(true)} />
+              )}
+              {showLiveness && (
+                <LivenessStep heading={sectionHeading} sandboxAvailable={sandbox?.available === true}
+                  back={() => setReviewingIdentity(true)} onComplete={updateSandboxStage} />
+              )}
+              {sandboxComplete && <NigeriaSandboxCompletion heading={sectionHeading} />}
+              {!showIdentity && (
                 <form className={styles.panel} method="post" onSubmit={submit} aria-labelledby="profile-title">
                   <div className={styles.content}>
                     <div className={styles.intro}>

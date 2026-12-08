@@ -6,5 +6,5 @@ export type OnboardingState =
   | { status: "error"; message: string };
 
 export type SandboxCheckState =
-  | { status: "idle" | "running" | "success" }
+  | { status: "idle" | "running" }
   | { status: "error"; message: string };

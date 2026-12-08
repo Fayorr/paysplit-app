@@ -1,5 +1,8 @@
 import {
   nigeriaSandboxNumbers,
+  type NigeriaSandboxProgress,
+  type NigeriaSandboxStepResult,
+  type SandboxCheckInput,
   type SandboxVerificationAvailability,
   type SandboxVerificationMethod,
   type SandboxVerificationResult,
@@ -10,6 +13,7 @@ import { isPremblySandboxConfigured, submitPremblySample } from "../../integrati
 import { ApiError } from "../../middleware/api-errors.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { getProfile } from "../profile/profile.service.js";
+import { nigeriaSandboxProgressRepository } from "./nigeria-sandbox-progress.repository.js";
 
 const providers = {
   dojah: { configured: isDojahSandboxConfigured, submit: submitDojahSample },
@@ -49,4 +53,26 @@ export async function runSandboxCheck(method: SandboxVerificationMethod, number?
 
   await providers[provider].submit(method);
   return { mode: "sandbox", method, outcome: "sample_received" };
+}
+
+export async function getNigeriaSandboxProgress(userId: string): Promise<NigeriaSandboxProgress> {
+  const availability = getSandboxAvailability();
+  const stage = await nigeriaSandboxProgressRepository(userId, availability.provider).read();
+  return { ...availability, stage };
+}
+
+export async function runNigeriaSandboxStep(userId: string, input: SandboxCheckInput): Promise<NigeriaSandboxStepResult> {
+  const progress = nigeriaSandboxProgressRepository(userId, activeProvider());
+  if (input.method === "liveness") {
+    const stage = await progress.read();
+    if (stage === "identity") {
+      throw new ApiError(409, "Complete a sandbox BVN or NIN check before liveness.", "IDENTITY_SANDBOX_ID_REQUIRED");
+    }
+    if (stage === "complete") return { mode: "sandbox", method: "liveness", outcome: "sample_received", stage };
+    const result = await runSandboxCheck("liveness");
+    return { ...result, stage: await progress.recordLiveness() };
+  }
+
+  const result = await runSandboxCheck(input.method, input.number);
+  return { ...result, stage: await progress.recordIdentity() };
 }
