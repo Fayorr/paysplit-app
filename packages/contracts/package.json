@@ -19,6 +19,10 @@
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"
     },
+    "./monnify-sandbox": {
+      "types": "./dist/monnify-sandbox.d.ts",
+      "default": "./dist/monnify-sandbox.js"
+    },
     "./salary-preferences": {
       "types": "./dist/salary-preferences.d.ts",
       "default": "./dist/salary-preferences.js"
