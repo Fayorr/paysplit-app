@@ -1,7 +1,7 @@
 import type { Wallet, WalletSettings } from "@paysplit/contracts/wallets";
 
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
-import { isLocalSandbox } from "../../middleware/local-admin.js";
+import { isSandboxEnabled } from "../../middleware/sandbox-access.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 
 type WalletRow = {
@@ -40,7 +40,7 @@ function settingsColumns(settings: WalletSettings) {
 }
 
 async function sandboxBalances(userId: string) {
-  if (!isLocalSandbox()) return { balances: undefined, error: null };
+  if (!isSandboxEnabled()) return { balances: undefined, error: null };
   const { data, error } = await createSupabaseServiceClient().rpc("monnify_sandbox_wallet_balances", {
     p_user_id: userId,
   });

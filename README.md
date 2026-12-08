@@ -66,10 +66,14 @@ When the provider is unset, Paystack is the default and existing Kora-only confi
 continue to use Kora.
 
 Set `SUPABASE_SECRET_KEY` to the local project's secret key from `supabase status -o env`.
-Generate a separate `BENEFICIARY_LOOKUP_SECRET` with `openssl rand -hex 32`. Keep these
-keys server-side and apply any pending local database migrations.
+Generate a separate `BENEFICIARY_LOOKUP_SECRET` with `openssl rand -hex 32` if you
+want to manage the signing key separately. When it is absent, the enabled
+PaySplit sandbox derives a signing key for lookup confirmations from its
+server-side Supabase secret. Keep keys server-side and apply pending migrations.
 
 For sandbox QA, select **Paystack Test Bank** (code `001`) and look up `1000000001`.
+An enabled PaySplit sandbox offers this sample when the Paystack Test Secret Key
+is absent. Configure the test key to use the full Paystack bank list.
 Paystack’s sample lookup with a real bank code such as Zenith Bank counts toward its test-mode daily limit.
 
 The lookup shows the resolved account name for confirmation before saving. A saved
@@ -124,12 +128,16 @@ to test reserved-account deposits. A signed local fixture can exercise notificat
 handling. A card receipt does not fund a salary account and a receipt alone does not
 credit a balance or trigger a transfer.
 
-### Local deposit and disbursement console
+### Sandbox deposit and disbursement console
 
 Run the local Supabase migrations and add `MONNIFY_SANDBOX_ADMIN_EMAIL` to
 `apps/api/.env` with the verified email of your local PaySplit account. Restart
-Express and sign in with that account. The console is restricted to that user
-and the local Supabase stack.
+Express and sign in with that account.
+
+On Render, opt in with `PAYSPLIT_HOSTED_SANDBOX=true` and set
+`MONNIFY_SANDBOX_ADMIN_EMAIL` to the verified email of the hosted admin account.
+Use the HTTPS Supabase URL and frontend origin with the Monnify test credentials.
+Only that verified account can open the admin console and credit test customers.
 
 1. Open **Manage Users** in `/admin` and select a customer who has completed
    sandbox identity and liveness checks.
