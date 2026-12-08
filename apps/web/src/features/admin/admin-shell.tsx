@@ -52,18 +52,17 @@ function ProtectedAdminShell({ children }: { children: ReactNode }) {
   const [fundingRevision, setFundingRevision] = useState(0);
 
   useEffect(() => {
-    if (state.status === "error" && state.unauthorized) {
-      router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
-    }
+    if (state.status !== "error") return;
+    const query = new URLSearchParams({ next: pathname });
+    if (!state.unauthorized) query.set("session", "unavailable");
+    router.replace(`/admin/login?${query}`);
   }, [pathname, router, state]);
 
   if (state.status !== "ready") {
     return <div className={styles.screen}>
       <header className={styles.bar}><AdminBrand href="/" /></header>
       <main className={styles.main}>
-        {state.status === "error" && !state.unauthorized
-          ? <p role="alert">{state.message}</p>
-          : <p role="status">Checking admin access…</p>}
+        <p role="status">{state.status === "error" ? "Opening admin sign-in…" : "Checking admin access…"}</p>
       </main>
     </div>;
   }
