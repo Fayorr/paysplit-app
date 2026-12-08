@@ -13,9 +13,13 @@ function isLoopback(value: string | undefined) {
   }
 }
 
-export function isLocalAdmin(account: Account) {
+export function isLocalSandbox() {
   return process.env.NODE_ENV !== "production" &&
-    isLoopback(process.env.SUPABASE_URL) && isLoopback(process.env.WEB_ORIGIN ?? "http://localhost:3000") &&
+    isLoopback(process.env.SUPABASE_URL) && isLoopback(process.env.WEB_ORIGIN ?? "http://localhost:3000");
+}
+
+export function isLocalAdmin(account: Account) {
+  return isLocalSandbox() &&
     account.email.toLowerCase() === process.env.MONNIFY_SANDBOX_ADMIN_EMAIL?.trim().toLowerCase();
 }
 

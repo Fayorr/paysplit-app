@@ -1,8 +1,12 @@
+import { createHash } from "node:crypto";
+
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
 
 const sandboxOrigin = "https://sandbox.monnify.com";
+const reservedAccountsPath = "/api/v2/bank-transfer/reserved-accounts";
+const sampleBvn = "21212121212";
 const envelopeSchema = z.object({ requestSuccessful: z.literal(true), responseBody: z.unknown() });
 const tokenSchema = z.object({ accessToken: z.string().min(1) });
 
@@ -47,10 +51,13 @@ export function monnifySandboxCredentials() {
   return { apiKey, secret };
 }
 
-async function requestMonnify(path: string, authorization: string, signal: AbortSignal, method: "GET" | "POST" = "GET") {
+async function requestMonnify(
+  path: string, authorization: string, signal: AbortSignal, method: "GET" | "POST" = "GET", input?: object,
+) {
   const response = await fetch(new URL(path, sandboxOrigin), {
     method,
-    headers: { Authorization: authorization },
+    headers: { Authorization: authorization, ...(input && { "Content-Type": "application/json" }) },
+    body: input && JSON.stringify(input),
     redirect: "error",
     signal,
   }).catch(() => {
@@ -71,22 +78,60 @@ async function loginToMonnifySandbox(signal: AbortSignal) {
   return `Bearer ${login.data.accessToken}`;
 }
 
-export async function getMonnifySandboxAccount(reference: string) {
+function sandboxContractCode() {
   const contractCode = process.env.MONNIFY_TEST_CONTRACT_CODE?.trim();
   if (!contractCode) throw new ApiError(503, "The Monnify sandbox contract is unavailable.");
+  return contractCode;
+}
 
-  const signal = AbortSignal.timeout(6500);
-  const authorization = await loginToMonnifySandbox(signal);
-  const response = await requestMonnify(
-    `/api/v2/bank-transfer/reserved-accounts/${encodeURIComponent(reference)}`, authorization, signal,
-  );
-  const reservation = activeReservationSchema.safeParse(response);
+function activeSandboxAccount(body: unknown, reference: string, contractCode: string) {
+  const reservation = activeReservationSchema.safeParse(body);
   if (!reservation.success || reservation.data.accountReference !== reference || reservation.data.contractCode !== contractCode) {
     throw new ApiError(422, "Select an active NGN account from this Monnify sandbox contract.");
   }
 
   const [account] = reservation.data.accounts;
   return { reference, bankName: account.bankName, accountLastFour: account.accountNumber.slice(-4) };
+}
+
+export async function getMonnifySandboxAccount(reference: string) {
+  const contractCode = sandboxContractCode();
+  const signal = AbortSignal.timeout(6500);
+  const authorization = await loginToMonnifySandbox(signal);
+  const body = await requestMonnify(
+    `${reservedAccountsPath}/${encodeURIComponent(reference)}`, authorization, signal,
+  );
+  return activeSandboxAccount(body, reference, contractCode);
+}
+
+export async function createMonnifySandboxAccount(userId: string) {
+  const contractCode = sandboxContractCode();
+  const suffix = createHash("sha256").update(userId).digest("hex").slice(0, 24);
+  const reference = `paysplit-sandbox-${suffix}`;
+  const authorization = await loginToMonnifySandbox(AbortSignal.timeout(5000));
+
+  let body: unknown;
+  try {
+    body = await requestMonnify(reservedAccountsPath, authorization, AbortSignal.timeout(6500), "POST", {
+      accountReference: reference,
+      accountName: "PaySplit Sandbox",
+      customerName: "PaySplit Test Customer",
+      customerEmail: `${reference}@example.com`,
+      currencyCode: "NGN",
+      contractCode,
+      bvn: sampleBvn,
+      getAllAvailableBanks: true,
+    });
+  } catch (error) {
+    // The reservation may already exist or the create response may have been lost.
+    // Retry with the same provider reference and use only an active reservation.
+    try {
+      body = await requestMonnify(`${reservedAccountsPath}/${reference}`, authorization, AbortSignal.timeout(5000));
+    } catch {
+      throw error;
+    }
+  }
+  return activeSandboxAccount(body, reference, contractCode);
 }
 
 export async function getMonnifySandboxTransaction(reference: string) {
