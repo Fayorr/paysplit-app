@@ -80,8 +80,9 @@ Beneficiaries changes the user's configuration.
 
 Copy the Prembly sandbox secret (`test_sk_…`) from **Integrations & API** into
 `PREMBLY_TEST_SECRET_KEY` in `apps/api/.env`, then restart the Express API.
-Sign in with an email-confirmed account and open onboarding to try the BVN, NIN,
-and liveness sample checks. They use built-in samples and leave KYC pending.
+Sign in with an email-confirmed Nigerian profile and open onboarding to try the
+BVN, NIN, and liveness sample checks. Type the Prembly test number shown for
+BVN or NIN, or select **Use sample number**. These checks leave KYC pending.
 
 For international profiles, use [Didit Console](https://business.didit.me/) in
 **Test mode**. Create a user verification workflow with ID Verification, Passive

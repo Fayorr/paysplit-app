@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sandboxCheckSchema } from "@paysplit/contracts/identity-verification";
+import { sandboxCheckSchema, sandboxIdentityNumbers } from "@paysplit/contracts/identity-verification";
 
 import { ApiError } from "../src/middleware/api-errors.js";
 import { getSandboxAvailability, runSandboxCheck } from "../src/modules/identity-verification/identity-verification.service.js";
@@ -9,8 +9,11 @@ import { getSandboxAvailability, runSandboxCheck } from "../src/modules/identity
 const expectedError = (status: number, code: string) => (error: unknown) =>
   error instanceof ApiError && error.status === status && error.code === code;
 
-test("the sandbox accepts only the selected sample method", () => {
+test("the sandbox accepts only the test number for the selected method", () => {
   assert.equal(sandboxCheckSchema.safeParse({ method: "bvn" }).success, true);
+  assert.equal(sandboxCheckSchema.safeParse({ method: "bvn", number: sandboxIdentityNumbers.bvn }).success, true);
+  assert.equal(sandboxCheckSchema.safeParse({ method: "nin", number: sandboxIdentityNumbers.nin }).success, true);
+  assert.equal(sandboxCheckSchema.safeParse({ method: "nin", number: sandboxIdentityNumbers.bvn }).success, false);
   assert.equal(sandboxCheckSchema.safeParse({ method: "bvn", number: "00000000000" }).success, false);
   assert.equal(sandboxCheckSchema.safeParse({ method: "liveness", image: "photo" }).success, false);
   assert.equal(sandboxCheckSchema.safeParse({ method: "passport" }).success, false);
