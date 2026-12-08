@@ -1,6 +1,7 @@
 "use client";
 
 import { profileCountrySchema, profileInputSchema, type ProfileCountry } from "@paysplit/contracts/profile";
+import type { SandboxVerificationAvailability } from "@paysplit/contracts/identity-verification";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ export function ProfileOnboarding() {
   const [editing, setEditing] = useState(false);
   const [countryInput, setCountryInput] = useState<ProfileCountry | null>(null);
   const [livenessPreview, setLivenessPreview] = useState(false);
-  const [sandboxAvailable, setSandboxAvailable] = useState(false);
+  const [sandbox, setSandbox] = useState<SandboxVerificationAvailability | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -66,8 +67,8 @@ export function ProfileOnboarding() {
 
     const request = new AbortController();
     getSandboxAvailability(request.signal).then(
-      (result) => { if (!request.signal.aborted) setSandboxAvailable(result?.available === true); },
-      () => { if (!request.signal.aborted) setSandboxAvailable(false); },
+      (result) => { if (!request.signal.aborted) setSandbox(result); },
+      () => { if (!request.signal.aborted) setSandbox(null); },
     );
 
     return () => request.abort();
@@ -143,8 +144,8 @@ export function ProfileOnboarding() {
                 <InternationalIdentity key={profile?.country} heading={sectionHeading} edit={() => setEditing(true)} />
               ) : (
                 livenessPreview
-                  ? <LivenessPreview heading={sectionHeading} sandboxAvailable={sandboxAvailable} back={() => setLivenessPreview(false)} />
-                  : <IdentityStep heading={sectionHeading} sandboxAvailable={sandboxAvailable}
+                  ? <LivenessPreview heading={sectionHeading} sandboxAvailable={sandbox?.available === true} back={() => setLivenessPreview(false)} />
+                  : <IdentityStep heading={sectionHeading} sandbox={sandbox}
                     showLiveness={() => setLivenessPreview(true)} edit={() => setEditing(true)} />
               ) : (
                 <form className={styles.panel} method="post" onSubmit={submit} aria-labelledby="profile-title">

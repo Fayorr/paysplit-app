@@ -1,6 +1,6 @@
 "use client";
 
-import { sandboxIdentityNumbers } from "@paysplit/contracts/identity-verification";
+import { nigeriaSandboxNumbers, type SandboxVerificationAvailability } from "@paysplit/contracts/identity-verification";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState, type RefObject } from "react";
@@ -12,17 +12,20 @@ import styles from "./onboarding.module.css";
 
 const methods = ["Bank Verification Number (BVN)", "National ID (NIN)"];
 
-export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: {
+export function IdentityStep({ heading, showLiveness, edit, sandbox }: {
   heading: RefObject<HTMLHeadingElement | null>;
   showLiveness: () => void;
   edit: () => void;
-  sandboxAvailable: boolean;
+  sandbox: SandboxVerificationAvailability | null;
 }) {
   const [method, setMethod] = useState(0);
   const [number, setNumber] = useState("");
   const sampleMethod = method === 0 ? "bvn" : "nin";
   const identityLabel = method === 0 ? "BVN" : "NIN";
-  const sample = sandboxIdentityNumbers[sampleMethod];
+  const provider = sandbox?.provider ?? "prembly";
+  const providerName = provider === "dojah" ? "Dojah" : "Prembly";
+  const sandboxAvailable = sandbox?.available === true;
+  const sample = nigeriaSandboxNumbers[provider][sampleMethod];
 
   return (
     <section className={styles.panel} aria-labelledby="identity-title">
@@ -48,12 +51,12 @@ export function IdentityStep({ heading, showLiveness, edit, sandboxAvailable }: 
               <span className={styles.visuallyHidden}>{methods[method]}</span>
                 <input type="text" inputMode="numeric" autoComplete="off" maxLength={11} value={number}
                   onChange={(event) => setNumber(event.target.value)} disabled={!sandboxAvailable}
-                  aria-describedby={sandboxAvailable ? "prembly-sample-number" : undefined}
+                  aria-describedby={sandboxAvailable ? "sandbox-sample-number" : undefined}
                   placeholder={`Enter 11-digit ${identityLabel} test number`} />
             </label>
             {sandboxAvailable && (
               <div className={styles.sandboxNumberHint}>
-                <p id="prembly-sample-number">Prembly test number <code>{sample}</code></p>
+                <p id="sandbox-sample-number">{providerName} test number <code>{sample}</code></p>
                 <button type="button" onClick={() => setNumber(sample)}>Use sample number</button>
               </div>
             )}
