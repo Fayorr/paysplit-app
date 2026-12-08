@@ -1,32 +1,85 @@
+import type { SandboxCashFlow, SandboxFinancialSummary } from "@paysplit/contracts/monnify-sandbox";
 import Image from "next/image";
 import Link from "next/link";
+
+import { formatNaira } from "@/lib/money/naira";
 
 import styles from "./dashboard.module.css";
 
 const monthLabel = new Intl.DateTimeFormat("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" });
 
-export function CashFlowChart({ now, title = "Salary Allocation & Split Cash Flow" }: { now: Date; title?: string }) {
-  const months = Array.from({ length: 9 }, (_, index) =>
-    monthLabel.format(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + index - 8, 1))));
+function emptyMonths(now: Date): SandboxCashFlow[] {
+  return Array.from({ length: 9 }, (_, index) => ({
+    month: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + index - 8, 1)).toISOString().slice(0, 7),
+    depositedMinor: 0,
+    walletMinor: 0,
+    beneficiaryMinor: 0,
+  }));
+}
+
+function chartMonth(month: string) {
+  return monthLabel.format(new Date(`${month}-01T00:00:00Z`));
+}
+
+function chartAmount(amount: number | undefined) {
+  return amount === undefined ? "—" : formatNaira(amount);
+}
+
+export function CashFlowChart({ now, summary, title = "Salary Allocation & Split Cash Flow" }: {
+  now: Date;
+  summary?: SandboxFinancialSummary | null;
+  title?: string;
+}) {
+  const months = summary?.months ?? emptyMonths(now);
+  const peak = Math.max(0, ...months.map(({ walletMinor, beneficiaryMinor }) => walletMinor + beneficiaryMinor));
+  const deposited = months.reduce((sum, month) => sum + month.depositedMinor, 0);
+  const monthDescriptions = months
+    .filter(({ depositedMinor, walletMinor, beneficiaryMinor }) => depositedMinor || walletMinor || beneficiaryMinor)
+    .map(({ month, depositedMinor, walletMinor, beneficiaryMinor }) =>
+      `${chartMonth(month)}: ${formatNaira(depositedMinor)} salary received, ${formatNaira(walletMinor)} to Wallets, ${formatNaira(beneficiaryMinor)} to Beneficiaries`);
 
   return (
     <section className={styles.cashFlow} aria-label={title}>
       <div className={styles.chartHeading}>
-        <div><h2>{title}</h2><strong>₦0.00</strong></div>
+        <div>
+          <h2>{title}</h2>
+          <strong>{chartAmount(summary === undefined ? undefined : deposited)}</strong>
+          {summary && <p>Salary received in the displayed months</p>}
+        </div>
         <div className={styles.legend}><span>Wallets</span><span>Beneficiaries</span></div>
       </div>
-      <div className={styles.chart} role="img" aria-label="No confirmed salary or split activity in the displayed months.">
-        <span className={styles.zeroLabel}>₦0</span>
-        <div className={styles.plot} aria-hidden="true">
-          {months.slice(1).map((month) => <span key={month} />)}
+      <div className={styles.chart} role="img"
+        aria-label={monthDescriptions.join(". ") || "No salary or split activity to display for these months."}>
+        <div className={styles.chartScale} aria-hidden="true">
+          <span>{peak > 0 ? formatNaira(peak) : ""}</span><span>₦0</span>
         </div>
-        <div className={styles.months} aria-hidden="true">{months.map((month) => <span key={month}>{month}</span>)}</div>
+        <div className={styles.plot} aria-hidden="true">
+          {months.map(({ month, walletMinor, beneficiaryMinor }) => (
+            <div className={styles.chartColumn} key={month}
+              title={`${chartMonth(month)} · Wallets ${formatNaira(walletMinor)} · Beneficiaries ${formatNaira(beneficiaryMinor)}`}>
+              {peak > 0 && <>
+                <span className={styles.walletBar} style={{ height: `${walletMinor / peak * 100}%` }} />
+                <span className={styles.beneficiaryBar} style={{ height: `${beneficiaryMinor / peak * 100}%` }} />
+              </>}
+            </div>
+          ))}
+        </div>
+        <div className={styles.months} aria-hidden="true">
+          {months.map(({ month }) => <span key={month}>{chartMonth(month)}</span>)}
+        </div>
       </div>
     </section>
   );
 }
 
-export function SalaryPartition() {
+export function SalaryPartition({ summary }: { summary?: SandboxFinancialSummary | null }) {
+  const wallet = summary?.walletMinor ?? 0;
+  const beneficiary = summary?.beneficiaryMinor ?? 0;
+  const remaining = summary?.salaryBalanceMinor ?? 0;
+  const total = wallet + beneficiary + remaining;
+  const walletEnd = total ? wallet / total * 100 : 0;
+  const beneficiaryEnd = total ? (wallet + beneficiary) / total * 100 : 0;
+
   return (
     <section className={styles.partition} aria-labelledby="salary-partition">
       <div className={styles.insightHeading}>
@@ -35,15 +88,14 @@ export function SalaryPartition() {
       </div>
       <div className={styles.partitionBody}>
         <div className={styles.ring}>
-          <Image className={styles.ringBlue} src="/dashboard/ring-blue.svg" width={188} height={188} alt="" />
-          <Image className={styles.ringGrey} src="/dashboard/ring-grey.svg" width={98.5725} height={187.852} alt="" />
-          <Image className={styles.ringDark} src="/dashboard/ring-dark.svg" width={89.3708} height={103.01} alt="" />
+          <div className={styles.partitionRing} aria-hidden="true"
+            style={{ backgroundImage: `conic-gradient(var(--partition-blue) 0 ${walletEnd}%, #171918 ${walletEnd}% ${beneficiaryEnd}%, #e4e4e4 ${beneficiaryEnd}% 100%)` }} />
           <Image className={styles.ringInner} src="/dashboard/ring-inner.png" width={172} height={172} alt="" />
-          <span>Salary Remaining<strong>₦0.00</strong></span>
+          <span>Salary Remaining<strong>{chartAmount(summary === undefined ? undefined : remaining)}</strong></span>
         </div>
         <div className={styles.breakdown}>
-          <Link href="/destinations"><strong>₦0.00</strong>Wallets</Link>
-          <Link href="/destinations/beneficiaries"><strong>₦0.00</strong>Beneficiaries</Link>
+          <Link href="/destinations"><strong>{chartAmount(summary === undefined ? undefined : wallet)}</strong>Wallets</Link>
+          <Link href="/destinations/beneficiaries"><strong>{chartAmount(summary === undefined ? undefined : beneficiary)}</strong>Beneficiaries</Link>
         </div>
       </div>
     </section>

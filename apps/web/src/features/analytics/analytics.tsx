@@ -6,17 +6,29 @@ import { AccountWorkspace } from "@/components/account-workspace";
 import frame from "@/components/account-workspace.module.css";
 import { CashFlowChart, SalaryPartition } from "@/features/dashboard/dashboard-charts";
 import dashboard from "@/features/dashboard/dashboard.module.css";
+import { useSandboxInsights } from "@/features/monnify-sandbox/use-sandbox-insights";
+import { formatNaira } from "@/lib/money/naira";
 
 import styles from "./analytics.module.css";
 
-const metrics = [
-  { title: "Total Confirmed Inflow", value: "₦0.00", description: "No confirmed deposits" },
-  { title: "Total Funds Distributed", value: "₦0.00", description: "No settled splits" },
-  { title: "Rule Execution Success", value: "—", description: "No rules have run yet" },
-  { title: "Monthly Target Attainment", value: "—", description: "No confirmed allocations yet" },
-] as const;
-
 export function Analytics() {
+  const sandbox = useSandboxInsights();
+  const summary = sandbox.status === "ready" ? sandbox.insights.summary : undefined;
+  const metrics = [
+    {
+      title: "Total Confirmed Inflow",
+      value: summary === undefined ? "—" : formatNaira(summary?.depositedMinor ?? 0),
+      description: "Sandbox salary deposits",
+    },
+    {
+      title: "Total Funds Distributed",
+      value: summary === undefined ? "—" : formatNaira((summary?.walletMinor ?? 0) + (summary?.beneficiaryMinor ?? 0)),
+      description: "Sandbox Wallet allocations and disbursements",
+    },
+    { title: "Rule Execution Success", value: "—", description: "Execution success rate" },
+    { title: "Monthly Target Attainment", value: "—", description: "Monthly allocation targets" },
+  ];
+
   return (
     <AccountWorkspace title="Analytics" action={(
       <button type="button" className={frame.primary} disabled>
@@ -33,8 +45,8 @@ export function Analytics() {
             ))}
           </div>
           <div className={`${dashboard.insights} ${styles.charts}`}>
-            <CashFlowChart now={new Date()} />
-            <SalaryPartition />
+            <CashFlowChart now={new Date()} summary={summary} />
+            <SalaryPartition summary={summary} />
           </div>
         </>
       )}
