@@ -44,4 +44,54 @@ export const sandboxSplitConfirmationSchema = z.strictObject({
 export type SandboxSplitConfirmation = z.infer<typeof sandboxSplitConfirmationSchema>;
 type SandboxSplit = SplitPreview & { depositId: string; depositAt: string; availableMinor: number };
 export type SandboxSplitReview = SandboxSplit & Pick<SandboxSplitConfirmation, "reviewToken">;
-export type SandboxSplitResult = SandboxSplit & { executedAt: string; movementIds: Record<string, string> };
+export type SandboxSplitResult = SandboxSplit & { executedAt: string; movementIds?: Record<string, string> };
+
+const historyKinds = ["deposit", "wallet", "beneficiary", "split"] as const;
+type SandboxHistoryKind = typeof historyKinds[number];
+
+export const sandboxHistoryQuerySchema = z.strictObject({
+  kind: z.enum(historyKinds).optional(),
+  walletId: z.uuid().optional(),
+  query: z.string().trim().max(120).optional(),
+  beforeAt: z.iso.datetime({ offset: true }).optional(),
+  beforeKind: z.enum(historyKinds).optional(),
+  beforeId: z.uuid().optional(),
+}).refine(({ beforeAt, beforeKind, beforeId }) =>
+  (!beforeAt && !beforeKind && !beforeId) || Boolean(beforeAt && beforeKind && beforeId),
+  { message: "Enter a complete activity cursor." });
+
+export type SandboxHistoryQuery = z.infer<typeof sandboxHistoryQuerySchema>;
+export type SandboxHistoryCursor = Required<Pick<SandboxHistoryQuery, "beforeAt" | "beforeKind" | "beforeId">>;
+
+export type SandboxHistoryEntry = {
+  id: string;
+  kind: SandboxHistoryKind;
+  createdAt: string;
+  destinationName: string;
+  amountMinor: number;
+  split: SandboxSplitResult | null;
+};
+
+export type SandboxHistoryPage = {
+  entries: SandboxHistoryEntry[];
+  nextCursor: SandboxHistoryCursor | null;
+};
+
+export type SandboxCashFlow = {
+  month: string;
+  depositedMinor: number;
+  walletMinor: number;
+  beneficiaryMinor: number;
+};
+
+export type SandboxFinancialSummary = Omit<SandboxCashFlow, "month"> & {
+  salaryBalanceMinor: number;
+  splitAllocatedMinor: number;
+  months: SandboxCashFlow[];
+  recentActivity: SandboxHistoryEntry[];
+};
+
+export type SandboxInsights = {
+  isAdmin: boolean;
+  summary: SandboxFinancialSummary | null;
+};

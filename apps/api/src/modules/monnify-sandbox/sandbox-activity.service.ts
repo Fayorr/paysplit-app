@@ -1,0 +1,42 @@
+import type { Account } from "@paysplit/contracts/auth";
+import type {
+  SandboxHistoryEntry, SandboxHistoryPage, SandboxHistoryQuery, SandboxInsights,
+} from "@paysplit/contracts/monnify-sandbox";
+
+import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
+import { ApiError } from "../../middleware/api-errors.js";
+import { isLocalAdmin, isLocalSandbox } from "../../middleware/local-admin.js";
+
+const pageSize = 25;
+
+export async function getSandboxActivity(account: Account, query: SandboxHistoryQuery): Promise<SandboxHistoryPage> {
+  if (!isLocalSandbox()) return { entries: [], nextCursor: null };
+  const { data, error } = await createSupabaseServiceClient().rpc("read_monnify_sandbox_activity", {
+    p_user_id: account.id,
+    p_kind: query.kind,
+    p_wallet_id: query.walletId,
+    p_query: query.query,
+    p_before_at: query.beforeAt,
+    p_before_kind: query.beforeKind,
+    p_before_id: query.beforeId,
+    p_limit: pageSize + 1,
+  });
+  if (error) throw new ApiError(503, "Could not load the sandbox activity.");
+
+  const rows: SandboxHistoryEntry[] = data;
+  const entries = rows.slice(0, pageSize);
+  const last = rows.length > pageSize ? entries.at(-1) : undefined;
+  return {
+    entries,
+    nextCursor: last ? { beforeAt: last.createdAt, beforeKind: last.kind, beforeId: last.id } : null,
+  };
+}
+
+export async function getSandboxInsights(account: Account): Promise<SandboxInsights> {
+  if (!isLocalSandbox()) return { isAdmin: false, summary: null };
+  const { data, error } = await createSupabaseServiceClient().rpc("read_monnify_sandbox_insights", {
+    p_user_id: account.id,
+  });
+  if (error) throw new ApiError(503, "Could not load the sandbox charts.");
+  return { isAdmin: isLocalAdmin(account), summary: data };
+}

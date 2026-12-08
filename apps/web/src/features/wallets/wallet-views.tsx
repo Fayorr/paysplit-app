@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { DestinationTabs } from "@/components/destination-tabs";
-import { EmptyActivityLedger } from "@/components/empty-activity-ledger";
+import { ActivityLedger } from "@/components/activity-ledger";
 import { formatNaira } from "@/lib/money/naira";
 import { formatAllocation } from "@/lib/money/split-allocation";
 
@@ -58,11 +58,15 @@ function WalletCard({ wallet }: { wallet: Wallet }) {
   );
 }
 
-function WalletActivity({ current = false }: { current?: boolean }) {
+function WalletActivity({ walletId }: { walletId?: string }) {
   return (
-    <EmptyActivityLedger title={current ? "Wallet Transaction History" : "All Wallet Activity"}
+    <ActivityLedger title={walletId ? "Wallet Transaction History" : "All Wallet Activity"}
       description="Confirmed salary allocations and transfers will appear here."
-      filters={current ? ["All", "Allocated", "Moved"] : ["All", "Money in", "Money out"]} />
+      walletId={walletId} filters={[
+        { label: "All", kind: "wallet" },
+        { label: walletId ? "Allocated" : "Money in", kind: "wallet" },
+        { label: walletId ? "Moved" : "Money out", kind: "none" },
+      ]} />
   );
 }
 
@@ -131,7 +135,7 @@ export function WalletDetails({ wallet, rule, edit }: { wallet: Wallet; rule: Wa
           {rule ? "Edit Rule" : "Create Rule"}
         </Link>
       </section>
-      <WalletActivity current />
+      <WalletActivity walletId={wallet.id} />
     </section>
   );
 }

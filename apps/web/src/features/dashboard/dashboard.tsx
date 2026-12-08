@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 
 import { CustomerActions } from "@/components/customer-actions";
 import { CustomerHeader } from "@/components/customer-header";
+import { useSandboxInsights } from "@/features/monnify-sandbox/use-sandbox-insights";
 import { OnboardingSummary } from "@/features/onboarding/onboarding-summary";
 import { SetupChecklist } from "@/features/onboarding/setup-checklist";
 import { useIdentityProgress } from "@/features/onboarding/use-identity-progress";
@@ -18,6 +19,7 @@ import { ApiRequestError } from "@/lib/api/client";
 import { getProfileOverview } from "@/lib/api/profile";
 import { getSplitRules } from "@/lib/api/split-rules";
 import { getWallets } from "@/lib/api/wallets";
+import { formatNaira } from "@/lib/money/naira";
 import type { DashboardOverview, DashboardSession } from "@/types/pages/dashboard";
 
 import { CashFlowChart, SalaryPartition } from "./dashboard-charts";
@@ -36,6 +38,8 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
   const [onboardingDialog, setOnboardingDialog] = useState<"summary" | "checklist" | null>(startChecklist ? "checklist" : null);
   const [identityRefresh, setIdentityRefresh] = useState(0);
   const [notice, setNotice] = useState("");
+  const sandbox = useSandboxInsights();
+  const financialSummary = sandbox.status === "ready" ? sandbox.insights.summary : undefined;
   const overview = session.state === "ready" ? session.overview : null;
   const identity = useIdentityProgress(overview?.account.id, identityRefresh);
   const kycComplete = identity.status === "ready" && identity.progress.stage === "complete";
@@ -141,28 +145,29 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
             </section>
 
             <div className={styles.overview}>
-              <SalaryBalance />
+              <SalaryBalance state={sandbox} />
               <section className={styles.stat} aria-labelledby="split-allocation">
                 <h2 id="split-allocation"><Link href="/split-rules">Split Allocation
                   <Image src="/dashboard/arrow.svg" width={24} height={24} alt="" /></Link></h2>
-                <strong>₦0.00</strong>
+                <strong>{financialSummary === undefined ? "—" : formatNaira(financialSummary?.splitAllocatedMinor ?? 0)}</strong>
                 <p>{savedRuleCount === null ? "Split rules unavailable" : savedRuleCount === 1 ? "1 split rule" : `${savedRuleCount} split rules`}</p>
               </section>
               <section className={styles.stat} aria-labelledby="wallet-total">
                 <h2 id="wallet-total"><Link href="/destinations">Total in Wallets
                   <Image src="/dashboard/arrow.svg" width={24} height={24} alt="" /></Link></h2>
-                <strong>₦0.00</strong>
+                <strong>{financialSummary === undefined ? "—" : formatNaira(financialSummary?.walletMinor ?? 0)}</strong>
                 <p>{data.state === "ready" ? `${wallets.length} ${wallets.length === 1 ? "Wallet" : "Wallets"}` : "Wallets unavailable"}</p>
               </section>
               <PaydayCard location="dashboard" />
             </div>
             {data.state === "error" && <p className={styles.status} role="alert">Could not load Wallets or Split Rules. Refresh to try again.</p>}
+            {sandbox.status === "error" && <p className={styles.status} role="alert">Could not load sandbox balances and activity. Refresh to try again.</p>}
             {notice && <p className={styles.status} role="status">{notice}</p>}
 
             <div className={styles.insights}>
-              <CashFlowChart now={now} />
-              <SalaryPartition />
-              <RecentActivity />
+              <CashFlowChart now={now} summary={financialSummary} />
+              <SalaryPartition summary={financialSummary} />
+              <RecentActivity state={sandbox} />
               <WalletSummary wallets={wallets} loading={data.state === "loading"} unavailable={data.state === "error"}
                 create={() => setCreateWallet(true)} />
             </div>
