@@ -1,4 +1,5 @@
 import type { AdminAccount } from "@paysplit/contracts/admin";
+import type { Account } from "@paysplit/contracts/auth";
 
 export type AdminResource<T> =
   | { status: "loading" }
@@ -8,6 +9,6 @@ export type AdminResource<T> =
 export type AdminContext = {
   account: AdminAccount;
   updateAccount: (account: AdminAccount) => void;
-  openFunding: () => void;
+  openFunding: (recipient: Account) => void;
   fundingRevision: number;
 };
