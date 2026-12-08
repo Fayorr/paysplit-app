@@ -4,25 +4,10 @@ import type { SandboxDepositInput, SandboxLedger, SandboxOverview } from "@paysp
 import { getMonnifySandboxAccount } from "../../integrations/monnify/sandbox.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
-
-function isLoopback(value: string | undefined) {
-  if (!value) return false;
-  try {
-    const { hostname, protocol } = new URL(value);
-    return protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
-  } catch {
-    return false;
-  }
-}
-
-function hasSandboxAccess(account: Account) {
-  return process.env.NODE_ENV !== "production" &&
-    isLoopback(process.env.SUPABASE_URL) && isLoopback(process.env.WEB_ORIGIN ?? "http://localhost:3000") &&
-    account.email.toLowerCase() === process.env.MONNIFY_SANDBOX_ADMIN_EMAIL?.trim().toLowerCase();
-}
+import { isLocalAdmin } from "../../middleware/local-admin.js";
 
 function requireSandboxAccess(account: Account) {
-  if (!hasSandboxAccess(account)) throw new ApiError(403, "Sandbox access is limited to the configured local admin.");
+  if (!isLocalAdmin(account)) throw new ApiError(403, "Sandbox access is limited to the configured local admin.");
 }
 
 async function readLedger(userId: string): Promise<SandboxLedger | null> {
@@ -32,7 +17,7 @@ async function readLedger(userId: string): Promise<SandboxLedger | null> {
 }
 
 export async function getSandboxOverview(account: Account): Promise<SandboxOverview> {
-  const isAdmin = hasSandboxAccess(account);
+  const isAdmin = isLocalAdmin(account);
   return { isAdmin, ledger: isAdmin ? await readLedger(account.id) : null };
 }
 
