@@ -11,4 +11,7 @@ adminRouter.use(protectBrowserRequest, requireVerifiedSession, requireLocalAdmin
 adminRouter.get("/session", controller.session);
 adminRouter.get("/overview", controller.overview);
 adminRouter.get("/users/:id", controller.user);
+adminRouter.get("/users/:id/sandbox", controller.sandbox);
+adminRouter.post("/users/:id/sandbox/account", controller.setupSandbox);
+adminRouter.post("/users/:id/sandbox/deposits", json({ limit: "4kb" }), controller.fundSandbox);
 adminRouter.put("/settings", json({ limit: "4kb" }), controller.settings);

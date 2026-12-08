@@ -1,46 +1,48 @@
 "use client";
 
-import type { AdminAccount } from "@paysplit/contracts/admin";
+import type { Account } from "@paysplit/contracts/auth";
 import { sandboxDepositSchema, type SandboxLedger } from "@paysplit/contracts/monnify-sandbox";
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 
 import { FormDialog, FormDialogActions } from "@/components/forms/form-dialog";
+import { fundAdminSandboxAccount, getAdminFundingLedger, setupAdminSandboxAccount } from "@/lib/api/admin";
 import { ApiRequestError } from "@/lib/api/client";
-import { getSandboxOverview, linkSandboxAccount, simulateSandboxDeposit } from "@/lib/api/monnify-sandbox";
 import { formatNaira, parseNairaInput } from "@/lib/money/naira";
 
 import { useAdminResource } from "./use-admin-resource";
 import styles from "./admin.module.css";
 
-export function SandboxFundingDialog({ account, onClose, onUpdated }: {
-  account: AdminAccount;
+export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdated }: {
+  recipient: Account;
+  isOwnAccount: boolean;
   onClose: () => void;
   onUpdated: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const submission = useRef(false);
   const attempt = useRef<{ id: string; amountMinor: number } | null>(null);
-  const { state, setState } = useAdminResource(getSandboxOverview);
+  const load = useCallback((signal: AbortSignal) => getAdminFundingLedger(recipient.id, signal), [recipient.id]);
+  const { state, setState } = useAdminResource(load);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [amount, setAmount] = useState("");
   const [review, setReview] = useState<number | null>(null);
 
-  const ledger = state.status === "ready" ? state.data.ledger : null;
-  const canSubmit = state.status === "ready" && state.data.isAdmin;
+  const ledger = state.status === "ready" ? state.data : null;
+  const recipientName = [recipient.firstName, recipient.lastName].filter(Boolean).join(" ") || recipient.email;
   const previousMovement = ledger?.activity.find((movement) => movement.kind === "simulated_deposit");
 
   function update(ledger: SandboxLedger, message: string) {
-    setState({ status: "ready", data: { isAdmin: true, ledger } });
+    setState({ status: "ready", data: ledger });
     setNotice(message);
     onUpdated();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit || submission.current) return;
+    if (state.status !== "ready" || submission.current) return;
     setError("");
 
     if (ledger && review === null) {
@@ -59,12 +61,11 @@ export function SandboxFundingDialog({ account, onClose, onUpdated }: {
     setNotice("");
     try {
       if (!ledger) {
-        const reference = String(new FormData(event.currentTarget).get("reference") ?? "");
-        update(await linkSandboxAccount({ reference }), "Monnify sandbox account linked.");
+        update(await setupAdminSandboxAccount(recipient.id), "Monnify sandbox account set up.");
       } else if (review !== null) {
         if (attempt.current?.amountMinor !== review) attempt.current = { id: crypto.randomUUID(), amountMinor: review };
         const input = sandboxDepositSchema.parse(attempt.current);
-        const result = await simulateSandboxDeposit(input);
+        const result = await fundAdminSandboxAccount(recipient.id, input);
         attempt.current = null;
         setAmount("");
         setReview(null);
@@ -79,12 +80,11 @@ export function SandboxFundingDialog({ account, onClose, onUpdated }: {
   }
 
   return (
-    <FormDialog dialog={dialog} title="Fund sandbox account" description="Record a simulated salary deposit in PaySplit."
+    <FormDialog dialog={dialog} title="Fund sandbox account" description={`Sandbox salary account for ${recipientName}.`}
       busy={busy} onClose={onClose}>
       {state.status === "loading" && <p className={styles.dialogBody} role="status">Loading sandbox account…</p>}
       {state.status === "error" && <p className={styles.dialogBody} role="alert">{state.message}</p>}
-      {state.status === "ready" && !state.data.isAdmin && <p className={styles.dialogBody} role="alert">Admin access is required.</p>}
-      {canSubmit && (
+      {state.status === "ready" && (
         <form onSubmit={submit}>
           <div className={styles.dialogBody}>
             {ledger ? <>
@@ -96,18 +96,19 @@ export function SandboxFundingDialog({ account, onClose, onUpdated }: {
               {review === null ? <label>Amount (₦)
                 <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal"
                   maxLength={18} placeholder="0.00" required disabled={busy} />
-              </label> : <p>Simulate a deposit of <strong>{formatNaira(review)}</strong> for <strong>{account.email}</strong>.</p>}
+              </label> : <p>Simulate a deposit of <strong>{formatNaira(review)}</strong> for <strong>{recipient.email}</strong>.</p>}
               {previousMovement && review === null && (
                 <small>Last simulated deposit {formatNaira(previousMovement.amountMinor)}</small>
               )}
-            </> : <label>Monnify sandbox account reference
-              <input name="reference" maxLength={128} autoComplete="off" required disabled={busy} />
-            </label>}
+            </> : <p>Set up a dedicated Monnify test account for <strong>{recipient.email}</strong> before adding a simulated deposit.</p>}
             {error && <p className={styles.error} role="alert">{error}</p>}
             {notice && <p className={styles.success} role="status">{notice}</p>}
-            {notice && previousMovement && <Link href="/dashboard/disbursements" onClick={() => dialog.current?.close()}>
-              Open sandbox disbursements
-            </Link>}
+            {notice && previousMovement && (
+              <Link href={isOwnAccount ? "/dashboard/disbursements" : `/admin/users/${recipient.id}`}
+                onClick={() => dialog.current?.close()}>
+                {isOwnAccount ? "Open sandbox disbursements" : "View customer activity"}
+              </Link>
+            )}
           </div>
           <FormDialogActions>
             {review !== null && <button className={styles.secondary} type="button" disabled={busy} onClick={() => {
@@ -115,7 +116,7 @@ export function SandboxFundingDialog({ account, onClose, onUpdated }: {
               setError("");
             }}>Edit amount</button>}
             <button className={styles.primary} type="submit" disabled={busy}>
-              {busy ? "Saving…" : !ledger ? "Link account" : review === null ? "Review deposit" : "Confirm simulated deposit"}
+              {busy ? "Saving…" : !ledger ? "Create sandbox account" : review === null ? "Review deposit" : "Confirm simulated deposit"}
             </button>
           </FormDialogActions>
         </form>

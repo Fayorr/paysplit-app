@@ -1,6 +1,7 @@
 "use client";
 
 import type { AdminAccount } from "@paysplit/contracts/admin";
+import type { Account } from "@paysplit/contracts/auth";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -48,7 +49,7 @@ function ProtectedAdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { state, setState } = useAdminResource(getAdminSession);
-  const [fundingOpen, setFundingOpen] = useState(false);
+  const [fundingRecipient, setFundingRecipient] = useState<Account | null>(null);
   const [fundingRevision, setFundingRevision] = useState(0);
 
   useEffect(() => {
@@ -72,7 +73,7 @@ function ProtectedAdminShell({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={{
       account, updateAccount: (data) => setState({ status: "ready", data }),
-      openFunding: () => setFundingOpen(true), fundingRevision,
+      openFunding: setFundingRecipient, fundingRevision,
     }}>
       <div className={styles.screen}>
         <header className={styles.bar}>
@@ -96,8 +97,9 @@ function ProtectedAdminShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         {children}
-        {fundingOpen && <SandboxFundingDialog key={account.id} account={account}
-          onClose={() => setFundingOpen(false)} onUpdated={() => setFundingRevision((value) => value + 1)} />}
+        {fundingRecipient && <SandboxFundingDialog key={fundingRecipient.id} recipient={fundingRecipient}
+          isOwnAccount={fundingRecipient.id === account.id}
+          onClose={() => setFundingRecipient(null)} onUpdated={() => setFundingRevision((value) => value + 1)} />}
       </div>
     </Context.Provider>
   );

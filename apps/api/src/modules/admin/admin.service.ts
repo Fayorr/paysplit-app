@@ -1,14 +1,15 @@
 import type { AdminAccount, AdminOverview, AdminProfileInput, AdminUser, AdminUserDetails } from "@paysplit/contracts/admin";
 import type { Account } from "@paysplit/contracts/auth";
-import type { SandboxAccount } from "@paysplit/contracts/monnify-sandbox";
+import type { SandboxAccount, SandboxDepositInput } from "@paysplit/contracts/monnify-sandbox";
 import type { User } from "@supabase/supabase-js";
 
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
+import { isLocalAdmin } from "../../middleware/local-admin.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { beneficiaryRepository } from "../beneficiaries/beneficiary.repository.js";
 import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
-import { getSandboxOverview } from "../monnify-sandbox/sandbox-ledger.service.js";
+import { linkSandboxAccount, readSandboxLedger, recordSandboxDeposit } from "../monnify-sandbox/sandbox-ledger.service.js";
 import { getProfile } from "../profile/profile.service.js";
 import { getExpectedPayday, getSalaryIncome } from "../salary-preferences/salary-preferences.service.js";
 import { splitRuleRepository } from "../split-rules/split-rule.repository.js";
@@ -33,6 +34,35 @@ async function verification(client: AdminDataClient, account: Account, confirmed
   } catch {
     return "unavailable";
   }
+}
+
+async function requireFundingEligibility(admin: Account, userId: string) {
+  if (!isLocalAdmin(admin)) throw new ApiError(403, "Admin access is required.", "ADMIN_REQUIRED");
+
+  const client = createSupabaseServiceClient();
+  const user = await findAuthUser(client, userId);
+  const stage = await verification(client, userAccount(user), Boolean(user.email_confirmed_at));
+  if (stage === "unavailable") throw new ApiError(503, "Could not check this customer’s verification. Try again shortly.");
+  if (stage !== "complete") {
+    throw new ApiError(409, "This customer must complete sandbox identity and liveness checks first.", "SANDBOX_KYC_REQUIRED");
+  }
+}
+
+export async function getAdminFundingLedger(admin: Account, userId: string) {
+  await requireFundingEligibility(admin, userId);
+  return readSandboxLedger(userId);
+}
+
+export async function setupAdminSandboxAccount(admin: Account, userId: string, reference?: string) {
+  await requireFundingEligibility(admin, userId);
+  return linkSandboxAccount(userId, reference);
+}
+
+export async function fundAdminSandboxAccount(admin: Account, userId: string, input: SandboxDepositInput) {
+  await requireFundingEligibility(admin, userId);
+  const ledger = await recordSandboxDeposit(userId, input);
+  console.info("Admin sandbox deposit confirmed", { adminId: admin.id, userId, reference: input.id, amountMinor: input.amountMinor });
+  return ledger;
 }
 
 async function describeUser(client: AdminDataClient, user: User, salaryAccount: SandboxAccount | null,
@@ -82,17 +112,15 @@ export async function adminUserDetails(admin: Account, id: string): Promise<Admi
   const client = createSupabaseServiceClient();
   const authUser = await findAuthUser(client, id);
   const session = { client: customerDataClient(client), account: userAccount(authUser) };
-  const [accountRow, profile, wallets, beneficiaries, rules, sandbox] = await Promise.all([
-    client.from("monnify_sandbox_accounts").select("account_reference, account_last_four, bank_name").eq("user_id", id).maybeSingle(),
+  const [profile, wallets, beneficiaries, rules, sandbox] = await Promise.all([
     getProfile(session.client, id),
     listWallets(walletRepository(session)),
     beneficiaryRepository(session).list(),
     splitRuleRepository(session).list(),
-    admin.id === id ? getSandboxOverview(admin).then(({ ledger }) => ledger) : Promise.resolve(null),
+    readSandboxLedger(id),
   ]);
-  if (accountRow.error || rules.error) throw new ApiError(503, "Could not load this user’s records.");
-  const row = accountRow.data;
-  const account = row ? { reference: row.account_reference, bankName: row.bank_name, accountLastFour: row.account_last_four } : null;
+  if (rules.error) throw new ApiError(503, "Could not load this user’s records.");
+  const account = sandbox?.account ?? null;
   const rows = account ? await readSalaryReceipts(client, account.reference) : [];
   const receipts = rows.map((receipt) => ({
     reference: receipt.transaction_reference, userId: id, amountMinor: receipt.amount_paid_minor, verifiedAt: receipt.verified_at,

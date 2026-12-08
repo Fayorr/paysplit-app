@@ -54,10 +54,21 @@ function matchesUser(user: AdminUser, search: string) {
     .includes(search.trim().toLowerCase());
 }
 
+export function SandboxFundingAction({ user }: { user: AdminUser }) {
+  const { openFunding } = useAdmin();
+  if (user.verification !== "complete") {
+    return <small>{user.verification === "unavailable" ? "Verification unavailable" : "Complete KYC first"}</small>;
+  }
+
+  return <button type="button" className={styles.primary} onClick={() => openFunding(user.account)}>
+    {user.salaryAccount ? "Fund sandbox" : "Set up sandbox account"}
+  </button>;
+}
+
 export function AdminOverviewPage({ mode, initialFilter = "All" }: {
   mode: "overview" | "users"; initialFilter?: typeof userFilters[number];
 }) {
-  const { account, openFunding, fundingRevision } = useAdmin();
+  const { account, fundingRevision } = useAdmin();
   const { state } = useAdminResource(getAdminOverview, fundingRevision);
   const [userSearch, setUserSearch] = useState("");
   const [receiptSearch, setReceiptSearch] = useState("");
@@ -98,7 +109,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
     <main className={styles.main}>
       {overviewScreen ? <header className={`${styles.heading} ${styles.greeting}`}>
         <div><h1>{greeting}, {account.firstName || "Admin"}!</h1><p>{adminDate(new Date().toISOString())}</p></div>
-        <button className={styles.primary} type="button" onClick={openFunding}>Fund Sandbox Account</button>
+        <Link className={styles.primary} href="/admin/users?verification=verified">Fund Sandbox Account</Link>
       </header> : <AdminHeading title="Users" breadcrumbs={<span aria-current="page">Manage Users</span>} />}
       <MetricCards metrics={metrics} />
       <div className={`${styles.surface} ${overviewScreen ? styles.twoPanels : ""}`}>
@@ -130,9 +141,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
                 formatNaira(user.totalReceivedMinor), user.payday ? ordinal(user.payday) : "—",
                 user.monthlySalaryMinor ? formatNaira(user.monthlySalaryMinor) : "—",
                 <div className={styles.rowActions}>
-                  {user.account.id === account.id
-                    ? <button className={styles.primary} type="button" onClick={openFunding}>Fund sandbox</button>
-                    : <small>Local admin only</small>}
+                  <SandboxFundingAction user={user} />
                   <UserLink user={user} />
                 </div>,
               ],
