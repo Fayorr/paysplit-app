@@ -78,11 +78,19 @@ Beneficiaries changes the user's configuration.
 
 ## Identity verification sandbox
 
-Copy the Prembly sandbox secret (`test_sk_…`) from **Integrations & API** into
-`PREMBLY_TEST_SECRET_KEY` in `apps/api/.env`, then restart the Express API.
+Set the Nigerian verification provider in `apps/api/.env` and restart Express
+after changing it. Both providers accept sandbox data and leave KYC pending.
+
+- **Dojah:** Copy the App ID and secret key from the **Sandbox** app into
+  `DOJAH_SANDBOX_APP_ID` and `DOJAH_SANDBOX_SECRET_KEY`. Set
+  `NIGERIA_IDENTITY_PROVIDER=dojah`.
+- **Prembly:** Copy the sandbox secret (`test_sk_…`) from **Integrations & API**
+  into `PREMBLY_TEST_SECRET_KEY`. Set `NIGERIA_IDENTITY_PROVIDER=prembly`.
+  Prembly is the default when the provider setting is empty.
+
 Sign in with an email-confirmed Nigerian profile and open onboarding to try the
-BVN, NIN, and liveness sample checks. Type the Prembly test number shown for
-BVN or NIN, or select **Use sample number**. These checks leave KYC pending.
+BVN, NIN, and liveness sample checks. Type the test number shown for the active
+provider or select **Use sample number**.
 
 For international profiles, use [Didit Console](https://business.didit.me/) in
 **Test mode**. Create a user verification workflow with ID Verification, Passive
