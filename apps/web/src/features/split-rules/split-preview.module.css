@@ -25,6 +25,7 @@
 }
 .primary:disabled { opacity: .65; cursor: wait; }
 .error { margin: 0; color: #b42318; font-size: 14px; }
+.depositDate { margin: 0; color: #475467; font-size: 14px; }
 .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .result { display: grid; gap: 12px; }

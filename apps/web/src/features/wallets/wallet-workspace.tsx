@@ -58,7 +58,7 @@ export function WalletWorkspace({ walletId }: { walletId?: string }) {
     setPage((previous) => {
       if (previous.status !== "ready") return previous;
       const wallets = walletId
-        ? [wallet]
+        ? [{ ...wallet, sandboxBalanceMinor: wallet.sandboxBalanceMinor ?? previous.wallets[0]?.sandboxBalanceMinor }]
         : [wallet, ...previous.wallets.filter((item) => item.id !== wallet.id)];
       return { ...previous, wallets };
     });

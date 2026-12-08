@@ -1,0 +1,53 @@
+import type {
+  SandboxSplitConfirmation, SandboxSplitResult, SandboxSplitReview,
+} from "@paysplit/contracts/monnify-sandbox";
+
+import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
+import { ApiError } from "../../middleware/api-errors.js";
+import { isLocalSandbox } from "../../middleware/local-admin.js";
+import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
+import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
+
+type Session = VerifiedSessionLocals["session"];
+
+const reviewErrors: Record<string, string> = {
+  PS002: "Set up your sandbox salary account before running a split.",
+  PS007: "There are no unprocessed sandbox deposits with funds available.",
+  PS008: "Activate at least one split rule first.",
+  PS009: "This sandbox deposit has already been split. Open a new review.",
+  PS010: "Your available funds or active rules changed. Open a new review.",
+  PS011: "None of your active rules can be funded from this deposit.",
+};
+
+async function requireSandboxVerification(session: Session) {
+  if (!isLocalSandbox()) throw new ApiError(403, "Run Now is currently available in the local sandbox.");
+  const { stage } = await getIdentityVerificationProgress(session);
+  if (stage !== "complete") {
+    throw new ApiError(409, "Complete sandbox identity and liveness checks before running a split.", "SPLIT_KYC_REQUIRED");
+  }
+}
+
+function requireReviewData<T>(data: T | null, error: { code: string } | null): T {
+  const message = error && reviewErrors[error.code];
+  if (error && message) throw new ApiError(409, message, error.code);
+  if (error || data === null) throw new ApiError(503, "Could not confirm the sandbox split. Try again.");
+  return data;
+}
+
+export async function reviewSandboxSplit(session: Session): Promise<SandboxSplitReview> {
+  await requireSandboxVerification(session);
+  const { data, error } = await createSupabaseServiceClient().rpc("review_monnify_sandbox_split", {
+    p_user_id: session.account.id,
+  });
+  return requireReviewData(data, error);
+}
+
+export async function confirmSandboxSplit(session: Session, input: SandboxSplitConfirmation): Promise<SandboxSplitResult> {
+  await requireSandboxVerification(session);
+  const { data, error } = await createSupabaseServiceClient().rpc("confirm_monnify_sandbox_split", {
+    p_user_id: session.account.id,
+    p_deposit_id: input.depositId,
+    p_review_token: input.reviewToken,
+  });
+  return requireReviewData(data, error);
+}

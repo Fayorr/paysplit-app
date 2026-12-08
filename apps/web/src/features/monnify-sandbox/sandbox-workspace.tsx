@@ -29,7 +29,8 @@ function Activity({ ledger }: { ledger: SandboxLedger }) {
           return (
             <li key={movement.id}>
               <div>
-                <strong>{incoming ? "Simulated deposit" : `Simulated disbursement to ${movement.beneficiaryName}`}</strong>
+                <strong>{incoming ? "Simulated deposit" : movement.kind === "simulated_wallet_allocation"
+                  ? `Simulated allocation to ${movement.walletName}` : `Simulated disbursement to ${movement.beneficiaryName}`}</strong>
                 <time dateTime={movement.createdAt}>{dateFormat.format(new Date(movement.createdAt))}</time>
               </div>
               <span className={incoming ? styles.incoming : styles.outgoing}>
