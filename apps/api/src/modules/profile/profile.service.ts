@@ -1,5 +1,5 @@
 import type { ProfileBasics } from "@paysplit/contracts/profile";
-import { parsePhoneNumberFromString } from "libphonenumber-js/mobile";
+import { isSupportedCountry, parsePhoneNumberFromString } from "libphonenumber-js/mobile";
 
 import { ApiError } from "../../middleware/api-errors.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
@@ -27,12 +27,15 @@ export async function getProfile(client: ProfileClient, userId: string) {
 
 export async function saveProfile(client: ProfileClient, userId: string, input: ProfileBasics) {
   const phone = parsePhoneNumberFromString(input.phoneNumber, {
-    defaultCountry: input.country,
+    defaultCountry: isSupportedCountry(input.country) ? input.country : undefined,
     extract: false,
   });
 
-  if (phone?.country !== input.country || phone.getType() !== "MOBILE" || phone.ext) {
-    throw new ApiError(400, "Enter a valid Nigerian mobile phone number.", "INVALID_PHONE");
+  const isNigeria = input.country === "NG";
+  if (!phone?.isValid() || phone.getType() !== "MOBILE" || phone.ext || (isNigeria && phone.country !== "NG")) {
+    const message = isNigeria ? "Enter a valid Nigerian mobile phone number."
+      : "Enter a valid mobile phone number with its country code.";
+    throw new ApiError(400, message, "INVALID_PHONE");
   }
 
   const { data, error } = await client
