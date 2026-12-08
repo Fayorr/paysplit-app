@@ -78,11 +78,10 @@
 }
 
 .primary {
-  background: #2fa4e7;
-  color: #0a2638;
+  background: var(--button-blue);
+  color: var(--button-blue-text);
 }
 
-.primary:hover { background: #59b9ed; }
 .primary:disabled, .secondary:disabled { opacity: .65; cursor: wait; }
 .add picture, .add img { display: block; }
 

@@ -68,13 +68,12 @@
 .save {
   border: 0;
   border-radius: 12px;
-  background: #2fa4e7;
-  color: #0a2638;
+  background: var(--button-blue);
+  color: var(--button-blue-text);
   font-weight: 600;
   cursor: pointer;
 }
 
-.save:hover { background: #59b9ed; }
 .save:disabled { opacity: .65; cursor: wait; }
 
 @media (max-width: 650px) {

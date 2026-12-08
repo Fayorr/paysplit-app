@@ -14,18 +14,17 @@
   justify-content: center;
   gap: 8px;
   padding: 10px 16px;
-  border: 1px solid #33a7f5;
+  border: 1px solid var(--button-blue);
   border-radius: 12px;
-  background: #33a7f5;
-  color: #0b2c41;
+  background: var(--button-blue);
+  color: var(--button-blue-text);
   font-size: 14px;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
 .primary:disabled, .secondary:disabled { opacity: .6; cursor: not-allowed; }
-.primary:not(:disabled):hover { background: #62bdfb; }
-.secondary { background: #fff; color: #0873b4; }
+.secondary { border-color: #33a7f5; background: #fff; color: #0873b4; }
 .secondary:not(:disabled):hover { background: #edf7ff; }
 @media (max-width: 620px) {
   .main { width: calc(100% - 24px); }
