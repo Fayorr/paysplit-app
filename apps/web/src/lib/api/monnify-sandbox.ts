@@ -1,5 +1,5 @@
 import type {
-  SandboxDisbursementInput, SandboxLedger, SandboxOverview,
+  SandboxDisbursementInput, SandboxHistoryPage, SandboxHistoryQuery, SandboxInsights, SandboxLedger, SandboxOverview,
   SandboxSplitConfirmation, SandboxSplitResult, SandboxSplitReview,
 } from "@paysplit/contracts/monnify-sandbox";
 
@@ -7,6 +7,18 @@ import { apiRequest } from "./client";
 
 export function getSandboxOverview(signal?: AbortSignal) {
   return apiRequest<SandboxOverview>("monnify-sandbox", { signal });
+}
+
+export function getSandboxActivity(query: SandboxHistoryQuery, signal?: AbortSignal) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value) params.set(key, value);
+  }
+  return apiRequest<SandboxHistoryPage>(`monnify-sandbox/activity?${params}`, { signal });
+}
+
+export function getSandboxInsights(signal?: AbortSignal) {
+  return apiRequest<SandboxInsights>("monnify-sandbox/insights", { signal });
 }
 
 export function simulateSandboxDisbursement(body: SandboxDisbursementInput) {
