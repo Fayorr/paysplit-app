@@ -27,7 +27,9 @@ test("Dojah sends only fixed samples to its sandbox with raw server-side authori
       case "/api/v1/kyc/bvn":
         assert.equal(options.method, "GET");
         assert.equal(endpoint.searchParams.get("bvn"), dojah.bvn);
-        return Response.json({ entity: { bvn: { status: true } } });
+        return Response.json({ entity: {
+          bvn: dojah.bvn, first_name: { status: true }, last_name: { status: true },
+        } });
       case "/api/v1/kyc/nin":
         assert.equal(options.method, "GET");
         assert.equal(endpoint.searchParams.get("nin"), dojah.nin);
@@ -67,4 +69,20 @@ test("a missing or refused Dojah key never falls back to Prembly", async (contex
   process.env.DOJAH_SANDBOX_SECRET_KEY = "fixture-secret";
   await assert.rejects(runSandboxCheck("nin"), isError(503, "IDENTITY_SANDBOX_ACCESS_DENIED"));
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("Dojah accepts the documented BVN object only when the sandbox names match", async (context) => {
+  process.env.NIGERIA_IDENTITY_PROVIDER = "dojah";
+  process.env.DOJAH_SANDBOX_APP_ID = "fixture-app";
+  process.env.DOJAH_SANDBOX_SECRET_KEY = "fixture-secret";
+  let firstNameMatches = false;
+  context.mock.method(globalThis, "fetch", async () => Response.json({ entity: {
+    bvn: { status: true }, first_name: { status: firstNameMatches }, last_name: { status: true },
+  } }));
+
+  await assert.rejects(runSandboxCheck("bvn", dojah.bvn), isError(502, "IDENTITY_SANDBOX_PROVIDER_ERROR"));
+  firstNameMatches = true;
+  assert.deepEqual(await runSandboxCheck("bvn", dojah.bvn), {
+    mode: "sandbox", method: "bvn", outcome: "sample_received",
+  });
 });
