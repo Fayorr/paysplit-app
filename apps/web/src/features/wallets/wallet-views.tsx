@@ -19,16 +19,18 @@ const categoryIcon = {
   Emergency: "emergency",
 } as const;
 
-function WalletTarget({ amount }: { amount: number }) {
+function WalletTarget({ amount, balance }: { amount: number; balance: number }) {
+  const completion = Math.floor(Math.min(balance, amount) / amount * 100);
   return (
     <div className={styles.target}>
-      <span>Target: {formatNaira(amount)}</span><strong>0%</strong>
-      <progress max={amount} value={0} aria-label="Progress towards Wallet target" />
+      <span>Target: {formatNaira(amount)}</span><strong>{completion}%</strong>
+      <progress max={amount} value={Math.min(balance, amount)} aria-label="Progress towards Wallet target" />
     </div>
   );
 }
 
 function WalletCard({ wallet }: { wallet: Wallet }) {
+  const balance = wallet.sandboxBalanceMinor ?? 0;
   const icon = wallet.category === "Travel" || wallet.category === "Emergency"
     ? categoryIcon[wallet.category]
     : "wallet";
@@ -41,9 +43,11 @@ function WalletCard({ wallet }: { wallet: Wallet }) {
           <Image src={`/wallets/${icon}.svg`} width={37} height={37} alt="" />
         </picture>
         <div className={styles.cardName}><h3>{wallet.name}</h3><p>{wallet.category}</p></div>
-        <span className={styles.balance} aria-label="Available balance is zero naira">{formatNaira(0)}</span>
+        <span className={styles.balance} aria-label={`${wallet.sandboxBalanceMinor === undefined ? "Available" : "Sandbox"} balance: ${formatNaira(balance)}`}>
+          {formatNaira(balance)}
+        </span>
       </div>
-      {wallet.targetAmountMinor !== null && <WalletTarget amount={wallet.targetAmountMinor} />}
+      {wallet.targetAmountMinor !== null && <WalletTarget amount={wallet.targetAmountMinor} balance={balance} />}
       <div className={styles.cardFooter}>
         <time dateTime={wallet.createdAt}>Created: {createdDate.format(new Date(wallet.createdAt))}</time>
         <Link href={`/destinations/wallets/${wallet.id}`} aria-label={`View ${wallet.name} Wallet`}>
@@ -87,6 +91,7 @@ export function WalletCollection({ wallets, create }: { wallets: Wallet[]; creat
 }
 
 export function WalletDetails({ wallet, rule, edit }: { wallet: Wallet; rule: WalletSplitRule | null; edit: () => void }) {
+  const balance = wallet.sandboxBalanceMinor ?? 0;
   return (
     <section className={styles.details} aria-labelledby="wallet-heading">
       <header className={styles.detailsHeading}>
@@ -103,13 +108,16 @@ export function WalletDetails({ wallet, rule, edit }: { wallet: Wallet; rule: Wa
       </header>
       {wallet.description && <p className={styles.walletDescription}>{wallet.description}</p>}
       <div className={styles.stats}>
-        {[["Available Balance", "Available in Wallet"], ["Total Allocated", "Cumulative salary split"],
-          ["Total Moved Back", "Transferred to salary balance"]].map(([label, caption]) => (
-          <section className={styles.stat} key={label}><h3>{label}</h3><p>{formatNaira(0)}</p><small>{caption}</small></section>
+        {[
+          { label: "Available Balance", caption: wallet.sandboxBalanceMinor === undefined ? "Available in Wallet" : "Available in sandbox Wallet", amount: balance },
+          { label: "Total Allocated", caption: "Cumulative salary split", amount: balance },
+          { label: "Total Moved Back", caption: "Transferred to salary balance", amount: 0 },
+        ].map(({ label, caption, amount }) => (
+          <section className={styles.stat} key={label}><h3>{label}</h3><p>{formatNaira(amount)}</p><small>{caption}</small></section>
         ))}
         <section className={styles.stat}>
           <h3>Goal Progress Target</h3>
-          {wallet.targetAmountMinor !== null ? <WalletTarget amount={wallet.targetAmountMinor} /> : <p>No target set</p>}
+          {wallet.targetAmountMinor !== null ? <WalletTarget amount={wallet.targetAmountMinor} balance={balance} /> : <p>No target set</p>}
         </section>
       </div>
       <section className={styles.linkedRule}>

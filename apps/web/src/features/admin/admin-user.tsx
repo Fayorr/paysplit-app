@@ -33,7 +33,9 @@ function FinancialActivity({ details }: { details: AdminUserDetails }) {
           return {
             id: movement.id,
             cells: [
-              credit ? "Simulated deposit" : `Simulated disbursement · ${movement.beneficiaryName ?? "Beneficiary"}`,
+              credit ? "Simulated deposit" : movement.kind === "simulated_wallet_allocation"
+                ? `Simulated Wallet allocation · ${movement.walletName ?? "Wallet"}`
+                : `Simulated disbursement · ${movement.beneficiaryName ?? "Beneficiary"}`,
               adminDate(movement.createdAt),
               <strong className={credit ? styles.credit : styles.debit}>{credit ? "+" : "−"}{formatNaira(movement.amountMinor)}</strong>,
             ],

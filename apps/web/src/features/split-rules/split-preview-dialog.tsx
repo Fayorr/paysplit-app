@@ -10,22 +10,26 @@ import { formatNaira, parseNairaInput } from "@/lib/money/naira";
 
 import styles from "./split-preview.module.css";
 
-function outcomeText(allocation: SplitPreviewAllocation) {
-  if (allocation.outcome === "planned") return "Would allocate";
+function outcomeText(allocation: SplitPreviewAllocation, completed: boolean) {
+  if (allocation.outcome === "planned") return completed ? "Allocated" : "Would allocate";
   if (allocation.outcome === "below_one_kobo") return "Skipped · Below one kobo";
   return `Skipped · Only ${formatNaira(allocation.availableBeforeMinor)} left`;
 }
 
-function PreviewResult({ result }: { result: SplitPreview }) {
+export function SplitAllocationBreakdown({ result, availableMinor, completed = false }: {
+  result: SplitPreview; availableMinor?: number; completed?: boolean;
+}) {
   const label = useId();
 
   return (
     <section className={styles.result} aria-labelledby={label}>
-      <h3 id={label}>Estimated split</h3>
+      <h3 id={label}>{completed ? "Split result" : "Estimated split"}</h3>
       <dl className={styles.totals}>
-        <div><dt>Sample salary</dt><dd>{formatNaira(result.amountMinor)}</dd></div>
+        <div><dt>{availableMinor === undefined ? "Sample salary" : "Original deposit"}</dt><dd>{formatNaira(result.amountMinor)}</dd></div>
+        {availableMinor !== undefined && availableMinor !== result.amountMinor &&
+          <div><dt>Available from deposit</dt><dd>{formatNaira(availableMinor)}</dd></div>}
         <div><dt>Total allocation</dt><dd>{formatNaira(result.allocatedMinor)}</dd></div>
-        <div><dt>Remaining salary</dt><dd>{formatNaira(result.remainingMinor)}</dd></div>
+        <div><dt>{availableMinor === undefined ? "Remaining salary" : "Remaining from deposit"}</dt><dd>{formatNaira(result.remainingMinor)}</dd></div>
       </dl>
       {result.allocations.length ? (
         <ol className={styles.allocations}>
@@ -36,7 +40,7 @@ function PreviewResult({ result }: { result: SplitPreview }) {
                 <div>
                   <strong>{allocation.ruleName}</strong>
                   <p>{allocation.destinationName} · Priority {allocation.priority}</p>
-                  <p>{outcomeText(allocation)}</p>
+                  <p>{outcomeText(allocation, completed)}</p>
                 </div>
                 <p className={styles.requested}>
                   {allocation.outcome !== "planned" && "Requested "}{formatNaira(allocation.requestedMinor)}
@@ -107,7 +111,7 @@ export function SplitPreviewDialog({ onClose, onSessionExpired, onCalculated }: 
               }} />
           </label>
           {error && <p className={styles.error} role="alert">{error}</p>}
-          {result && <PreviewResult result={result} />}
+          {result && <SplitAllocationBreakdown result={result} />}
           <p className={styles.status} role="status">
             {result ? "Preview calculated." : ""}
           </p>
