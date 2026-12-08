@@ -1,0 +1,114 @@
+"use client";
+
+import type { AdminAccount } from "@paysplit/contracts/admin";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+import { getAdminSession } from "@/lib/api/admin";
+import { authRequest } from "@/lib/api/auth";
+import type { AdminContext } from "@/types/pages/admin";
+
+import { SandboxFundingDialog } from "./sandbox-funding-dialog";
+import { useAdminResource } from "./use-admin-resource";
+import styles from "./admin.module.css";
+
+const actions = [
+  { href: "/admin", label: "Overview" },
+  { href: "/admin/users", label: "Manage Users" },
+  { href: "/admin/settings", label: "Settings" },
+] as const;
+
+const Context = createContext<AdminContext | null>(null);
+
+export function useAdmin() {
+  const value = useContext(Context);
+  if (!value) throw new Error("The admin workspace requires a verified admin session.");
+  return value;
+}
+
+export function AdminBrand({ href = "/admin" }: { href?: string }) {
+  return <Link className={styles.brand} href={href}>
+    <Image src="/wallets/brand.svg" alt="" width={30} height={30} />Paysplit
+  </Link>;
+}
+
+export function adminName(account: Pick<AdminAccount, "firstName" | "lastName" | "email">) {
+  return [account.firstName, account.lastName].filter(Boolean).join(" ") || account.email || "Unknown user";
+}
+
+export function AdminAvatar({ name }: { name: string }) {
+  return <span className={styles.avatar} aria-hidden="true">
+    {name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
+  </span>;
+}
+
+function ProtectedAdminShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { state, setState } = useAdminResource(getAdminSession);
+  const [fundingOpen, setFundingOpen] = useState(false);
+  const [fundingRevision, setFundingRevision] = useState(0);
+
+  useEffect(() => {
+    if (state.status === "error" && state.unauthorized) {
+      router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [pathname, router, state]);
+
+  if (state.status !== "ready") {
+    return <div className={styles.screen}>
+      <header className={styles.bar}><AdminBrand href="/" /></header>
+      <main className={styles.main}>
+        {state.status === "error" && !state.unauthorized
+          ? <p role="alert">{state.message}</p>
+          : <p role="status">Checking admin access…</p>}
+      </main>
+    </div>;
+  }
+
+  const { data: account } = state;
+  const name = adminName(account);
+  return (
+    <Context.Provider value={{
+      account, updateAccount: (data) => setState({ status: "ready", data }),
+      openFunding: () => setFundingOpen(true), fundingRevision,
+    }}>
+      <div className={styles.screen}>
+        <header className={styles.bar}>
+          <AdminBrand />
+          <nav className={styles.nav} aria-label="Admin navigation">
+            {actions.map(({ href, label }) => {
+              const current = href === "/admin" ? pathname === href : pathname.startsWith(href);
+              return <Link key={href} href={href} aria-current={current ? "page" : undefined}>{label}</Link>;
+            })}
+          </nav>
+          <div className={styles.utilities}>
+            <Link className={styles.iconControl} href="/admin/users" aria-label="Search users">
+              <Image src="/dashboard/search.svg" width={20} height={20} alt="" />
+            </Link>
+            <Link className={styles.iconControl} href="/admin#salary-activity" aria-label="Recent salary activity">
+              <Image src="/dashboard/bell.svg" width={20} height={20} alt="" />
+            </Link>
+            <Link className={styles.account} href="/admin/settings" aria-label="Admin account settings">
+              <AdminAvatar name={name} /><span>{account.firstName || "Admin"}</span>
+            </Link>
+          </div>
+        </header>
+        {children}
+        {fundingOpen && <SandboxFundingDialog key={account.id} account={account}
+          onClose={() => setFundingOpen(false)} onUpdated={() => setFundingRevision((value) => value + 1)} />}
+      </div>
+    </Context.Provider>
+  );
+}
+
+export function AdminShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  return pathname === "/admin/login" ? children : <ProtectedAdminShell>{children}</ProtectedAdminShell>;
+}
+
+export async function signOutAdmin() {
+  await authRequest("sign-out", { method: "POST" });
+}
