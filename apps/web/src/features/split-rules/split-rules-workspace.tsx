@@ -3,7 +3,7 @@
 import { planAllocations } from "@paysplit/contracts/split-allocations";
 import {
   compareSplitRules, splitDestination, splitRuleStatusLabels,
-  type SplitDestination, type SplitPreview, type SplitRule, type SplitRuleStatusInput,
+  type SplitDestination, type SplitRule, type SplitRuleStatusInput,
 } from "@paysplit/contracts/split-rules";
 import Image from "next/image";
 import Link from "next/link";
@@ -36,7 +36,6 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   const [showEditor, setShowEditor] = useState(Boolean(initialDestination));
   const [showPreview, setShowPreview] = useState(false);
   const [showSandboxSplit, setShowSandboxSplit] = useState(false);
-  const [preview, setPreview] = useState<SplitPreview | null>(null);
   const [monthlySalary, setMonthlySalary] = useState<MonthlySalaryState>({ status: "loading" });
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
@@ -82,12 +81,11 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   const savedRules = overview ? [...overview.rules, ...overview.beneficiaryRules] : [];
   const activeRules = savedRules.filter((rule) => rule.status === "active");
   const hasActiveRules = activeRules.length > 0;
-  const baseline = hasActiveRules && monthlySalary.status === "ready" && monthlySalary.amountMinor !== null
+  const baseline = monthlySalary.status === "ready" && monthlySalary.amountMinor !== null
     ? planAllocations(activeRules, monthlySalary.amountMinor, ({ kind, id }) =>
       kind === "wallet" ? walletsById.get(id)?.name ?? "Wallet" : beneficiariesById.get(id)?.name ?? "Beneficiary")
     : null;
-  const displayedAllocations = hasActiveRules ? baseline : preview;
-  const allocationsByDestination = new Map(displayedAllocations?.allocations.map(({ destination, allocatedMinor }) =>
+  const allocationsByDestination = new Map(baseline?.allocations.map(({ destination, allocatedMinor }) =>
     [`${destination.kind}-${destination.id}`, allocatedMinor]));
   const rules = savedRules.filter((rule) => statusFilter === "all" || rule.status === statusFilter).map((rule) => {
     const destination = splitDestination(rule);
@@ -107,7 +105,6 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   }
 
   function applyRule(destination: SplitDestination, rule?: SplitRule) {
-    setPreview(null);
     setPage((previous) => {
       if (previous.status !== "ready") return previous;
       const next = { ...previous.overview };
@@ -181,8 +178,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
         {overview && !validDestination && <p className={styles.feedback} role="alert">Destination not found.</p>}
         {overview && (
           <div className={styles.panel}>
-            <AllocationSummary result={displayedAllocations} ruleCount={savedRules.length}
-              monthlySalary={hasActiveRules ? monthlySalary : undefined} />
+            <AllocationSummary result={baseline} hasActiveRules={hasActiveRules} monthlySalary={monthlySalary} />
             <section className={styles.rules} aria-labelledby="rules-title">
               <header className={styles.rulesHeader}>
                 <h2 id="rules-title">All Salary Rules</h2>
@@ -202,7 +198,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
                   <table>
                     <thead>
                       <tr><th scope="col">Rule Name</th><th scope="col">Destination</th><th scope="col">Method</th>
-                        <th scope="col">Date Created</th><th scope="col">{hasActiveRules ? "Monthly Allocation" : "Preview Allocation"}</th>
+                        <th scope="col">Date Created</th><th scope="col">Monthly Allocation</th>
                         <th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Action</th></tr>
                     </thead>
                     <tbody>
@@ -254,7 +250,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
             setStatusError("");
           }} />}
         {showPreview &&
-          <SplitPreviewDialog onClose={() => setShowPreview(false)} onCalculated={setPreview}
+          <SplitPreviewDialog onClose={() => setShowPreview(false)}
             onSessionExpired={() => router.replace("/sign-in")} />}
         {showSandboxSplit && <SandboxSplitDialog onClose={() => setShowSandboxSplit(false)} onSessionExpired={goToSignIn} />}
         {overview && hasDestinations && showEditor && validDestination && (

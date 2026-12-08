@@ -8,10 +8,10 @@ import styles from "./split-rules.module.css";
 
 const colors = ["#33a7f5", "#1f6c8c", "#121212", "#7f4fc7", "#14787b", "#1b456f"];
 
-export function AllocationSummary({ result, ruleCount, monthlySalary }: {
+export function AllocationSummary({ result, hasActiveRules, monthlySalary }: {
   result: SplitPreview | null;
-  ruleCount: number;
-  monthlySalary?: MonthlySalaryState;
+  hasActiveRules: boolean;
+  monthlySalary: MonthlySalaryState;
 }) {
   const items = result?.allocations.filter((item) => item.allocatedMinor > 0) ?? [];
   const allocatedPercentage = result ? Math.round(result.allocatedMinor / result.amountMinor * 100) : 0;
@@ -20,7 +20,7 @@ export function AllocationSummary({ result, ruleCount, monthlySalary }: {
     <section className={styles.summary} aria-labelledby="allocation-heading">
       <div className={styles.summaryValues}>
         <div>
-          <h2 id="allocation-heading">{monthlySalary ? "Monthly Salary Baseline" : "Sample Salary Baseline"}</h2>
+          <h2 id="allocation-heading">Monthly Salary Baseline</h2>
           <strong>{result ? formatNaira(result.amountMinor) : "—"}</strong>
         </div>
         <dl>
@@ -30,11 +30,12 @@ export function AllocationSummary({ result, ruleCount, monthlySalary }: {
       </div>
       <div className={styles.summaryProgress}>
         <p aria-live="polite">
-          {result ? `Allocation progress: ${allocatedPercentage}% of ${monthlySalary ? "your monthly salary" : "the sample salary"}`
-            : monthlySalary?.status === "loading" ? "Loading monthly salary…"
-            : monthlySalary?.status === "error" ? "Could not load your monthly salary. Refresh to try again."
-            : monthlySalary ? <><Link href="/dashboard?setup=1">Add your monthly salary</Link> to calculate allocations.</>
-            : `${ruleCount} saved ${ruleCount === 1 ? "rule" : "rules"}`}
+          {result
+            ? hasActiveRules ? `Allocation progress: ${allocatedPercentage}% of your monthly salary`
+              : "Activate a rule to allocate part of your monthly salary."
+            : monthlySalary.status === "loading" ? "Loading monthly salary…"
+            : monthlySalary.status === "error" ? "Could not load your monthly salary. Refresh to try again."
+            : <><Link href="/dashboard?setup=1">Add your monthly salary</Link> to calculate allocations.</>}
         </p>
         <div className={styles.allocationBar} aria-hidden="true">
           {result && items.map(({ destination, allocatedMinor }, index) => (
@@ -43,7 +44,7 @@ export function AllocationSummary({ result, ruleCount, monthlySalary }: {
           ))}
         </div>
         {result && (
-          <ul className={styles.allocationLegend} aria-label={monthlySalary ? "Monthly allocations" : "Preview allocations"}>
+          <ul className={styles.allocationLegend} aria-label="Monthly allocations">
             {items.map(({ destination, destinationName, allocatedMinor }, index) => (
               <li key={`${destination.kind}-${destination.id}`}>
                 <span style={{ backgroundColor: colors[index % colors.length] }} />
