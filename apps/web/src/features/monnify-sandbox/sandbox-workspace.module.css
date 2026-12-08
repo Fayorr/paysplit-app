@@ -1,0 +1,112 @@
+.screen {
+  min-height: 100vh;
+  background: #f7fafd;
+  color: #13202a;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px max(20px, calc((100vw - 1060px) / 2));
+  background: #fff;
+  border-bottom: 1px solid #e0e7ee;
+  font-size: 0.875rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 52px 20px 64px;
+}
+
+.title { margin-bottom: 28px; }
+.title span { color: #155f92; font-weight: 650; font-size: 0.85rem; }
+.title h1 { margin: 6px 0 10px; font-size: clamp(2rem, 4vw, 3.25rem); letter-spacing: -0.045em; }
+.title p, .activity p, .form p { font-size: 0.9rem; color: #485b6b; }
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.balance, .form, .activity {
+  border: 1px solid #dce6ef;
+  border-radius: 18px;
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.balance {
+  color: #effaff;
+  background: radial-gradient(ellipse at 88% 100%, #125679, transparent 80%), #0a2336;
+  border-color: transparent;
+  overflow-wrap: anywhere;
+}
+
+.balance h2, .form h2, .activity h2 { margin: 0 0 14px; font-size: 1.05rem; }
+.balance > strong { display: block; font-size: clamp(2rem, 5vw, 3.1rem); letter-spacing: -0.045em; }
+.balance p { margin: 14px 0 8px; }
+.balance code { color: #c6e7f8; font-size: 0.78rem; }
+.form, .activity { background: #fff; }
+.form { display: grid; gap: 14px; align-content: start; }
+.form h2, .form p { margin: 0; }
+.form label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; }
+.field { display: grid; gap: 6px; }
+.form input, .form select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #aebfce;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.form button {
+  justify-self: start;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #0674b5;
+  color: #fff;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.form button:disabled { opacity: 0.6; cursor: default; }
+.form .error { color: #8b2427; }
+.activity { margin-top: 20px; }
+.activity ul { padding: 0; margin: 0; list-style: none; }
+.activity li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  border-top: 1px solid #e5edf4;
+  padding: 12px 0;
+  font-size: 0.875rem;
+}
+
+.activity li:last-child { padding-bottom: 0; }
+.activity time { color: #485b6b; display: block; margin-top: 4px; font-size: 0.75rem; }
+.activity li span { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; }
+.incoming, .form .incoming { color: #136241; }
+.outgoing { color: #70373a; }
+
+@media (max-width: 700px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .main { padding-top: 32px; }
+}
