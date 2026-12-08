@@ -22,6 +22,7 @@ import type { DashboardOverview, DashboardSession } from "@/types/pages/dashboar
 import { CashFlowChart, SalaryPartition } from "./dashboard-charts";
 import { RecentActivity, WalletSummary } from "./dashboard-activity";
 import styles from "./dashboard.module.css";
+import { SalaryBalance } from "./salary-balance";
 
 const lagosDate = new Intl.DateTimeFormat("en-NG", { dateStyle: "full", timeZone: "Africa/Lagos" });
 const lagosHour = new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" });
@@ -129,11 +130,7 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
             </section>
 
             <div className={styles.overview}>
-              <section className={styles.balance} aria-labelledby="salary-balance">
-                <h2 id="salary-balance">Salary Account Balance</h2>
-                <strong>₦0.00</strong>
-                <p>Salary account pending <Link href="/settings#salary-account">View Account Details</Link></p>
-              </section>
+              <SalaryBalance />
               <section className={styles.stat} aria-labelledby="split-allocation">
                 <h2 id="split-allocation"><Link href="/split-rules">Split Allocation
                   <Image src="/dashboard/arrow.svg" width={24} height={24} alt="" /></Link></h2>
