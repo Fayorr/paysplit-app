@@ -9,7 +9,7 @@ import { getAdminUser } from "@/lib/api/admin";
 import { formatNaira } from "@/lib/money/naira";
 import { formatAllocation } from "@/lib/money/split-allocation";
 
-import { AdminHeading, MetricCards } from "./admin-overview";
+import { AdminHeading, MetricCards, SandboxFundingAction } from "./admin-overview";
 import { AdminAvatar, adminName, useAdmin } from "./admin-shell";
 import { AdminPanel, AdminSearch, AdminTable, SalaryReceiptTable, Status, VerificationStatus, adminDate, countryName, ordinal } from "./admin-tables";
 import { useAdminResource } from "./use-admin-resource";
@@ -119,7 +119,7 @@ function UserVerification({ details }: { details: AdminUserDetails }) {
 }
 
 export function AdminUserPage({ id }: { id: string }) {
-  const { account, openFunding, fundingRevision } = useAdmin();
+  const { fundingRevision } = useAdmin();
   const load = useCallback((signal: AbortSignal) => getAdminUser(id, signal), [id]);
   const { state } = useAdminResource(load, fundingRevision);
   const [tab, setTab] = useState<typeof tabs[number]>("Transactions");
@@ -135,7 +135,7 @@ export function AdminUserPage({ id }: { id: string }) {
   return <main className={styles.main}>
     <AdminHeading title="Users" breadcrumbs={<><Link href="/admin/users">Manage Users</Link><span aria-hidden="true">/</span>
       <span aria-current="page">{name}</span></>}
-      action={account.id === id && <button className={styles.primary} type="button" onClick={openFunding}>Fund Sandbox Account</button>} />
+      action={<SandboxFundingAction user={user} />} />
     <section className={styles.userBanner} aria-label="User profile">
       <AdminAvatar name={name} />
       <div>

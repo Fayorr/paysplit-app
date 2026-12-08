@@ -1,4 +1,5 @@
 import type { AdminAccount, AdminOverview, AdminProfileInput, AdminUserDetails } from "@paysplit/contracts/admin";
+import type { SandboxDepositInput, SandboxLedger } from "@paysplit/contracts/monnify-sandbox";
 
 import { ApiRequestError, apiRequest } from "./client";
 
@@ -18,4 +19,20 @@ export function getAdminUser(id: string, signal?: AbortSignal) {
 
 export function saveAdminProfile(body: AdminProfileInput) {
   return apiRequest<AdminAccount>("admin/settings", { body, method: "PUT" });
+}
+
+function fundingPath(userId: string) {
+  return `admin/users/${encodeURIComponent(userId)}/sandbox`;
+}
+
+export function getAdminFundingLedger(userId: string, signal?: AbortSignal) {
+  return apiRequest<SandboxLedger | null>(fundingPath(userId), { signal });
+}
+
+export function setupAdminSandboxAccount(userId: string) {
+  return apiRequest<SandboxLedger>(`${fundingPath(userId)}/account`, { method: "POST" });
+}
+
+export function fundAdminSandboxAccount(userId: string, body: SandboxDepositInput) {
+  return apiRequest<SandboxLedger>(`${fundingPath(userId)}/deposits`, { body });
 }
