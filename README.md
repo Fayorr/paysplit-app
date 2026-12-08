@@ -33,17 +33,18 @@ Copy `apps/api/.env.example` to `apps/api/.env` and set `SUPABASE_PUBLISHABLE_KE
 
 If the local stack is already running when you pull a schema change, run `npx supabase@3.5.0 migration up` to apply pending migrations locally while retaining existing users and data.
 
-To send local Auth emails to real inboxes with Resend, set these variables in
-the ignored `supabase/.env` file. Use an address on a verified sending domain
-and a Resend API key with Sending Access.
+To deliver local Supabase Auth codes through Gmail, enable 2-Step Verification
+on the Google account and create a Google app password. Put the app password
+without spaces in the ignored `supabase/.env` file. Use the same Gmail address
+for the SMTP username and sender.
 
 ```dotenv
 SUPABASE_AUTH_EMAIL_SMTP_ENABLED=true
-SUPABASE_AUTH_EMAIL_SMTP_HOST=smtp.resend.com
+SUPABASE_AUTH_EMAIL_SMTP_HOST=smtp.gmail.com
 SUPABASE_AUTH_EMAIL_SMTP_PORT=587
-SUPABASE_AUTH_EMAIL_SMTP_USER=resend
+SUPABASE_AUTH_EMAIL_SMTP_USER=your-address@gmail.com
 SUPABASE_AUTH_EMAIL_SMTP_PASS=
-SUPABASE_AUTH_EMAIL_SMTP_ADMIN_EMAIL=auth@example.com
+SUPABASE_AUTH_EMAIL_SMTP_ADMIN_EMAIL=your-address@gmail.com
 SUPABASE_AUTH_EMAIL_SMTP_SENDER_NAME=PaySplit
 ```
 
