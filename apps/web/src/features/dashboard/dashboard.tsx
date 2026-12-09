@@ -88,10 +88,14 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
     setOnboardingDialog("summary");
   }
 
-  const onboardingDescription = kycComplete ? "Your sandbox identity checks are complete. Open the setup checklist to continue."
-    : "Prepare your account for salary deposits and splits.";
   const wallets = data.state === "ready" ? data.wallets : [];
   const savedRuleCount = data.state === "ready" ? data.splits.rules.length + data.splits.beneficiaryRules.length : null;
+  // Setup is done once there is somewhere to send money (a Wallet or a Beneficiary) and a rule that sends it.
+  const setupComplete = data.state === "ready"
+    && wallets.length + data.splits.beneficiaries.length > 0 && (savedRuleCount ?? 0) > 0;
+  const onboardingDescription = setupComplete ? "Your account is set up and your split rules are active."
+    : kycComplete ? "Your sandbox identity checks are complete. Open the setup checklist to continue."
+    : "Prepare your account for salary deposits and splits.";
   const now = new Date();
   const hour = Number(lagosHour.format(now));
   const greeting = hour < 12 ? "Good Morning" : hour < 18 ? "Good Afternoon" : "Good Evening";
@@ -115,9 +119,11 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
             <p>{onboardingDescription}</p>
           </div>
           <div className={styles.heroActions}>
-            <button className={styles.secondary} type="button" onClick={() => setOnboardingDialog("checklist")} disabled={data.state !== "ready"}>
-              Setup Checklist
-            </button>
+            {!setupComplete && (
+              <button className={styles.secondary} type="button" onClick={() => setOnboardingDialog("checklist")} disabled={data.state !== "ready"}>
+                Setup Checklist
+              </button>
+            )}
             <button className={styles.primary} type="button" onClick={() => setCreateWallet(true)} disabled={data.state !== "ready"}>
               <Image src="/dashboard/create.svg" width={16} height={16} alt="" /> Create Wallet
             </button>
@@ -128,7 +134,7 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
         {session.state === "error" && <p className={styles.status} role="alert">{session.message}</p>}
         {overview && (
           <>
-            <section className={styles.onboarding} aria-labelledby="dashboard-setup">
+            {!setupComplete && <section className={styles.onboarding} aria-labelledby="dashboard-setup">
               <div className={styles.onboardingCopy}>
                 <span className={styles.onboardingImage}>
                   <Image src="/onboarding/profile.png" width={64} height={64} alt="" />
@@ -142,7 +148,7 @@ export function Dashboard({ startChecklist = false }: { startChecklist?: boolean
                 {kycComplete ? "View Onboarding Progress" : "Complete Onboarding"}
                 <Image src="/landing/start-arrow.svg" width={16} height={16} alt="" />
               </button>
-            </section>
+            </section>}
 
             <div className={styles.overview}>
               <SalaryBalance state={sandbox} />
