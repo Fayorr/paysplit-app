@@ -1,5 +1,6 @@
 import express from "express";
 
+import { docsRouter } from "./docs/docs.routes.js";
 import { apiErrorHandler, notFound } from "./middleware/api-errors.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
@@ -21,6 +22,7 @@ export function createApp() {
   // Render terminates TLS in front of the API; the client IP is needed for rate limiting.
   app.set("trust proxy", 1);
   app.use("/health", healthRouter);
+  app.use("/docs", docsRouter);
   app.use("/auth", authRouter);
   app.use("/profile", profileRouter);
   app.use("/admin", adminRouter);
