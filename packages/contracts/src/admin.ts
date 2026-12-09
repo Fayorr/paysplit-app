@@ -27,8 +27,11 @@ export type AdminUser = {
   totalReceivedMinor: number;
 };
 
+export type AdminSalaryReceiptSource = "monnify" | "simulated";
+
 export type AdminSalaryReceipt = {
   reference: string;
+  source: AdminSalaryReceiptSource;
   userId: string | null;
   amountMinor: number;
   verifiedAt: string;
@@ -48,4 +51,28 @@ export type AdminUserDetails = {
   rules: SplitRule[];
   receipts: AdminSalaryReceipt[];
   sandbox: SandboxLedger | null;
+};
+
+export type PaydayRunStatus = "split" | "funded" | "skipped" | "failed";
+export type PaydayRunReason =
+  | "no_sandbox_account" | "no_payday" | "no_salary" | "before_payday" | "kyc_incomplete" | "already_processed"
+  | "no_active_rules" | "no_fundable_rules" | "balance_limit" | "split_failed" | "error";
+
+export type PaydayRunResult = {
+  userId: string;
+  email: string;
+  period: string | null;
+  status: PaydayRunStatus;
+  reason: PaydayRunReason | null;
+  depositId: string | null;
+  amountMinor: number | null;
+};
+
+export type PaydayRunSummary = {
+  ranAt: string;
+  funded: number;
+  split: number;
+  skipped: number;
+  failed: number;
+  results: PaydayRunResult[];
 };
