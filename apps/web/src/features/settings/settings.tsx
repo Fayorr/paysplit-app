@@ -1,5 +1,6 @@
 "use client";
 
+import type { NotificationPreferences } from "@paysplit/contracts/monnify-sandbox";
 import type { ProfileOverview } from "@paysplit/contracts/profile";
 import type { Wallet } from "@paysplit/contracts/wallets";
 import Image from "next/image";
@@ -12,12 +13,17 @@ import frame from "@/components/account-workspace.module.css";
 import { WalletSummary } from "@/features/dashboard/dashboard-activity";
 import { useIdentityProgress } from "@/features/onboarding/use-identity-progress";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
+import { getNotificationPreferences, saveNotificationPreferences } from "@/lib/api/monnify-sandbox";
 import { getWallets } from "@/lib/api/wallets";
 
 import styles from "./settings.module.css";
 
-const channels = ["Push Notifications", "SMS Alerts", "Email Notifications"] as const;
-const preferences = ["Salary deposit alerts", "Split activity alerts", "Wallet activity alerts"];
+const channels = ["Email Notifications", "Push Notifications", "SMS Alerts"] as const;
+const preferences: { key: keyof NotificationPreferences; label: string }[] = [
+  { key: "salaryReceived", label: "Salary received" },
+  { key: "disbursementReceipts", label: "Receipts for successful transfers" },
+  { key: "monthlySummary", label: "Split summaries" },
+];
 const verificationLabels = { not_started: "Pending", in_progress: "In progress", complete: "Sandbox complete" };
 
 export function Settings() {
@@ -33,7 +39,9 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [walletState, setWalletState] = useState<"loading" | "ready" | "error">("loading");
   const [copyStatus, setCopyStatus] = useState("");
-  const [channel, setChannel] = useState<typeof channels[number]>("Push Notifications");
+  const [channel, setChannel] = useState<typeof channels[number]>("Email Notifications");
+  const [notifications, setNotifications] = useState<NotificationPreferences | null>(null);
+  const [notificationStatus, setNotificationStatus] = useState("");
   const identity = useIdentityProgress(account.id);
   const verificationStatus = identity.status === "ready" ? verificationLabels[identity.progress.stage]
     : identity.status === "loading" ? "Checking…" : "Unavailable";
@@ -52,6 +60,28 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
     );
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getNotificationPreferences(controller.signal).then(
+      (result) => { if (!controller.signal.aborted) setNotifications(result); },
+      () => { if (!controller.signal.aborted) setNotificationStatus("Could not load your email preferences."); },
+    );
+    return () => controller.abort();
+  }, []);
+
+  async function toggle(key: keyof NotificationPreferences, value: boolean) {
+    if (!notifications) return;
+    const next = { ...notifications, [key]: value };
+    setNotifications(next);
+    try {
+      await saveNotificationPreferences(next);
+      setNotificationStatus("Email preferences saved.");
+    } catch {
+      setNotifications(notifications);
+      setNotificationStatus("Could not save your email preferences.");
+    }
+  }
 
   async function copyId() {
     try {
@@ -116,9 +146,14 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
               <button key={name} type="button" aria-pressed={name === channel} onClick={() => setChannel(name)}>{name}</button>
             ))}
           </div>
-          <p aria-live="polite">{channel} settings are currently unavailable.</p>
-          {preferences.map((name) => (
-            <label className={styles.preference} key={name}>{name}<input type="checkbox" role="switch" disabled /></label>
+          <p aria-live="polite">{channel === "Email Notifications"
+            ? notificationStatus || "Failed-transfer alerts and security notices are always sent."
+            : `${channel} are not available in this release.`}</p>
+          {channel === "Email Notifications" && preferences.map(({ key, label }) => (
+            <label className={styles.preference} key={key}>{label}
+              <input type="checkbox" role="switch" checked={notifications?.[key] ?? false} disabled={!notifications}
+                onChange={(event) => void toggle(key, event.target.checked)} />
+            </label>
           ))}
         </div>
         <h2>Security</h2>

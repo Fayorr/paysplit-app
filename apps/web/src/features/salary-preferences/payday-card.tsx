@@ -86,8 +86,10 @@ export function PaydayCard({ location }: { location: PaydayLocation }) {
           <time className={styles.date} dateTime={payday.nextDate}>
             {(location === "dashboard" ? compactDate : dateFormatter).format(new Date(payday.nextDate))}
           </time>
-          <p>{payday.currentMonthPaydayReached
-            ? "Awaiting this month’s salary confirmation."
+          <p>{payday.currentMonthSalaryReceived
+            ? "This month’s salary was received. This is the next expected date."
+            : payday.currentMonthPaydayReached
+            ? "Salary still awaited. Nothing is split until the payment is confirmed."
             : location === "dashboard" ? "Estimate based on your monthly payday." : "Splits begin after salary is confirmed."}
           </p>
         </>

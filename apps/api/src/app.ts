@@ -18,6 +18,8 @@ export function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
+  // Render terminates TLS in front of the API; the client IP is needed for rate limiting.
+  app.set("trust proxy", 1);
   app.use("/health", healthRouter);
   app.use("/auth", authRouter);
   app.use("/profile", profileRouter);

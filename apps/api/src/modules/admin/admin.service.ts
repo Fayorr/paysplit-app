@@ -1,5 +1,5 @@
 import type {
-  AdminAccount, AdminOverview, AdminProfileInput, AdminSalaryReceipt, AdminUser, AdminUserDetails,
+  AdminAccount, AdminOverview, AdminPayIn, AdminPayInResult, AdminProfileInput, AdminSalaryReceipt, AdminUser, AdminUserDetails,
 } from "@paysplit/contracts/admin";
 import type { Account } from "@paysplit/contracts/auth";
 import type { SandboxAccount, SandboxDepositInput } from "@paysplit/contracts/monnify-sandbox";
@@ -11,7 +11,9 @@ import { isSandboxAdmin } from "../../middleware/sandbox-access.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { beneficiaryRepository } from "../beneficiaries/beneficiary.repository.js";
 import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
-import { linkSandboxAccount, readSandboxLedger, recordSandboxDeposit } from "../monnify-sandbox/sandbox-ledger.service.js";
+import { recordAudit } from "../audit/audit.service.js";
+import { linkSandboxAccount, readSandboxLedger } from "../monnify-sandbox/sandbox-ledger.service.js";
+import { creditConfirmedSalary, salaryDepositId } from "../salary-intake/salary-intake.service.js";
 import { getProfile } from "../profile/profile.service.js";
 import { getExpectedPayday, getSalaryIncome } from "../salary-preferences/salary-preferences.service.js";
 import { splitRuleRepository } from "../split-rules/split-rule.repository.js";
@@ -57,14 +59,45 @@ export async function getAdminFundingLedger(admin: Account, userId: string) {
 
 export async function setupAdminSandboxAccount(admin: Account, userId: string) {
   await requireFundingEligibility(admin, userId);
-  return linkSandboxAccount(userId);
+  const ledger = await linkSandboxAccount(userId);
+  await recordAudit({ actorId: admin.id, userId, action: "admin.salary_account_linked", targetId: ledger.account.reference });
+  return ledger;
 }
 
-export async function fundAdminSandboxAccount(admin: Account, userId: string, input: SandboxDepositInput) {
+/**
+ * FR-32 test pay-in. It enters through the same confirmed-salary intake as a verified Monnify
+ * notification, so the automatic split, transfers, ledger and emails all follow the customer flow.
+ */
+export async function fundAdminSandboxAccount(admin: Account, userId: string, input: SandboxDepositInput): Promise<AdminPayInResult> {
   await requireFundingEligibility(admin, userId);
-  const ledger = await recordSandboxDeposit(userId, input);
-  console.info("Admin sandbox deposit confirmed", { adminId: admin.id, userId, reference: input.id, amountMinor: input.amountMinor });
-  return ledger;
+  const providerReference = `ADMIN-TEST|${input.id}`;
+  const client = createSupabaseServiceClient();
+  const depositId = salaryDepositId(providerReference);
+
+  const confirmed = await creditConfirmedSalary({ userId, providerReference, amountMinor: input.amountMinor, source: "admin_test" });
+  const status = confirmed.split.status === "split" ? "split" : confirmed.split.status === "failed" ? "failed" : "no_split";
+  const { error } = await client.from("admin_pay_ins").upsert({
+    deposit_id: depositId, user_id: userId, admin_id: admin.id, amount_minor: input.amountMinor,
+    provider_reference: providerReference, status, split_result: confirmed.split.result, detail: confirmed.split.detail,
+  }, { onConflict: "deposit_id", ignoreDuplicates: true });
+  if (error) console.error("Admin pay-in record failed", { code: error.code });
+  await recordAudit({ actorId: admin.id, userId, action: "admin.pay_in", targetId: depositId,
+    detail: { amountMinor: input.amountMinor, providerReference, splitStatus: confirmed.split.status } });
+
+  const ledger = await readSandboxLedger(userId);
+  if (!ledger) throw new ApiError(503, "Could not load the updated sandbox balance.");
+  return { ...ledger, payIn: { ...confirmed, status, adminId: admin.id, createdAt: new Date().toISOString() } };
+}
+
+export async function listAdminPayIns(limit = 50): Promise<AdminPayIn[]> {
+  const { data, error } = await createSupabaseServiceClient().from("admin_pay_ins")
+    .select("deposit_id, user_id, admin_id, amount_minor, provider_reference, status, split_result, detail, created_at")
+    .order("created_at", { ascending: false }).limit(limit);
+  if (error) throw new ApiError(503, "Could not load the admin pay-ins.");
+  return data.map((row) => ({
+    depositId: row.deposit_id, userId: row.user_id, adminId: row.admin_id, amountMinor: Number(row.amount_minor),
+    providerReference: row.provider_reference, status: row.status, result: row.split_result, detail: row.detail, createdAt: row.created_at,
+  }));
 }
 
 type SimulatedDepositRow = Awaited<ReturnType<typeof readSimulatedDeposits>>[number];
@@ -149,7 +182,7 @@ export async function adminUserDetails(admin: Account, id: string): Promise<Admi
     ...depositRows.map(simulatedReceipt),
   ].sort(newestFirst);
   const user = await describeUser(client, authUser, account, receipts.reduce((total, receipt) => total + receipt.amountMinor, 0));
-  console.info("Admin user record viewed", { adminId: admin.id, userId: id });
+  await recordAudit({ actorId: admin.id, userId: id, action: "admin.user_viewed" });
   return { user, phoneLastFour: profile?.phoneNumber.slice(-4) ?? null, wallets, beneficiaries, rules: rules.data, sandbox, receipts };
 }
 
@@ -170,6 +203,6 @@ export async function updateAdminProfile(
     data: { first_name: input.firstName, last_name: input.lastName, admin_contact_phone: input.phone },
   });
   if (error || !data.user) throw new ApiError(503, "Could not save your admin profile.");
-  console.info("Admin profile updated", { adminId: session.account.id });
+  await recordAudit({ actorId: session.account.id, userId: session.account.id, action: "admin.profile_updated" });
   return { ...userAccount(data.user), createdAt: data.user.created_at, phone: input.phone };
 }

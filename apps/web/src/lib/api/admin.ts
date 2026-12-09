@@ -1,5 +1,5 @@
 import type {
-  AdminAccount, AdminOverview, AdminProfileInput, AdminUserDetails, PaydayRunSummary,
+  AdminAccount, AdminOverview, AdminPayIn, AdminPayInResult, AdminProfileInput, AdminUserDetails, AuditEntry, PaydayRunSummary,
 } from "@paysplit/contracts/admin";
 import type { SandboxDepositInput, SandboxLedger } from "@paysplit/contracts/monnify-sandbox";
 
@@ -40,5 +40,13 @@ export function setupAdminSandboxAccount(userId: string) {
 }
 
 export function fundAdminSandboxAccount(userId: string, body: SandboxDepositInput) {
-  return apiRequest<SandboxLedger>(`${fundingPath(userId)}/deposits`, { body });
+  return apiRequest<AdminPayInResult>(`${fundingPath(userId)}/deposits`, { body });
+}
+
+export function listAdminPayIns(signal?: AbortSignal) {
+  return apiRequest<AdminPayIn[]>("admin/pay-ins", { signal });
+}
+
+export function readAdminAuditLog(signal?: AbortSignal) {
+  return apiRequest<AuditEntry[]>("admin/audit", { signal });
 }

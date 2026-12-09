@@ -69,7 +69,7 @@ export async function readSimulatedDeposits(client: AdminDataClient, userId?: st
   const size = 250;
   for (let offset = 0;; offset += size) {
     const query = client.from("monnify_sandbox_ledger")
-      .select("id, user_id, amount_minor, created_at").eq("kind", "simulated_deposit");
+      .select("id, user_id, amount_minor, created_at").eq("kind", "simulated_deposit").eq("source", "admin_test");
     if (userId) query.eq("user_id", userId);
     const result = await query.order("created_at", { ascending: false }).order("id")
       .range(offset, offset + size - 1);

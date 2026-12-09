@@ -8,8 +8,10 @@ import { ApiError } from "../../middleware/api-errors.js";
 import { withBody } from "../../middleware/request-body.js";
 import type { VerifiedRequestHandler, VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { runPaydayAutomation } from "../payday-runs/payday-run.service.js";
+import { readAuditLog, recordAudit } from "../audit/audit.service.js";
+import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import {
-  adminAccount, adminOverview, adminUserDetails, fundAdminSandboxAccount, getAdminFundingLedger, setupAdminSandboxAccount, updateAdminProfile,
+  listAdminPayIns, adminAccount, adminOverview, adminUserDetails, fundAdminSandboxAccount, getAdminFundingLedger, setupAdminSandboxAccount, updateAdminProfile,
 } from "./admin.service.js";
 
 function userIdParam(value: unknown) {
@@ -51,6 +53,23 @@ export const settings = withBody<AdminProfileInput, VerifiedSessionLocals>(admin
 
 export const paydayRun: VerifiedRequestHandler<PaydayRunSummary> = async (_request, response) => {
   const summary = await runPaydayAutomation();
-  console.info("Admin ran payday automation", { adminId: response.locals.session.account.id });
+  await recordAudit({ actorId: response.locals.session.account.id, userId: null, action: "admin.payday_check",
+    detail: { received: summary.received, awaited: summary.awaited } });
   response.json(summary);
+};
+
+export const payIns: VerifiedRequestHandler = async (_request, response) => {
+  response.json(await listAdminPayIns());
+};
+
+export const auditLog: VerifiedRequestHandler = async (request, response) => {
+  const userId = z.uuid().safeParse(request.query.userId);
+  response.json(await readAuditLog(200, userId.success ? userId.data : undefined));
+};
+
+/** Double-entry self-check for one customer: every transaction balances, and the per-account balances. */
+export const ledgerCheck: VerifiedRequestHandler = async (request, response) => {
+  const { data, error } = await createSupabaseServiceClient().rpc("ledger_integrity", { p_user_id: userIdParam(request.params.id) });
+  if (error) throw new ApiError(503, "Could not check the ledger.");
+  response.json(data);
 };

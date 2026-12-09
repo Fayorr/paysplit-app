@@ -13,3 +13,14 @@
 .receiptMetadata dt { color: #667085; }
 .receiptMetadata dd { min-width: 0; margin: 0; overflow-wrap: anywhere; text-align: right; }
 .splitBreakdown { margin-top: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 24px 0; background: #fff; }
+.receipt .actionButton, .actionLink { min-height: 40px; padding: 8px 14px; border: 1px solid #d0d5dd; border-radius: 10px; background: #fff; color: #101828; font-size: 14px; text-decoration: none; cursor: pointer; }
+.receipt .actionPrimary { border-color: #0873b4; background: #0873b4; color: #fff; }
+.transfer { display: grid; gap: 10px; margin-top: 16px; padding: 16px 24px; background: #fff; font-size: 14px; }
+.transfer h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.transfer ol { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: #475467; font-size: 13px; }
+.transfer p { margin: 0; color: #475467; }
+.statementForm { display: grid; gap: 16px; padding: 24px; background: #fff; }
+.statementForm label { display: grid; gap: 6px; font-size: 14px; }
+.statementForm input { min-height: 40px; padding: 0 10px; border: 1px solid #d0d5dd; border-radius: 10px; font: inherit; }
+.statementForm p { margin: 0; color: #667085; font-size: 13px; }

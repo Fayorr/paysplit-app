@@ -1,6 +1,8 @@
 import type { SalaryIncome, SalaryPreferencesInput } from "@paysplit/contracts/salary-preferences";
 
+import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
+import { lagosDate } from "../payday-runs/payday-schedule.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { projectPayday } from "./payday-calendar.js";
 
@@ -13,7 +15,22 @@ export async function getExpectedPayday(client: SessionClient, userId: string) {
 
   if (error) throw new ApiError(503, "Could not load your expected payday. Try again shortly.");
 
-  return data?.expected_payday ? projectPayday(data.expected_payday, new Date()) : null;
+  if (!data?.expected_payday) return null;
+  const now = new Date();
+  return { ...projectPayday(data.expected_payday, now), currentMonthSalaryReceived: await salaryReceivedThisMonth(userId, now) };
+}
+
+/** FR-08: only a confirmed salary payment (never the expected date) marks this month's salary as received. */
+async function salaryReceivedThisMonth(userId: string, now: Date) {
+  try {
+    const { year, month } = lagosDate(now);
+    const monthStart = new Date(Date.UTC(year, month - 1, 1, -1)).toISOString();
+    const { count } = await createSupabaseServiceClient().from("monnify_sandbox_ledger")
+      .select("id", { count: "exact", head: true }).eq("user_id", userId).eq("kind", "simulated_deposit").gte("created_at", monthStart);
+    return (count ?? 0) > 0;
+  } catch {
+    return false;
+  }
 }
 
 export async function saveExpectedPayday(client: SessionClient, userId: string, input: SalaryPreferencesInput) {

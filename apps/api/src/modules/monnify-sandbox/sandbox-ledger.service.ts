@@ -5,6 +5,8 @@ import { createMonnifySandboxAccount } from "../../integrations/monnify/sandbox.
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
 import { isSandboxAdmin, isSandboxEnabled } from "../../middleware/sandbox-access.js";
+import { recordAudit } from "../audit/audit.service.js";
+import { processUserTransfers } from "../payouts/payout.service.js";
 
 export async function readSandboxLedger(userId: string): Promise<SandboxLedger | null> {
   const { data, error } = await createSupabaseServiceClient().rpc("monnify_sandbox_overview", { p_user_id: userId });
@@ -61,11 +63,14 @@ async function postSandboxMovement(userId: string, input: SandboxDepositInput, b
   return ledger;
 }
 
-export function recordSandboxDeposit(userId: string, input: SandboxDepositInput) {
-  return postSandboxMovement(userId, input, null);
-}
-
-export function recordSandboxDisbursement(account: Account, input: SandboxDepositInput & { beneficiaryId: string }) {
-  if (!isSandboxEnabled()) throw new ApiError(403, "Simulated disbursements are available in an enabled PaySplit sandbox.");
-  return postSandboxMovement(account.id, input, input.beneficiaryId);
+export async function recordSandboxDisbursement(account: Account, input: SandboxDepositInput & { beneficiaryId: string }) {
+  if (!isSandboxEnabled()) throw new ApiError(403, "Disbursements are available in an enabled PaySplit sandbox.");
+  await postSandboxMovement(account.id, input, input.beneficiaryId);
+  await recordAudit({ actorId: account.id, userId: account.id, action: "payout.requested", targetId: input.id,
+    detail: { amountMinor: input.amountMinor, beneficiaryId: input.beneficiaryId } });
+  // The movement created a beneficiary transfer in the same database transaction; send it now.
+  await processUserTransfers(account.id);
+  const ledger = await readSandboxLedger(account.id);
+  if (!ledger) throw new ApiError(503, "Could not load the updated sandbox balance.");
+  return ledger;
 }
