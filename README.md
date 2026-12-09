@@ -149,6 +149,36 @@ Only that verified account can open the admin console and credit test customers.
    beneficiaries, and simulate a disbursement. The debit and activity entry are
    written together, and the database rejects any debit above the test balance.
 
+### Payday automation
+
+On each customer's payday, PaySplit can fund their sandbox salary account with
+their saved monthly salary and run their split with the active rules. A customer
+is processed when they have completed sandbox KYC, have a linked sandbox
+account, a saved monthly salary and a payday, and today in Africa/Lagos is on or
+after this month's payday. Paydays 29–31 move to the last day of shorter months.
+
+Each run is idempotent. The deposit id is a UUIDv5 derived from the customer and
+month (`YYYY-MM`), so a repeated run reuses the same ledger entry, and a month
+whose deposit has already been split is skipped. Calling it several times a day
+is safe.
+
+There are three ways to trigger it:
+
+- **Admin console:** select **Run payday automation** on the `/admin` overview.
+  A summary lists who was funded, split or skipped, with the reason.
+- **External cron (recommended on Render):** set `PAYDAY_CRON_SECRET` on the API
+  and call it once a day, for example from a Render Cron Job:
+
+  ```bash
+  curl -fsS -X POST -H "Authorization: Bearer $PAYDAY_CRON_SECRET" https://<api-host>/internal/payday-runs
+  ```
+
+  The route returns 404 when `PAYDAY_CRON_SECRET` is unset and 401 for a wrong
+  token. The token is compared in constant time.
+- **In-process timer:** set `PAYDAY_AUTORUN=true` to check hourly inside the API
+  process. Hosts that sleep idle services, such as Render's free tier, can miss
+  runs, so prefer the external cron there.
+
 The console posts simulated entries to a separate PaySplit ledger. Monnify
 provider receipts continue to be verified and recorded separately. Actual
 Monnify disbursements require a funded merchant wallet and any OTP authorization
