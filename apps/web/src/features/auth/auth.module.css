@@ -351,3 +351,23 @@
   .nameFields, .codeBoxes { gap: 8px; }
   .codeBoxes span { height: 50px; }
 }
+
+/* The mobile design shows sign-in, sign-up and their code screens as full pages, not a dialog over the landing page. */
+@media (max-width: 650px) {
+  .backdrop { background: #f7f7f7; }
+  .backdrop > *, .backdrop::after { display: none; }
+  .panel, .panel[data-mode="welcome"] {
+    --auth-gutter: 20px;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    background: #f7f7f7;
+    box-shadow: none;
+    translate: none;
+  }
+  .header { padding-top: 64px; }
+  .input { background: #fff; }
+  .divider { display: none; }
+  .actions { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}

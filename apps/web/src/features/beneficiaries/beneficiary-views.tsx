@@ -4,8 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ActivityCards } from "@/components/activity-cards";
 import { DestinationTabs } from "@/components/destination-tabs";
 import { EmptyActivityLedger } from "@/components/empty-activity-ledger";
+import { OverflowMenu } from "@/components/overflow-menu";
 import table from "@/components/financial-table.module.css";
 import { formatAllocation } from "@/lib/money/split-allocation";
 
@@ -74,6 +76,16 @@ export function BeneficiaryCollection({ beneficiaries, onAdd, onEdit, onRemove }
             </tbody>
           </table>
         </div>
+        <ActivityCards cards={results.map((beneficiary) => ({
+          key: beneficiary.id,
+          title: beneficiary.name,
+          subtitle: `${beneficiary.bankName} · ${displayAccount(beneficiary)}`,
+          badge: beneficiary.category,
+          badgeTone: "neutral",
+          href: `/destinations/beneficiaries/${beneficiary.id}`,
+          label: `View ${beneficiary.name} Beneficiary`,
+        }))} empty={<><strong>{query ? "No Beneficiaries match your search." : "No Saved Beneficiary Yet"}</strong>
+          {!query && <p>Add a recipient and verify their bank details.</p>}</>} />
         <footer className={table.footer}>Showing {results.length} of {beneficiaries.length}</footer>
       </section>
     </section>
@@ -95,6 +107,10 @@ export function BeneficiaryDetails({ beneficiary, rule, onEdit, onRemove }: {
           </Link>
           <h2 id="beneficiary-name">{beneficiary.name}</h2>
         </div>
+        <OverflowMenu label={`${beneficiary.name} actions`} items={[
+          { label: "Edit", onSelect: onEdit },
+          rule ? { label: "Delete", danger: true, note: "Remove the split rule first" } : { label: "Delete", danger: true, onSelect: onRemove },
+        ]} />
         <div className={styles.detailActions}>
           <button className={styles.secondary} type="button" onClick={onEdit}>Edit Beneficiary</button>
           <button className={`${styles.secondary} ${styles.remove}`} type="button" onClick={onRemove}

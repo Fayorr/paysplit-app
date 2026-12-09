@@ -329,6 +329,8 @@
   .cards, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+.mobileAction { display: none; }
+
 @media (max-width: 650px) {
   .screen { background: #f7f7f7; }
   .main { width: 100%; padding-inline: 16px; }
@@ -359,4 +361,17 @@
   .detailsHeading { padding-inline: 0; }
   .stat { min-height: 115px; padding: 14px; }
   .formFields { grid-template-columns: 1fr; padding-inline: 18px; }
+  .titleBar { display: grid; justify-items: center; padding: 14px 0 10px; }
+  .titleBar h1 { font-size: 17px; font-weight: 500; }
+  .titleBar nav, .titleBar[data-detail] { display: none; }
+  .collection > nav { justify-self: center; }
+  .detailsHeading { flex-wrap: nowrap; }
+  .desktopAction { display: none; }
+  .mobileAction { display: inline; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat { min-height: 0; gap: 10px; }
+  .stat:first-child, .stat:last-child { grid-column: 1 / -1; }
+  .stat > p { font-size: 18px; }
+  .stat:first-child { background: linear-gradient(180deg, #e8f4fd, #fff); }
+  .stat:first-child p { font-size: 30px; }
 }

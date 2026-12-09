@@ -26,3 +26,17 @@
   .tableWrap th { padding-inline: 7px; font-size: 11px; }
 }
 .select { min-height: 40px; padding: 0 10px; border: 1px solid #e4e4e4; border-radius: 12px; background: #fff; color: #171918; font: inherit; font-size: 13px; }
+.mobileStatus { display: none; }
+@media (max-width: 650px) {
+  .ledger { padding: 0; border: 0; background: transparent; }
+  .controls { padding: 0 0 10px; }
+  .controls h2 { font-size: 16px; }
+  .controls > div { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .controls > div > .search, .controls > div > .filters { grid-column: 1 / -1; }
+  .controls .select { min-width: 0; width: 100%; padding-inline: 6px; font-size: 12px; }
+  .search { width: 100%; background: #fff; }
+  .filters { width: fit-content; background: #fff; }
+  .tableWrap { display: none; }
+  .mobileStatus { display: block; margin: 0; padding: 24px 12px; color: #475467; font-size: 14px; text-align: center; }
+  .footer { min-height: 40px; padding-inline: 4px; font-size: 13px; }
+}

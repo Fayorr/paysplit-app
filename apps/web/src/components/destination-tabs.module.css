@@ -17,3 +17,10 @@
 }
 
 .tabs a[aria-current], .tabs a:hover { background: #f1f1f1; }
+
+@media (max-width: 650px) {
+  .tabs { width: fit-content; flex-wrap: nowrap; gap: 2px; margin-inline: auto; padding: 4px; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px #1018280d; }
+  .tabs a { min-height: 36px; padding: 6px 18px; border-radius: 10px; color: #344054; font-weight: 500; }
+  .tabs a:hover { background: transparent; }
+  .tabs a[aria-current] { background: var(--button-blue); color: #fff; }
+}

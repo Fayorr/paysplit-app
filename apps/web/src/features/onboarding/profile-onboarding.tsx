@@ -121,7 +121,7 @@ export function ProfileOnboarding() {
   return (
     <div className={styles.screen}>
       <div className={styles.header}>
-        <CustomerHeader current="/dashboard" actions={overview && <CustomerActions account={overview.account} />} />
+        <CustomerHeader current="/dashboard" tabs={false} actions={overview && <CustomerActions account={overview.account} />} />
       </div>
       <main className={styles.main}>
         <div className={styles.titleBar}>

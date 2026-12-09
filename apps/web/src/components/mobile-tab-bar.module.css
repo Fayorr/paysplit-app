@@ -1,0 +1,38 @@
+.bar { display: none; }
+
+@media (max-width: 650px) {
+  :global(body):has(.bar) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+  .bar {
+    position: fixed;
+    z-index: 20;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid #ececec;
+    border-radius: 36px;
+    background: rgb(255 255 255 / 92%);
+    box-shadow: 0 10px 30px rgb(16 24 40 / 12%);
+    backdrop-filter: blur(12px);
+  }
+
+  .bar a {
+    display: grid;
+    min-height: 58px;
+    place-items: center;
+    align-content: center;
+    gap: 4px;
+    border-radius: 30px;
+    color: #667085;
+    font-size: 11px;
+    text-decoration: none;
+  }
+
+  .bar svg { color: #5f6368; }
+  .bar a[aria-current="page"] { background: #f2f4f7; color: #1686cb; font-weight: 500; }
+  .bar a[aria-current="page"] svg { color: #33a7f5; }
+}

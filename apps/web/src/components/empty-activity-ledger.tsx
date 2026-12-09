@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useId, useState } from "react";
 
+import { ActivityCards } from "./activity-cards";
 import styles from "./financial-table.module.css";
 
 const columns = ["Reference", "Destination", "Category", "Date", "Status", "Amount"];
@@ -43,6 +44,7 @@ export function EmptyActivityLedger({ title, description, filters }: {
           </td></tr></tbody>
         </table>
       </div>
+      <ActivityCards cards={[]} empty={<><strong>{query.trim() ? "No matching activity" : "No activity yet"}</strong><p>{description}</p></>} />
       <footer className={styles.footer}>0 activity entries</footer>
     </section>
   );

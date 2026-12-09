@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { DestinationTabs } from "@/components/destination-tabs";
 import { ActivityLedger } from "@/components/activity-ledger";
+import { OverflowMenu } from "@/components/overflow-menu";
 import { formatNaira } from "@/lib/money/naira";
 import { formatAllocation } from "@/lib/money/split-allocation";
 
@@ -108,7 +109,12 @@ export function WalletDetails({ wallet, rule, edit }: { wallet: Wallet; rule: Wa
             <p>{wallet.category}</p>
           </div>
         </div>
-        <button className={styles.secondary} type="button" onClick={edit}>Edit Wallet</button>
+        <button className={`${styles.secondary} ${styles.desktopAction}`} type="button" onClick={edit}>Edit Wallet</button>
+        <OverflowMenu label={`${wallet.name} actions`} items={[
+          { label: "Edit", onSelect: edit },
+          { label: "Move", note: "Not available yet" },
+          { label: "Delete", danger: true, note: "Not available yet" },
+        ]} />
       </header>
       {wallet.description && <p className={styles.walletDescription}>{wallet.description}</p>}
       <div className={styles.stats}>
@@ -132,7 +138,7 @@ export function WalletDetails({ wallet, rule, edit }: { wallet: Wallet; rule: Wa
             : <p>No linked split rule.</p>}
         </div>
         <Link className={styles.secondary} href={`/split-rules/wallets/${wallet.id}`}>
-          {rule ? "Edit Rule" : "Create Rule"}
+          {rule ? <><span className={styles.desktopAction}>Edit Rule</span><span className={styles.mobileAction}>Reconfigure Rule</span></> : "Create Rule"}
         </Link>
       </section>
       <WalletActivity walletId={wallet.id} />

@@ -30,6 +30,69 @@
 .channels button[aria-pressed="true"] { background: var(--button-blue); color: var(--button-blue-text); }
 .preference { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 35px; font-size: 14px; }
 .preference input { width: 40px; height: 22px; margin: 0; appearance: none; border: 1px solid #e4e4e4; border-radius: 20px; background: radial-gradient(circle at 10px center, white 0 8px, transparent 9px), #ededed; }
+.preference input:checked { border-color: var(--button-blue); background: radial-gradient(circle at 28px center, white 0 8px, transparent 9px), var(--button-blue); }
+.preference input { cursor: pointer; }
 .security { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .fields { grid-template-columns: 1fr; } }
+.mobile { display: none; }
+
+@media (max-width: 650px) {
+  .layout { display: none; }
+  .mobile { display: block; padding-bottom: 12px; }
+  .menu h2 { margin: 18px 4px 8px; color: #667085; font-size: 13px; font-weight: 500; }
+  .menu ul { display: grid; margin: 0; padding: 4px 12px; border-radius: 16px; background: #fff; list-style: none; }
+  .menu li + li { border-top: 1px solid #f0f0f0; }
+
+  .menu li > button, .menu li > a, .menuProfile {
+    display: flex;
+    width: 100%;
+    min-height: 50px;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #171918;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .menu li small { margin-left: auto; color: #98a2b3; font-size: 12px; }
+  .menu :global(.chevron) { margin-left: auto; flex-shrink: 0; }
+  .menu li small + :global(.chevron) { margin-left: 4px; }
+  .menuProfile { min-height: 72px; padding: 12px 14px; border-radius: 16px 16px 0 0; background: #fff; }
+  .menuProfile > span:not(.avatar) { display: grid; min-width: 0; gap: 2px; }
+  .menuProfile strong { font-size: 15px; font-weight: 500; }
+  .menuProfile small { overflow: hidden; color: #98a2b3; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .avatar, .bigAvatar { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 50%; background: #d0ebff; color: #145d8a; font-weight: 600; }
+  .bigAvatar { width: 88px; height: 88px; justify-self: center; font-size: 26px; }
+  .accountId { display: flex; white-space: nowrap; align-items: center; gap: 6px; margin: 0; padding: 0 14px 12px; border-radius: 0 0 16px 16px; background: #fff; color: #667085; font-size: 12px; }
+  .accountId span { overflow: hidden; color: #171918; text-overflow: ellipsis; white-space: nowrap; }
+  .accountId button { display: grid; flex-shrink: 0; padding: 4px; border: 0; background: none; cursor: pointer; }
+  .menuStatus { margin: 6px 4px 0; color: #475467; font-size: 12px; }
+  .menu .danger, .confirm .danger { color: #e5484d; }
+  .confirm { display: flex; min-height: 50px; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; }
+  .confirm span { flex: 1; }
+  .confirm button { padding: 6px 4px; border: 0; background: none; color: #344054; font: inherit; cursor: pointer; }
+
+  .subscreen header { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
+  .subscreen header button { display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: #fff; cursor: pointer; }
+  .subscreen h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .stack { display: grid; gap: 14px; }
+  .stack > label { display: grid; gap: 6px; color: #344054; font-size: 13px; font-weight: 500; }
+  .stack > label > input { min-height: 48px; padding: 10px 14px; border: 0; border-radius: 10px; background: #fff; color: #171918; font: inherit; font-size: 14px; }
+  .stack > p { margin: 0; color: #667085; font-size: 13px; line-height: 1.5; }
+  .toggles { display: grid; gap: 8px; }
+  .toggles .preference { min-height: 52px; padding: 0 14px; border-radius: 12px; background: #fff; }
+  .accountCard { display: grid; gap: 6px; padding: 16px; border-radius: 16px; background: linear-gradient(#e8f4fd, #fff 45%); }
+  .accountCard > span { color: #667085; font-size: 13px; }
+  .accountCard > strong { font-size: 30px; font-weight: 600; }
+  .accountCard dl { display: grid; gap: 10px; margin: 10px 0 0; }
+  .accountCard dt { color: #98a2b3; font-size: 12px; }
+  .accountCard dd { margin: 2px 0 0; font-size: 14px; }
+  .accountCard p { margin: 8px 0 0; color: #667085; font-size: 12px; }
+}

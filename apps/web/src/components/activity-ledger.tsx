@@ -10,6 +10,7 @@ import { getSandboxActivity } from "@/lib/api/monnify-sandbox";
 import { formatNaira } from "@/lib/money/naira";
 import { activityCategory, activityCategoryLabel, activityStatus, formatActivityDate, transferStatusLabel } from "@/lib/sandbox-activity";
 
+import { ActivityCards, historyCard } from "./activity-cards";
 import styles from "./financial-table.module.css";
 
 const headings = ["Reference", "Destination", "Category", "Date", "Status", "Amount"];
@@ -151,6 +152,10 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
           </tbody>
         </table>
       </div>
+      {loading ? <p className={styles.mobileStatus} role="status">Loading activity…</p>
+        : current?.error && entries.length === 0 ? <p className={styles.mobileStatus} role="alert">{current.error}</p>
+        : <ActivityCards cards={entries.map((entry) => historyCard(entry, onSelect))}
+          empty={<><strong>{search.trim() ? "No matching activity" : emptyTitle}</strong><p>{description}</p></>} />}
       <footer className={styles.footer}>
         <span>{entries.length} {entries.length === 1 ? "activity entry" : "activity entries"}{page?.nextCursor ? " shown" : ""}</span>
         {entries.length > 0 && current?.error && <span role="alert">{current.error}</span>}
