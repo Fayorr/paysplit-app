@@ -164,9 +164,17 @@ A salary is credited only when it is confirmed (PRD FR-07, FR-08, FR-18, §9.1):
 Both paths call `creditConfirmedSalary` (`apps/api/src/modules/salary-intake`).
 The deposit id is a UUIDv5 of the provider reference, and the reference is
 unique in the ledger, so duplicate notifications never credit or split twice.
-The customer's active rules then run automatically (`trigger = automatic`;
-Run Now records `manual`). With no active rules, the salary stays in the salary
-account.
+The customer's active rules then run automatically on that payment
+(`trigger = automatic`; Run Now records `manual`). Each pay cycle (Lagos
+calendar month) gets one automatic split, enforced by a unique index: a second
+payment in the same month stays in the salary account until the customer uses
+Run Now. With no active rules, the salary stays in the salary account.
+
+A split's status follows its transfers (FR-19): pending while any transfer is
+open, successful when every allocation landed, partially completed when some
+did, failed when none did. Dashboard, analytics and statements count a
+beneficiary transfer as sent only after the provider settles it; money still in
+flight or held after a failure is reported separately.
 
 Beneficiary allocations become **real Flutterwave test-mode transfers**
 (`FLUTTERWAVE_TEST_SECRET_KEY`, test keys only). Paystack test mode refuses
