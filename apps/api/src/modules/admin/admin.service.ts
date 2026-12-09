@@ -1,4 +1,6 @@
-import type { AdminAccount, AdminOverview, AdminProfileInput, AdminUser, AdminUserDetails } from "@paysplit/contracts/admin";
+import type {
+  AdminAccount, AdminOverview, AdminProfileInput, AdminSalaryReceipt, AdminUser, AdminUserDetails,
+} from "@paysplit/contracts/admin";
 import type { Account } from "@paysplit/contracts/auth";
 import type { SandboxAccount, SandboxDepositInput } from "@paysplit/contracts/monnify-sandbox";
 import type { User } from "@supabase/supabase-js";
@@ -16,7 +18,7 @@ import { splitRuleRepository } from "../split-rules/split-rule.repository.js";
 import { walletRepository } from "../wallets/wallet.repository.js";
 import { listWallets } from "../wallets/wallet.service.js";
 import {
-  findAuthUser, listAuthUsers, listSalaryAccounts, readSalaryReceipts, userAccount, type AdminDataClient,
+  findAuthUser, listAuthUsers, listSalaryAccounts, readSalaryReceipts, readSimulatedDeposits, userAccount, type AdminDataClient,
 } from "./admin.repository.js";
 
 type CustomerDataClient = VerifiedSessionLocals["session"]["client"];
@@ -65,6 +67,16 @@ export async function fundAdminSandboxAccount(admin: Account, userId: string, in
   return ledger;
 }
 
+type SimulatedDepositRow = Awaited<ReturnType<typeof readSimulatedDeposits>>[number];
+
+function simulatedReceipt(row: SimulatedDepositRow): AdminSalaryReceipt {
+  return { reference: row.id, source: "simulated", userId: row.user_id, amountMinor: Number(row.amount_minor), verifiedAt: row.created_at };
+}
+
+function newestFirst(a: AdminSalaryReceipt, b: AdminSalaryReceipt) {
+  return b.verifiedAt.localeCompare(a.verifiedAt) || a.reference.localeCompare(b.reference);
+}
+
 async function describeUser(client: AdminDataClient, user: User, salaryAccount: SandboxAccount | null,
   totalReceivedMinor: number): Promise<AdminUser> {
   const account = userAccount(user);
@@ -82,17 +94,22 @@ async function describeUser(client: AdminDataClient, user: User, salaryAccount: 
 
 export async function adminOverview(): Promise<AdminOverview> {
   const client = createSupabaseServiceClient();
-  const [authUsers, accounts, collectionRows] = await Promise.all([
-    listAuthUsers(client), listSalaryAccounts(client), readSalaryReceipts(client),
+  const [authUsers, accounts, collectionRows, depositRows] = await Promise.all([
+    listAuthUsers(client), listSalaryAccounts(client), readSalaryReceipts(client), readSimulatedDeposits(client),
   ]);
 
   const accountOwners = new Map(Array.from(accounts, ([id, account]) => [account.reference, id]));
   const totals = new Map<string, number>();
-  const receipts = collectionRows.map((row) => {
-    const userId = accountOwners.get(row.account_reference) ?? null;
-    if (userId) totals.set(userId, (totals.get(userId) ?? 0) + row.amount_paid_minor);
-    return { reference: row.transaction_reference, userId, amountMinor: row.amount_paid_minor, verifiedAt: row.verified_at };
-  });
+  const receipts: AdminSalaryReceipt[] = [
+    ...collectionRows.map((row): AdminSalaryReceipt => ({
+      reference: row.transaction_reference, source: "monnify", userId: accountOwners.get(row.account_reference) ?? null,
+      amountMinor: row.amount_paid_minor, verifiedAt: row.verified_at,
+    })),
+    ...depositRows.map(simulatedReceipt),
+  ].sort(newestFirst);
+  for (const { userId, amountMinor } of receipts) {
+    if (userId) totals.set(userId, (totals.get(userId) ?? 0) + amountMinor);
+  }
 
   const users: AdminUser[] = [];
   const batchSize = 8;
@@ -121,10 +138,16 @@ export async function adminUserDetails(admin: Account, id: string): Promise<Admi
   ]);
   if (rules.error) throw new ApiError(503, "Could not load this user’s records.");
   const account = sandbox?.account ?? null;
-  const rows = account ? await readSalaryReceipts(client, account.reference) : [];
-  const receipts = rows.map((receipt) => ({
-    reference: receipt.transaction_reference, userId: id, amountMinor: receipt.amount_paid_minor, verifiedAt: receipt.verified_at,
-  }));
+  const [rows, depositRows] = account
+    ? await Promise.all([readSalaryReceipts(client, account.reference), readSimulatedDeposits(client, id)])
+    : [[], []];
+  const receipts: AdminSalaryReceipt[] = [
+    ...rows.map((receipt): AdminSalaryReceipt => ({
+      reference: receipt.transaction_reference, source: "monnify", userId: id,
+      amountMinor: receipt.amount_paid_minor, verifiedAt: receipt.verified_at,
+    })),
+    ...depositRows.map(simulatedReceipt),
+  ].sort(newestFirst);
   const user = await describeUser(client, authUser, account, receipts.reduce((total, receipt) => total + receipt.amountMinor, 0));
   console.info("Admin user record viewed", { adminId: admin.id, userId: id });
   return { user, phoneLastFour: profile?.phoneNumber.slice(-4) ?? null, wallets, beneficiaries, rules: rules.data, sandbox, receipts };

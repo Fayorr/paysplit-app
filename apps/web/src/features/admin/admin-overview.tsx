@@ -100,7 +100,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
     { label: "Total Users", value: users.length, caption: "Registered accounts", href: "/admin/users" },
     { label: "Verified Users", value: verified, caption: `${users.length ? Math.round(100 * verified / users.length) : 0}% sandbox verification rate`, href: "/admin/users?verification=verified" },
     { label: "Pending Verification", value: users.length - verified, caption: "Identity verification incomplete", href: "/admin/users?verification=unverified" },
-    ...(overviewScreen ? [{ label: "Total Salary Paid", value: formatNaira(confirmedSalaryMinor), caption: "Confirmed Monnify sandbox receipts", href: "#salary-activity" }] : []),
+    ...(overviewScreen ? [{ label: "Total Salary Paid", value: formatNaira(confirmedSalaryMinor), caption: "Monnify receipts + simulated deposits", href: "#salary-activity" }] : []),
   ];
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" }).format(new Date()));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -149,7 +149,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
         </AdminPanel>
         {overviewScreen && <AdminPanel title="Recent Salary Payments" id="salary-activity"
           actions={<AdminSearch label="Search salary receipts" value={receiptSearch} onChange={(value) => { setReceiptSearch(value); setReceiptPage(1); }} />}
-          footer={<><span>Showing {visibleReceipts.length} of {payments.length} receipts</span>
+          footer={<><span>Showing {visibleReceipts.length} of {payments.length} payments</span>
             {payments.length > receiptLimit && <nav className={styles.pagination} aria-label="Salary receipt pages">
               <button type="button" disabled={currentReceiptPage === 1} onClick={() => setReceiptPage(currentReceiptPage - 1)}>Previous</button>
               <button type="button" disabled={currentReceiptPage * receiptLimit >= payments.length}
