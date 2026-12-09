@@ -4,7 +4,7 @@ import type { SandboxDepositInput, SandboxLedger, SandboxOverview } from "@paysp
 import { createMonnifySandboxAccount } from "../../integrations/monnify/sandbox.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
-import { isLocalAdmin, isLocalSandbox } from "../../middleware/local-admin.js";
+import { isSandboxAdmin, isSandboxEnabled } from "../../middleware/sandbox-access.js";
 
 export async function readSandboxLedger(userId: string): Promise<SandboxLedger | null> {
   const { data, error } = await createSupabaseServiceClient().rpc("monnify_sandbox_overview", { p_user_id: userId });
@@ -13,7 +13,7 @@ export async function readSandboxLedger(userId: string): Promise<SandboxLedger |
 }
 
 export async function getSandboxOverview(account: Account): Promise<SandboxOverview> {
-  return { isAdmin: isLocalAdmin(account), ledger: isLocalSandbox() ? await readSandboxLedger(account.id) : null };
+  return { isAdmin: isSandboxAdmin(account), ledger: isSandboxEnabled() ? await readSandboxLedger(account.id) : null };
 }
 
 export async function linkSandboxAccount(userId: string) {
@@ -66,6 +66,6 @@ export function recordSandboxDeposit(userId: string, input: SandboxDepositInput)
 }
 
 export function recordSandboxDisbursement(account: Account, input: SandboxDepositInput & { beneficiaryId: string }) {
-  if (!isLocalSandbox()) throw new ApiError(403, "Simulated disbursements are available in the local sandbox.");
+  if (!isSandboxEnabled()) throw new ApiError(403, "Simulated disbursements are available in an enabled PaySplit sandbox.");
   return postSandboxMovement(account.id, input, input.beneficiaryId);
 }

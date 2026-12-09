@@ -3,6 +3,7 @@ import type { BankLookup } from "@paysplit/contracts/beneficiaries";
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
+import { isSandboxEnabled } from "../../middleware/sandbox-access.js";
 
 const confirmationPayload = z.object({
   expiresAt: z.number(),
@@ -12,13 +13,19 @@ const confirmationPayload = z.object({
 type ResolvedAccount = Omit<z.infer<typeof confirmationPayload>, "expiresAt">;
 const lifetime = 10 * 60 * 1000;
 
-function signature(userId: string, input: BankLookup, payload: string) {
+function confirmationKey() {
   const key = process.env.BENEFICIARY_LOOKUP_SECRET;
-  if (!key || !/^[\da-f]{64}$/i.test(key)) {
-    throw new ApiError(503, "PaySplit is temporarily unable to verify bank details.");
-  }
+  if (key && /^[\da-f]{64}$/i.test(key)) return Buffer.from(key, "hex");
 
-  return createHmac("sha256", Buffer.from(key, "hex"))
+  const serviceKey = process.env.SUPABASE_SECRET_KEY?.trim();
+  if (!key && isSandboxEnabled() && serviceKey) {
+    return createHmac("sha256", serviceKey).update("paysplit/sandbox/bank-confirmation/v1").digest();
+  }
+  throw new ApiError(503, "PaySplit is temporarily unable to verify bank details.");
+}
+
+function signature(userId: string, input: BankLookup, payload: string) {
+  return createHmac("sha256", confirmationKey())
     .update(JSON.stringify([userId, input.bankCode, input.accountNumber, payload]))
     .digest();
 }

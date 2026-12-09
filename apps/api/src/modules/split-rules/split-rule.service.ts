@@ -3,7 +3,7 @@ import type { SplitDestination, SplitRule, SplitRuleSettings, SplitRuleStatusInp
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
-import { isLocalSandbox } from "../../middleware/local-admin.js";
+import { isSandboxEnabled } from "../../middleware/sandbox-access.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { beneficiaryRepository } from "../beneficiaries/beneficiary.repository.js";
 import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
@@ -104,7 +104,7 @@ export async function updateRule(session: Session, kind: SplitDestination["kind"
 export async function setRuleStatus(session: Session, kind: SplitDestination["kind"], id: unknown, status: SplitRuleStatusInput["status"]) {
   const destination = await ownedDestination(session, kind, id);
   if (status === "active") {
-    if (!isLocalSandbox()) throw new ApiError(403, "Rule activation is currently available in the local sandbox.");
+    if (!isSandboxEnabled()) throw new ApiError(403, "Rule activation is currently available in an enabled PaySplit sandbox.");
     const { stage } = await getIdentityVerificationProgress(session);
     if (stage !== "complete") {
       throw new ApiError(409, "Complete sandbox identity and liveness checks before activating a split rule.", "SPLIT_KYC_REQUIRED");
