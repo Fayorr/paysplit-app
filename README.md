@@ -1,232 +1,282 @@
 # PaySplit
 
-PaySplit allocates confirmed salary payments to Wallets and Beneficiaries using rules the user configures.
+PaySplit routes a user's incoming salary into savings wallets and transfers to other people, using split rules the user defines. Each user gets a dedicated collection account; when a confirmed salary lands in it, PaySplit splits it automatically (once per pay cycle) and keeps an auditable, double-entry record of every kobo.
 
-## Local development
+Built for the Talent Nation full-stack assessment. Every provider runs in sandbox or test mode, and no real money moves.
 
-Use Node.js 22.13 or later in the Node 22 LTS line, or Node.js 24 and later, with pnpm 10.
+| | |
+|---|---|
+| **Web app** | https://paysplit-app-sand.vercel.app |
+| **API** | https://paysplit-api-72gq.onrender.com (health check at [`/health`](https://paysplit-api-72gq.onrender.com/health)) |
+| **API reference (Swagger UI)** | https://paysplit-api-72gq.onrender.com/docs (raw spec at [`/docs/openapi.json`](https://paysplit-api-72gq.onrender.com/docs/openapi.json)) |
+| **Tool-choice writeup** | [docs/tool-choices.md](docs/tool-choices.md) |
+| **Demo video** | _link to be added_ |
+
+> The API runs on Render's free tier, which sleeps when idle. The first request after a quiet spell can take about 50 seconds while it wakes up.
+
+## Contents
+
+1. [What it does](#what-it-does)
+2. [Architecture](#architecture)
+3. [Tech and tool choices](#tech-and-tool-choices)
+4. [Providers](#providers)
+5. [How money moves: ledger, idempotency and safety](#how-money-moves-ledger-idempotency-and-safety)
+6. [Security](#security)
+7. [API reference](#api-reference)
+8. [Running locally](#running-locally)
+9. [Environment variables](#environment-variables)
+10. [Database migrations](#database-migrations)
+11. [Tests](#tests)
+12. [Deployment](#deployment)
+13. [Demo walkthrough: admin test pay-in](#demo-walkthrough-admin-test-pay-in)
+14. [Known limitations](#known-limitations)
+
+## What it does
+
+- **Accounts.** Sign up with an email code, sign in (with an optional 30-day "remember me"), reset the password, and manage profile, salary and email preferences.
+- **KYC before money moves.** Nigerian users verify their BVN or NIN and then pass a liveness check (Prembly or Dojah sandbox). Users in other countries use Didit's hosted ID, liveness and face-match flow. Unverified users can set up wallets, beneficiaries and draft rules, but they can't activate rules, receive a collection account or move money.
+- **Dedicated collection account.** Each verified user gets a Monnify reserved account. A salary counts only once it's confirmed, either by a verified Monnify webhook or by an admin test pay-in that runs through the same intake code.
+- **Wallets, beneficiaries and rules.** Users can create savings wallets, add bank beneficiaries (the account name is resolved through Paystack or Kora test mode), and set up rules by fixed amount or percentage, each with a priority from 1 to 10. Rules move through draft, active and paused, and a preview shows the split before it runs.
+- **Automatic and manual splits.** The first confirmed salary in a pay cycle (a calendar month in Lagos time) is split automatically across the active rules. **Run Now** splits any later deposit on demand after the user reviews it.
+- **Payouts.** Wallet allocations are ledger moves. Beneficiary allocations become real Flutterwave test-mode transfers, with retry, return-to-salary, and reconciliation of uncertain outcomes.
+- **Visibility.** The dashboard shows balances and the next payday. Transactions can be filtered and searched, and each one opens to show its provider reference and every transfer attempt. There are analytics, PDF receipts, and statements in CSV or PDF.
+- **Notifications.** Users get in-app status and emails through Resend: salary received, split summary, transfer receipt, and failed-transfer alerts (the last one can't be turned off).
+- **Admin console** (`/admin`). One configured sandbox admin can view every customer and their ledger, provision collection accounts, send test pay-ins, run the payday check, and read the audit log.
+- **Responsive.** The desktop layouts follow the web Figma, and screens under 650px follow the mobile designs.
+
+## Architecture
+
+```
+ Browser ──► Next.js web (Vercel) ──/api/* rewrite──► Express API (Render) ──► Supabase Postgres + Auth
+                                                         │
+                                                         ├─► Monnify sandbox   (reserved accounts, transaction lookup)
+                                                         ├─► Flutterwave test  (beneficiary transfers)
+                                                         ├─► Paystack / Kora   (bank list, account-name lookup)
+                                                         ├─► Prembly / Dojah   (BVN, NIN, liveness, Nigeria)
+                                                         ├─► Didit             (international ID + liveness)
+                                                         └─► Resend            (transactional email)
+ Monnify ──webhook──► /webhooks/monnify/sandbox/:token
+ Scheduler ──bearer──► /internal/payday-runs
+```
+
+**Monorepo (pnpm workspaces)**
+
+| Path | What lives there |
+|---|---|
+| `apps/web` | Next.js 16 (App Router, React 19). Pages in `src/app`, feature UI in `src/features`, shared components in `src/components`, API client in `src/lib/api`. |
+| `apps/api` | Express 5 + TypeScript. `routes` wire HTTP, `controllers` parse and validate input, `services` and `repositories` hold the business rules, `integrations` wrap each provider, and `middleware` covers sessions, origin checks, rate limits and errors. |
+| `packages/contracts` | Zod request schemas and response types shared by web and API. The API validates with the same schemas the forms use, and the OpenAPI spec is generated from them too. |
+| `supabase/migrations` | The Postgres schema, row-level security, and the SQL functions that move money atomically. |
+
+**Request path.** The browser only ever talks to the web origin. Next.js rewrites `/api/*` to the API, so the HTTP-only session cookie is first-party and the browser never needs CORS. The API checks the session with Supabase Auth on every protected request. Customer data is read through the user's own Supabase session, so row-level security applies. Money movements run in `security definer` SQL functions that take the user id from the verified session.
+
+**Background work.** The API reconciles open transfers in-process every two minutes. A daily `POST /internal/payday-runs`, called by an external scheduler with a bearer secret (or hourly in-process with `PAYDAY_AUTORUN=true`), reports whose salary arrived, is still awaited or isn't due yet, and also reconciles transfers. Payday never moves money by itself: only a confirmed payment does.
+
+## Tech and tool choices
+
+There's a full writeup with the alternatives I considered in **[docs/tool-choices.md](docs/tool-choices.md)**. The short version:
+
+| Choice | Why |
+|---|---|
+| **TypeScript** everywhere | One language and one type system across UI, API and contracts, so a change to a request shape fails the build on both sides. |
+| **Next.js** on **Vercel** | It matches the Figma page structure, the `/api` rewrite keeps cookies first-party, and Vercel's free tier deploys from `main`. |
+| **Express 5** on **Render** | A small, explicit HTTP layer that's easy to audit for a payments API. Express 5 forwards async errors on its own. Render's free tier runs a long-lived Node process, which the reconciliation timer and webhooks need. |
+| **Supabase** (Postgres + Auth) | Free hosted Postgres with row-level security, transactions and constraint triggers for the ledger, plus email-code auth without running my own identity service. |
+| **Zod 4** | One schema for runtime validation, TypeScript types and JSON Schema (used for OpenAPI). |
+| **pnpm workspaces** | Fast, strict installs, and the shared `contracts` package without publishing. |
+| **node:test + tsx** | Built-in test runner with no extra framework, running TypeScript directly. |
+| **Swagger UI** (`swagger-ui-dist`) | Self-hosted API reference at `/docs`, served from the API with a strict CSP and no CDN. |
+| Providers | Covered in the next section. Each one was picked because its sandbox is free and actually works for this flow. |
+
+## Providers
+
+| Need | Provider | Notes |
+|---|---|---|
+| Collection account + salary confirmation | **Monnify** sandbox | Reserved accounts (`/api/v2/bank-transfer/reserved-accounts`). Each webhook is checked against its HMAC signature and then re-verified with Monnify's transaction lookup before anything is credited. |
+| Beneficiary payouts | **Flutterwave** test mode | Paystack test mode refuses third-party transfers for starter businesses, and the Monnify disbursement wallet isn't enabled on this sandbox, so Flutterwave is the payout rail. Only `FLWSECK_TEST-` keys are accepted. |
+| Bank list + account-name lookup | **Paystack** test mode (default) or **Kora** | Without a Paystack key, the documented sample *Paystack Test Bank* `001` / `1000000001` is offered. |
+| Nigerian KYC (BVN/NIN + liveness) | **Prembly** (default) or **Dojah** sandbox | Chosen with `NIGERIA_IDENTITY_PROVIDER`. Use the provider's test numbers; the UI has a "Use sample number" button. |
+| International KYC + liveness | **Didit** test mode | Hosted ID verification, passive liveness and face match. The decision is read on the server after the user returns. |
+| Auth | **Supabase Auth** | Six-digit email codes for sign-up and password reset (templates in `supabase/templates`). |
+| Email | **Resend** (hosted), **Mailpit** (local) | Queued once per event in `notification_outbox`. |
+
+## How money moves: ledger, idempotency and safety
+
+**Integer kobo only.** Every amount is an integer number of kobo (`…Minor`). Percentages are stored as basis points (1–10,000), and each share is `floor(amount × bps / 10000)` using BigInt, so nothing is ever rounded up or created. Whatever isn't allocated stays in the salary account.
+
+**Split order.** Rules run by priority (1 first), then by creation time. A rule that no longer fits the remaining amount is skipped and marked `insufficient_funds`, and the rules after it still get a chance. The preview, Run Now and the automatic split all share `planAllocations` from `packages/contracts`, so what the user sees is exactly what runs.
+
+**Double-entry ledger.** Every movement posts balanced debit and credit legs to `ledger_entries` inside the same database transaction. A deferred constraint trigger (`ledger_entries_balanced`) rejects any transaction that doesn't sum to zero. The accounts are `external_collections`, `salary`, `wallet:<id>`, `payout_clearing` and `beneficiary_payouts`. Balances, insights and statements are all derived from these legs. Entries are append-only, so a returned transfer posts a reversal instead of editing history. `GET /admin/users/:id/ledger` runs a self-check that lists any unbalanced transactions (there should be none), total debits and credits, and the balance per account.
+
+**Idempotency, layer by layer.**
+
+| Risk | Guard |
+|---|---|
+| Monnify sends the same webhook twice | The deposit id is a UUIDv5 of the provider payment reference, and the reference has a unique index in the ledger, so a redelivery is a no-op. |
+| A double-click on "create" or "fund" | The client generates the UUID for wallets, beneficiaries, pay-ins and disbursements. A repeated wallet or pay-in returns the existing record, and a repeated beneficiary is rejected with 409 instead of creating a second one. |
+| The automatic split runs twice in a cycle | A unique index on `(user_id, pay_cycle) where trigger = 'automatic'`. A second salary in the same month stays in the salary account until the user chooses Run Now. |
+| Run Now confirms something the user didn't see | The review returns a `reviewToken` bound to that exact preview. The confirmation fails if anything changed in between. |
+| A beneficiary gets paid twice | Each attempt has its own reference (`PS_<transfer>_A<n>`). A timeout or unclear answer is recorded as **uncertain** and looked up at Flutterwave by reference before anything is resent. A new reference is only used after the provider confirms the last attempt failed, and if a retry finds the earlier attempt actually succeeded, it settles that one instead. |
+| A payday cron fires twice | Payday only reports and reconciles. It never credits or splits, so running it again is harmless. |
+
+**Split status** follows its transfers. It's pending while any transfer is still open, successful when every allocation has landed, partially completed when only some have, and failed when none have. A failed transfer keeps its money in `payout_clearing` until the user retries it or returns it to the salary account. Dashboards and statements count a transfer as sent only after the provider has settled it.
+
+**Statements reconcile:** opening + received + returned − wallet allocations − transfers = closing.
+
+**Audit log.** `audit_log` records pay-ins, splits, payouts, retries, returns, admin views, payday checks and profile and notification changes, with the actor, the subject user and details. Admins can see it at `/admin`.
+
+## Security
+
+- **Sessions.** These are Supabase Auth sessions in HTTP-only, `SameSite=Lax` cookies, marked `Secure` whenever the web origin is HTTPS. Passwords never touch PaySplit's database.
+- **CSRF.** Every non-GET request on a cookie route has to carry `Origin` equal to `WEB_ORIGIN`, otherwise it gets a 403.
+- **Authorization.** Row-level security covers all customer tables. The money functions are `security definer` and scoped to the session's user id. Admin routes run three checks in order: browser origin, then a verified session, then the email matching `MONNIFY_SANDBOX_ADMIN_EMAIL` with the hosted sandbox explicitly enabled.
+- **Validation.** Every body goes through a strict Zod schema (unknown keys are rejected), with per-route body size limits and UUID path parameters.
+- **Rate limits.** 20 requests per minute per IP on credential endpoints, 30 per minute on money-moving requests, 20 per minute on downloads, and 120 per minute on the Monnify webhook.
+- **Secrets.** All secrets stay on the server in environment variables, and provider adapters refuse live keys. The Monnify webhook path carries a secret token and is also signature-checked. The cron endpoint uses a constant-time bearer comparison and returns 404 when no secret is configured.
+- **Personal data.** Account numbers are shown only as the last four digits. The KYC adapters discard the provider's identity payload after the check, and statement CSVs neutralise spreadsheet formulas.
+
+## API reference
+
+The OpenAPI 3.1 spec lives at **`/docs`** (Swagger UI) and **`/docs/openapi.json`**. It covers all 72 operations: auth, profile, salary, KYC, wallets, beneficiaries, split rules, money, transfers, statements, notifications, the Monnify webhook, the `/internal/payday-runs` cron endpoint, and the admin routes.
+
+- Request bodies are generated from the same Zod schemas the controllers use (`apps/api/src/docs/openapi.ts`), so they can't drift.
+- `apps/api/test/openapi.test.ts` reads every `*.routes.ts` file and fails if a route is missing from the spec, or if the spec lists a route the app doesn't serve.
+- Because of the origin check, **Try it out** only works for `/health` and `/internal/payday-runs` from the docs page. The customer routes are meant to be called through the web app.
+
+## Running locally
+
+**Requirements:** Node.js 22.13+ (or 24+), pnpm 10, and Docker (for the local Supabase stack).
 
 ```sh
 pnpm install
+
+# 1. Local Supabase: Postgres, Auth, and the Mailpit inbox at http://localhost:54324
+npx supabase@3.5.0 start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+npx supabase@3.5.0 status -o env        # copy the publishable and secret keys
+
+# 2. Configure the API (see Environment variables below)
+cp apps/api/.env.example apps/api/.env
+
+# 3. Start web (http://localhost:3000) and API (http://127.0.0.1:4000)
 pnpm dev
 ```
 
-Open the web app at `http://localhost:3000`. The API listens on `http://127.0.0.1:4000`; its health check is also reachable through the web app at `http://localhost:3000/api/health`.
+Sign up at http://localhost:3000. The confirmation code arrives in Mailpit. To use the admin console locally, set `MONNIFY_SANDBOX_ADMIN_EMAIL` to the email of a verified local account and restart the API. Locally, the sandbox (admin console, rule activation, Run Now) turns on automatically when both `SUPABASE_URL` and `WEB_ORIGIN` are loopback addresses.
 
-Run `pnpm typecheck` and `pnpm build` to check both apps. Copy each app's `.env.example` to `.env` to override its local defaults.
+**Provider sandboxes.** Each provider needs its own free test account:
 
-## Structure
+- **Monnify.** Add the test API key, secret and contract code. Generate `MONNIFY_TEST_WEBHOOK_TOKEN` with `openssl rand -hex 32` and set Monnify's *Transaction completion* webhook to `https://<api>/webhooks/monnify/sandbox/<token>`. Treat that whole URL as a secret.
+- **Flutterwave.** Add the test secret key (`FLWSECK_TEST-…`). The test wallet needs a balance, and each transfer is capped at ₦50,000.
+- **Paystack.** Add the test secret key to unlock the full bank list. Without it, only the sample bank is offered.
+- **Prembly or Dojah.** Copy the sandbox keys and set `NIGERIA_IDENTITY_PROVIDER`.
+- **Didit.** In test mode, create a workflow with ID Verification, Passive Liveness and Face Match, then copy the API key and workflow ID. Allow your `WEB_ORIGIN` as a callback domain.
+- **Email.** Locally, set `EMAIL_DEV_MAILPIT_URL=http://127.0.0.1:54324`. When hosted, set `RESEND_API_KEY` and `EMAIL_FROM`.
 
-- `apps/web` contains the Next.js pages, UI features and API client.
-- `apps/api` contains the Express API. Middleware handles HTTP concerns, controllers translate requests and responses, and feature services own business logic.
-- `packages/contracts` contains the request schemas and response types shared by the API and web app.
+To have the local Supabase Auth send real emails through Gmail instead of Mailpit, put the SMTP settings (`SUPABASE_AUTH_EMAIL_SMTP_*`) in the ignored `supabase/.env` and restart the stack.
 
-## Email authentication sandbox
+## Environment variables
 
-With Docker running, start the local database, Auth, API gateway and mail inbox:
+**API (`apps/api/.env`).** `apps/api/.env.example` lists every variable.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `PORT`, `HOST` | | Listen address (defaults `4000`, `127.0.0.1`; use `0.0.0.0` on Render). |
+| `WEB_ORIGIN` | ✓ | Exact web origin. Used for the CSRF origin check and cookie settings. |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` | ✓ | Supabase project. The secret key is only used server-side for service operations. |
+| `PAYSPLIT_HOSTED_SANDBOX` | hosted | Set `true` to enable the sandbox on an HTTPS deployment. |
+| `MONNIFY_SANDBOX_ADMIN_EMAIL` | ✓ | The one verified account allowed into `/admin`. |
+| `MONNIFY_TEST_API_KEY`, `MONNIFY_TEST_SECRET_KEY`, `MONNIFY_TEST_CONTRACT_CODE` | ✓ | Monnify sandbox. |
+| `MONNIFY_TEST_WEBHOOK_TOKEN` | ✓ | Secret path segment for the webhook. |
+| `FLUTTERWAVE_TEST_SECRET_KEY` | ✓ | Payouts (test keys only). |
+| `FLUTTERWAVE_SANDBOX_DESTINATION` | | `test_account` (default) pays Flutterwave's test account 044/0690000040. `beneficiary` sends to the saved account instead. |
+| `FLUTTERWAVE_SANDBOX_OUTCOME` | | `success` appends Flutterwave's mock-success suffix to references. |
+| `PAYOUT_RECONCILE` | | `false` turns off the two-minute reconciliation timer. |
+| `BANK_LOOKUP_PROVIDER` | | `paystack` (default) or `kora`. |
+| `PAYSTACK_TEST_SECRET_KEY`, `KORA_TEST_SECRET_KEY` | | Bank lookup. |
+| `BENEFICIARY_LOOKUP_SECRET` | | Signs lookup confirmations. Derived from the Supabase secret if unset. |
+| `NIGERIA_IDENTITY_PROVIDER` | | `prembly` (default) or `dojah`. |
+| `PREMBLY_TEST_SECRET_KEY`, `DOJAH_SANDBOX_APP_ID`, `DOJAH_SANDBOX_SECRET_KEY` | | Nigerian KYC. |
+| `DIDIT_SANDBOX_API_KEY`, `DIDIT_SANDBOX_WORKFLOW_ID` | | International KYC. |
+| `PAYDAY_CRON_SECRET` | | Bearer token for `POST /internal/payday-runs`. Leave unset and the endpoint returns 404. |
+| `PAYDAY_AUTORUN` | | `true` runs the payday check hourly in-process. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | hosted | Transactional email. |
+| `EMAIL_DEV_MAILPIT_URL` | local | Send email to local Mailpit instead. |
+
+**Web (`apps/web/.env`)**
+
+| Variable | Purpose |
+|---|---|
+| `PAYSPLIT_API_ORIGIN` | Where `/api/*` is rewritten to (default `http://127.0.0.1:4000`; on Vercel, the Render URL). |
+
+## Database migrations
+
+The schema lives in `supabase/migrations`, in timestamp order. The main steps:
+
+| Migration | Adds |
+|---|---|
+| `…_create_customer_profiles` → `…_support_beneficiary_split_rules` | Profiles, wallets, split rules, salary preferences, beneficiaries, all with row-level security |
+| `…_create_monnify_sandbox_collections`, `…_create_monnify_sandbox_ledger` | Verified Monnify receipts and the collection-account ledger |
+| `…_international_verification_sessions`, `…_nigeria_sandbox_verification_progress` | KYC progress |
+| `…_split_rule_lifecycle`, `…_run_sandbox_salary_splits` | Draft/active/paused rules and the atomic split function |
+| `…_confirmed_salary_intake` | A single intake for confirmed salary, and the unique provider reference |
+| `…_double_entry_ledger_and_payouts` | `ledger_entries`, the balance trigger, transfers and attempts, and `ledger_integrity()` |
+| `…_audit_log_and_notifications` | `audit_log`, `notification_outbox`, preferences |
+| `…_one_split_per_pay_cycle` | Unique automatic split per Lagos month, and split status derived from transfers |
 
 ```sh
-npx supabase@3.5.0 start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+npx supabase@3.5.0 migration up          # apply pending migrations to the running local stack
+npx supabase@3.5.0 db reset              # rebuild local from scratch (wipes local data)
+npx supabase@3.5.0 db push               # apply to the linked hosted project (after `supabase link`)
 ```
 
-Copy `apps/api/.env.example` to `apps/api/.env` and set `SUPABASE_PUBLISHABLE_KEY` to the local project's publishable key from `npx supabase@3.5.0 status`. The Express API uses the Auth provider to verify credentials and issues HTTP-only session cookies. The local signup and reset emails appear at `http://localhost:54324`.
+## Tests
 
-If the local stack is already running when you pull a schema change, run `npx supabase@3.5.0 migration up` to apply pending migrations locally while retaining existing users and data.
-
-To deliver local Supabase Auth codes through Gmail, enable 2-Step Verification
-on the Google account and create a Google app password. Put the app password
-without spaces in the ignored `supabase/.env` file. Use the same Gmail address
-for the SMTP username and sender.
-
-```dotenv
-SUPABASE_AUTH_EMAIL_SMTP_ENABLED=true
-SUPABASE_AUTH_EMAIL_SMTP_HOST=smtp.gmail.com
-SUPABASE_AUTH_EMAIL_SMTP_PORT=587
-SUPABASE_AUTH_EMAIL_SMTP_USER=your-address@gmail.com
-SUPABASE_AUTH_EMAIL_SMTP_PASS=
-SUPABASE_AUTH_EMAIL_SMTP_ADMIN_EMAIL=your-address@gmail.com
-SUPABASE_AUTH_EMAIL_SMTP_SENDER_NAME=PaySplit
+```sh
+pnpm typecheck                     # contracts, API and web
+pnpm build
+pnpm --filter @paysplit/api test   # node:test suite (apps/api/test)
 ```
 
-Stop and start the local Supabase stack to apply the settings. Sign-up and
-password recovery continue to use the six-digit code templates in
-`supabase/templates/`. Set `SUPABASE_AUTH_EMAIL_SMTP_ENABLED=false` and
-restart the stack to use the local test inbox again.
+The suite covers the allocation planner (ordering, rounding, insufficient funds), payday dates in Lagos time (including month ends and midnight edges), cron token checks, the idempotent deposit id and transfer references, mapping provider statuses to final outcomes, signed bank-lookup confirmations, each provider adapter refusing live or missing keys, Monnify webhook verification, the hosted-sandbox gate, statement CSV and PDF output (including formula injection), the rate limiter, and the OpenAPI route coverage check.
 
-For a hosted sandbox, set the API's `WEB_ORIGIN` to the web app's exact HTTPS
-origin, enable email confirmations, and configure the email templates and
-custom SMTP in the hosted project's Auth settings.
+## Deployment
 
-## Beneficiary bank lookup
+| Piece | Host | Setup |
+|---|---|---|
+| Web | **Vercel** (free) | Root `apps/web`. Build command from `apps/web/vercel.json` (`pnpm --filter @paysplit/contracts build && pnpm build`). Set `PAYSPLIT_API_ORIGIN` to the Render URL. Deploys on push to `main`. |
+| API | **Render** web service (free) | Build, for example: `pnpm install && pnpm --filter @paysplit/contracts build && pnpm --filter @paysplit/api build`. Start: `pnpm --filter @paysplit/api start`. Set `HOST=0.0.0.0`, `PAYSPLIT_HOSTED_SANDBOX=true`, HTTPS `WEB_ORIGIN` and `SUPABASE_URL`, plus the provider test keys. |
+| Database + Auth | **Supabase** (free) | Push the migrations. In Auth settings, turn on email confirmation, add the code templates from `supabase/templates`, and set custom SMTP if needed. |
+| Webhook | Monnify dashboard | Transaction completion → `https://paysplit-api-72gq.onrender.com/webhooks/monnify/sandbox/<token>` |
+| Payday cron | Any free scheduler (e.g. cron-job.org or a GitHub Actions schedule) | Daily `POST https://paysplit-api-72gq.onrender.com/internal/payday-runs` with `Authorization: Bearer $PAYDAY_CRON_SECRET`. This also wakes the free Render instance. |
 
-Beneficiary creation and bank-detail changes use a payments sandbox to look up accounts.
-Add `PAYSTACK_TEST_SECRET_KEY` from API Keys & Webhooks in the Paystack test dashboard to
-`apps/api/.env`. For Kora, set `BANK_LOOKUP_PROVIDER=kora` and add `KORA_TEST_SECRET_KEY`.
-When the provider is unset, Paystack is the default and existing Kora-only configurations
-continue to use Kora.
+## Demo walkthrough: admin test pay-in
 
-Set `SUPABASE_SECRET_KEY` to the local project's secret key from `supabase status -o env`.
-Generate a separate `BENEFICIARY_LOOKUP_SECRET` with `openssl rand -hex 32` if you
-want to manage the signing key separately. When it is absent, the enabled
-PaySplit sandbox derives a signing key for lookup confirmations from its
-server-side Supabase secret. Keep keys server-side and apply pending migrations.
+Monnify's sandbox can't send a real salary into a reserved account on a schedule, so the admin console sends a **test pay-in**. It goes through exactly the same confirmed-salary code path as a verified Monnify webhook (`creditConfirmedSalary`).
 
-For sandbox QA, select **Paystack Test Bank** (code `001`) and look up `1000000001`.
-An enabled PaySplit sandbox offers this sample when the Paystack Test Secret Key
-is absent. Configure the test key to use the full Paystack bank list.
-Paystack’s sample lookup with a real bank code such as Zenith Bank counts toward its test-mode daily limit.
+1. **As a customer** on the web app, sign up and confirm the email code, then complete **Profile Basics**.
+2. Complete **KYC**. For Nigeria, choose BVN or NIN, press **Use sample number**, then finish liveness. For other countries, go through Didit's test flow.
+3. Set the **monthly salary and payday**, then create a **wallet** (e.g. Savings) and a **beneficiary** (bank *Paystack Test Bank*, account `1000000001`).
+4. Create split rules, e.g. 10% to Savings and ₦20,000 to the beneficiary, then **activate** them. Use **Preview** to check the numbers first.
+5. **As the admin**, go to `/admin/login` and sign in with the configured admin account. Open **Manage Users** and pick the customer.
+6. Click **Set up sandbox account** to provision the Monnify reserved account, then **Fund sandbox** with an amount such as ₦300,000.
+7. The pay-in is credited as confirmed salary and split automatically right away. **Test Pay-ins and Splits** on `/admin` shows the result and each transfer's status. The wallet credit is immediate, and the beneficiary transfer goes to Flutterwave and moves from pending to successful (or failed, with the provider's reason).
+8. **Back as the customer**, the dashboard shows the new balances. In **Transactions**, open the split or transfer to see attempts and provider references, then download a **receipt** and a **statement**. Emails arrive for the salary, the split and the transfer.
+9. Send **another pay-in in the same month**. It stays in the salary account (`cycle_already_split`), which shows that the automatic split doesn't run twice in one pay cycle. The customer can then use **Run Now**, review the split, and confirm it.
+10. Back in the admin console, click **Check paydays** to run the payday report, and open a customer's ledger self-check to see that no transactions are unbalanced.
 
-The lookup shows the resolved account name for confirmation before saving. A saved
-Beneficiary shows the last four digits of its account number. Saving and editing
-Beneficiaries changes the user's configuration.
+A real Monnify pay-in works too. Transfer to the reserved account with Monnify's bank simulator and the webhook credits and splits it the same way.
 
-## Identity verification sandbox
+## Known limitations
 
-Set the Nigerian verification provider in `apps/api/.env` and restart Express
-after changing it. Sandbox progress is tracked separately per provider.
+- **Sandbox payouts go to Flutterwave's test account by default.** Beneficiaries are verified with Paystack test accounts, which Flutterwave's sandbox can't resolve, so transfers go to 044/0690000040 while the receipt keeps the beneficiary's details. Flutterwave also caps each test transfer at ₦50,000, and the test wallet must be topped up in its dashboard, or transfers fail (visibly, with the provider's reason, and can be retried or returned).
+- **The admin pay-in is simulated.** It doesn't move money at Monnify. It uses the same confirmed-salary intake as a real webhook and is labelled `admin_test` everywhere.
+- **The free Render tier sleeps when idle.** The first request is slow, and in-process timers (reconciliation, `PAYDAY_AUTORUN`) pause while it sleeps. The external daily cron covers this, and opening a transfer reconciles it on demand.
+- **KYC uses provider test data.** Prembly and Dojah only accept their sandbox numbers, and Didit approvals are test results.
+- **There's one admin**, configured by email, with no roles or multi-admin management.
+- **Not built:** 2FA, device management, biometrics, account deletion, and moving or deleting wallets. Their Figma screens show "Not available yet".
+- **Email.** Resend only delivers to arbitrary recipients from a verified sending domain. On Resend's shared test sender, mail only reaches the Resend account owner.
+- **Pay cycle** is fixed to the calendar month in Africa/Lagos time.
 
-- **Dojah:** Copy the App ID and secret key from the **Sandbox** app into
-  `DOJAH_SANDBOX_APP_ID` and `DOJAH_SANDBOX_SECRET_KEY`. Set
-  `NIGERIA_IDENTITY_PROVIDER=dojah`.
-- **Prembly:** Copy the sandbox secret (`test_sk_…`) from **Integrations & API**
-  into `PREMBLY_TEST_SECRET_KEY`. Set `NIGERIA_IDENTITY_PROVIDER=prembly`.
-  Prembly is the default when the provider setting is empty.
+## License
 
-Sign in with an email-confirmed Nigerian profile and open onboarding to try the
-BVN, NIN, and liveness sample checks. Type the test number shown for the active
-provider or select **Use sample number**. A successful ID check opens liveness.
-Completing the liveness sample offers the setup checklist.
-
-For international profiles, use [Didit Console](https://business.didit.me/) in
-**Test mode**. Create a user verification workflow with ID Verification, Passive
-Liveness, and Face Match. Copy the test application's API key and the workflow
-ID into `apps/api/.env` and restart Express.
-
-```dotenv
-DIDIT_SANDBOX_API_KEY=
-DIDIT_SANDBOX_WORKFLOW_ID=
-```
-
-Apply the local migrations and select a country other than Nigeria in Profile
-Basics. PaySplit opens Didit's hosted sandbox, then reads the decision through
-the server after the user returns. If Didit restricts callback domains, allow
-the exact `WEB_ORIGIN` such as `http://localhost:3000`. The local flow uses a
-server-side status check and needs no webhook secret. Sandbox approvals are
-shown as test results.
-
-## Monnify sandbox collections
-
-Keep the test API key, secret key and contract code in `apps/api/.env`. Set
-`MONNIFY_TEST_WEBHOOK_TOKEN` to a fresh value generated by `openssl rand -hex 32`.
-With the Express API and database running, set **Developer → Webhook URLs →
-Transaction completion** in Monnify Test Mode to the HTTPS API URL followed by
-`/webhooks/monnify/sandbox/<token>`. Treat the full callback URL as a credential.
-
-PaySplit confirms each successful collection with Monnify before writing a sandbox
-receipt. Use an official test card to check webhook delivery and the bank simulator
-to test reserved-account deposits. A signed local fixture can exercise notification
-handling. A card receipt does not fund a salary account and a receipt alone does not
-credit a balance or trigger a transfer.
-
-### Sandbox deposit and disbursement console
-
-Run the local Supabase migrations and add `MONNIFY_SANDBOX_ADMIN_EMAIL` to
-`apps/api/.env` with the verified email of your local PaySplit account. Restart
-Express and sign in with that account.
-
-On Render, opt in with `PAYSPLIT_HOSTED_SANDBOX=true` and set
-`MONNIFY_SANDBOX_ADMIN_EMAIL` to the verified email of the hosted admin account.
-Use the HTTPS Supabase URL and frontend origin with the Monnify test credentials.
-Only that verified account can open the admin console and credit test customers.
-
-1. Open **Manage Users** in `/admin` and select a customer who has completed
-   sandbox identity and liveness checks.
-2. Use **Set up sandbox account** if the customer has no reserved account.
-   PaySplit provisions it with Monnify sandbox sample data.
-3. Choose **Fund sandbox** and confirm the simulated deposit. The credited test
-   balance appears on that customer's `/dashboard`.
-4. As the customer, open **Disbursements**, select one of your saved
-   beneficiaries, and simulate a disbursement. The debit and activity entry are
-   written together, and the database rejects any debit above the test balance.
-
-### Confirmed salary, automatic split and payouts
-
-A salary is credited only when it is confirmed (PRD FR-07, FR-08, FR-18, §9.1):
-
-- **Monnify notification:** the webhook verifies the payment with Monnify's
-  transaction lookup, records the receipt, matches the reserved account to its
-  customer and credits the salary account.
-- **Admin test pay-in (FR-32):** **Fund sandbox** on a verified customer sends a
-  test pay-in through the same confirmed-salary intake. Each pay-in is recorded
-  in `admin_pay_ins` with the admin, amount, time, reference and split result,
-  and listed under **Test Pay-ins and Splits** on `/admin`.
-
-Both paths call `creditConfirmedSalary` (`apps/api/src/modules/salary-intake`).
-The deposit id is a UUIDv5 of the provider reference, and the reference is
-unique in the ledger, so duplicate notifications never credit or split twice.
-The customer's active rules then run automatically on that payment
-(`trigger = automatic`; Run Now records `manual`). Each pay cycle (Lagos
-calendar month) gets one automatic split, enforced by a unique index: a second
-payment in the same month stays in the salary account until the customer uses
-Run Now. With no active rules, the salary stays in the salary account.
-
-A split's status follows its transfers (FR-19): pending while any transfer is
-open, successful when every allocation landed, partially completed when some
-did, failed when none did. Dashboard, analytics and statements count a
-beneficiary transfer as sent only after the provider settles it; money still in
-flight or held after a failure is reported separately.
-
-Beneficiary allocations become **real Flutterwave test-mode transfers**
-(`FLUTTERWAVE_TEST_SECRET_KEY`, test keys only). Paystack test mode refuses
-third-party transfers for starter businesses, so Flutterwave is the payout rail.
-Each attempt has its own idempotency reference (`PS_<transfer>_A<n>`). A timeout
-or unclear answer is recorded as uncertain and looked up by reference before any
-resend; a new reference is used only after the provider confirms the previous
-attempt failed. Failed transfers keep their money in payout clearing until the
-customer retries or returns it to the salary account. Open transfers are
-reconciled every two minutes in-process and by the daily payday call.
-
-Beneficiaries are verified with Paystack test accounts, which Flutterwave's
-sandbox cannot resolve, so by default the sandbox pays Flutterwave's documented
-test account (044 / 0690000040) and keeps the beneficiary's details on the
-transfer and receipt. Set `FLUTTERWAVE_SANDBOX_DESTINATION=beneficiary` to send to
-the saved account instead. The Flutterwave test wallet must have a balance and
-each test transfer is limited to ₦50,000; otherwise transfers fail and show the
-provider's reason.
-
-### Double-entry ledger
-
-Every movement posts balanced legs to `ledger_entries` in the same database
-transaction (a deferred constraint trigger rejects an unbalanced transaction).
-Accounts: `salary`, `wallet:<id>`, `payout_clearing`, `beneficiary_payouts` and
-`external_collections`. Salary and wallet balances, insights and statements are
-derived from these legs. Entries are append-only; a returned transfer posts a
-reversal rather than editing history. `GET /admin/users/:id/ledger` returns a
-self-check (unbalanced transactions, totals, balances per account).
-
-### Payday check
-
-The expected payday is an estimate and never moves money. The payday check
-(**Check paydays** on `/admin`, `POST /internal/payday-runs` with
-`PAYDAY_CRON_SECRET`, or hourly with `PAYDAY_AUTORUN=true`) reports for each
-customer whether this month's salary was **received**, is **still awaited**, or
-is **not yet due**, and reconciles open transfers. The customer's payday card
-shows "Salary still awaited" until a confirmed payment arrives.
-
-### Receipts, statements, emails, audit and rate limits
-
-- Transactions: filter by type, status and date; open a transaction to see its
-  provider reference, transfer attempts, and Retry or Return actions.
-- Receipts (PDF) for successful movements: `GET /monnify-sandbox/receipts/:id`.
-- Statements for a period as CSV or PDF: `GET /monnify-sandbox/statement?from&to&format=csv|pdf`.
-  Opening + received + returned - allocations - transfers = closing.
-- Transactional emails (salary received, split summary, transfer receipt,
-  failed-transfer alert) are queued once per event in `notification_outbox`.
-  They send through Resend (`RESEND_API_KEY`, `EMAIL_FROM`) or, locally, Mailpit
-  (`EMAIL_DEV_MAILPIT_URL=http://127.0.0.1:54324`). Customers manage optional
-  emails in Settings; failed-transfer alerts are mandatory.
-- Sensitive actions are written to `audit_log` (pay-ins, splits, payouts,
-  retries, returns, admin views and profile changes) and shown on `/admin`.
-- Rate limits: 20/min per IP on credential endpoints, 30/min on money-moving
-  requests, 20/min on downloads, 120/min on the Monnify webhook.
-
+See [LICENSE](LICENSE).
