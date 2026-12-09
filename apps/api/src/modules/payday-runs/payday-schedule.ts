@@ -45,3 +45,20 @@ export function deterministicUuid(name: string) {
   const hex = hash.subarray(0, 16).toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+function isoDate(year: number, month: number, day: number) {
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/** Pure status rule, exported for tests: payday is an estimate, only a confirmed payment counts. */
+export function paydayStatus(dayOfMonth: number, now: Date, receivedMinor: number) {
+  const today = lagosDate(now);
+  const due = paydayForMonth(today.year, today.month, dayOfMonth);
+  const expectedOn = isoDate(today.year, today.month, due);
+  const nextYear = today.month === 12 ? today.year + 1 : today.year;
+  const nextMonth = today.month === 12 ? 1 : today.month + 1;
+  const following = isoDate(nextYear, nextMonth, paydayForMonth(nextYear, nextMonth, dayOfMonth));
+  if (receivedMinor > 0) return { status: "received" as const, expectedOn, nextExpectedOn: following };
+  if (today.day < due) return { status: "not_due" as const, expectedOn, nextExpectedOn: expectedOn };
+  return { status: "awaited" as const, expectedOn, nextExpectedOn: expectedOn };
+}

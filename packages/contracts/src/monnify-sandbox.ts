@@ -55,6 +55,13 @@ export type SandboxSplitResult = SandboxSplit & {
 const historyKinds = ["deposit", "wallet", "beneficiary", "split"] as const;
 export const transferStatuses = ["pending", "processing", "retrying", "successful", "failed", "reversed"] as const;
 export type TransferStatus = typeof transferStatuses[number];
+/** FR-19 overall split status, derived from its allocations and the transfers they started. */
+export type SplitStatus = "pending" | "successful" | "partially_completed" | "failed";
+export type SplitOutcome = {
+  status: SplitStatus;
+  deliveredMinor: number;
+  transferStatuses: Record<string, TransferStatus | "skipped">;
+};
 type SandboxHistoryKind = typeof historyKinds[number];
 
 export const sandboxHistoryQuerySchema = z.strictObject({
@@ -64,7 +71,7 @@ export const sandboxHistoryQuerySchema = z.strictObject({
   beforeAt: z.iso.datetime({ offset: true }).optional(),
   beforeKind: z.enum(historyKinds).optional(),
   beforeId: z.uuid().optional(),
-  status: z.enum(transferStatuses).optional(),
+  status: z.enum([...transferStatuses, "partially_completed"]).optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
 }).refine(({ beforeAt, beforeKind, beforeId }) =>
@@ -80,8 +87,8 @@ export type SandboxHistoryEntry = {
   createdAt: string;
   destinationName: string;
   amountMinor: number;
-  split: SandboxSplitResult | null;
-  status?: TransferStatus;
+  split: (SandboxSplitResult & { outcome?: SplitOutcome }) | null;
+  status?: TransferStatus | SplitStatus;
   providerReference?: string | null;
   source?: "monnify" | "admin_test" | null;
   trigger?: "manual" | "automatic" | null;
