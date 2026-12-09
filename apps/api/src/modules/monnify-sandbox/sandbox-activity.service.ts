@@ -5,12 +5,12 @@ import type {
 
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
-import { isLocalAdmin, isLocalSandbox } from "../../middleware/local-admin.js";
+import { isSandboxAdmin, isSandboxEnabled } from "../../middleware/sandbox-access.js";
 
 const pageSize = 25;
 
 export async function getSandboxActivity(account: Account, query: SandboxHistoryQuery): Promise<SandboxHistoryPage> {
-  if (!isLocalSandbox()) return { entries: [], nextCursor: null };
+  if (!isSandboxEnabled()) return { entries: [], nextCursor: null };
   const { data, error } = await createSupabaseServiceClient().rpc("read_monnify_sandbox_activity", {
     p_user_id: account.id,
     p_kind: query.kind,
@@ -33,10 +33,10 @@ export async function getSandboxActivity(account: Account, query: SandboxHistory
 }
 
 export async function getSandboxInsights(account: Account): Promise<SandboxInsights> {
-  if (!isLocalSandbox()) return { isAdmin: false, summary: null };
+  if (!isSandboxEnabled()) return { isAdmin: false, summary: null };
   const { data, error } = await createSupabaseServiceClient().rpc("read_monnify_sandbox_insights", {
     p_user_id: account.id,
   });
   if (error) throw new ApiError(503, "Could not load the sandbox charts.");
-  return { isAdmin: isLocalAdmin(account), summary: data };
+  return { isAdmin: isSandboxAdmin(account), summary: data };
 }

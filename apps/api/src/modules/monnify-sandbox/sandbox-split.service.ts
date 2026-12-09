@@ -4,7 +4,7 @@ import type {
 
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
-import { isLocalSandbox } from "../../middleware/local-admin.js";
+import { isSandboxEnabled } from "../../middleware/sandbox-access.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
 
@@ -20,7 +20,7 @@ const reviewErrors: Record<string, string> = {
 };
 
 async function requireSandboxVerification(session: Session) {
-  if (!isLocalSandbox()) throw new ApiError(403, "Run Now is currently available in the local sandbox.");
+  if (!isSandboxEnabled()) throw new ApiError(403, "Run Now is currently available in an enabled PaySplit sandbox.");
   const { stage } = await getIdentityVerificationProgress(session);
   if (stage !== "complete") {
     throw new ApiError(409, "Complete sandbox identity and liveness checks before running a split.", "SPLIT_KYC_REQUIRED");

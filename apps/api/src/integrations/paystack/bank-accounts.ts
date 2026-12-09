@@ -2,6 +2,7 @@ import { paystackSandboxAccount, type Bank, type BankLookup } from "@paysplit/co
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
+import { isSandboxEnabled } from "../../middleware/sandbox-access.js";
 import { getPaystack } from "./client.js";
 
 const name = z.string().trim().min(1).max(160);
@@ -24,7 +25,13 @@ const accountResult = z.object({
   }),
 });
 
+function useSampleBank() {
+  return isSandboxEnabled() && !process.env.PAYSTACK_TEST_SECRET_KEY?.trim();
+}
+
 export async function listNigerianBanks(): Promise<Bank[]> {
+  if (useSampleBank()) return [paystackSandboxAccount.bank];
+
   const query = new URLSearchParams({ country: "nigeria", currency: "NGN", use_cursor: "true", perPage: "100" });
   const banks = new Map<string, Bank>();
   const visitedCursors = new Set<string>();
@@ -58,6 +65,13 @@ export async function listNigerianBanks(): Promise<Bank[]> {
 }
 
 export async function resolveNigerianAccount(input: BankLookup) {
+  if (useSampleBank()) {
+    if (input.bankCode !== paystackSandboxAccount.bank.code || input.accountNumber !== paystackSandboxAccount.accountNumber) {
+      throw new ApiError(422, "Use the Paystack Test Bank sample account.", "BANK_ACCOUNT_UNVERIFIED");
+    }
+    return { bankName: paystackSandboxAccount.bank.name, accountName: "Paystack Test Recipient" };
+  }
+
   const banks = await listNigerianBanks();
   const bank = banks.find(({ code }) => code === input.bankCode);
   if (!bank) {

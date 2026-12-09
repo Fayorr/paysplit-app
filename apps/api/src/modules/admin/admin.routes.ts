@@ -1,13 +1,13 @@
 import { json, Router } from "express";
 
 import { protectBrowserRequest } from "../../middleware/browser-request.js";
-import { requireLocalAdmin } from "../../middleware/local-admin.js";
+import { requireSandboxAdmin } from "../../middleware/sandbox-access.js";
 import { requireVerifiedSession } from "../../middleware/verified-session.js";
 import * as controller from "./admin.controller.js";
 
 export const adminRouter = Router();
 
-adminRouter.use(protectBrowserRequest, requireVerifiedSession, requireLocalAdmin);
+adminRouter.use(protectBrowserRequest, requireVerifiedSession, requireSandboxAdmin);
 adminRouter.get("/session", controller.session);
 adminRouter.get("/overview", controller.overview);
 adminRouter.get("/users/:id", controller.user);

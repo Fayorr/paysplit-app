@@ -5,7 +5,7 @@ import type { User } from "@supabase/supabase-js";
 
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
-import { isLocalAdmin } from "../../middleware/local-admin.js";
+import { isSandboxAdmin } from "../../middleware/sandbox-access.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { beneficiaryRepository } from "../beneficiaries/beneficiary.repository.js";
 import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
@@ -37,7 +37,7 @@ async function verification(client: AdminDataClient, account: Account, confirmed
 }
 
 async function requireFundingEligibility(admin: Account, userId: string) {
-  if (!isLocalAdmin(admin)) throw new ApiError(403, "Admin access is required.", "ADMIN_REQUIRED");
+  if (!isSandboxAdmin(admin)) throw new ApiError(403, "Admin access is required.", "ADMIN_REQUIRED");
 
   const client = createSupabaseServiceClient();
   const user = await findAuthUser(client, userId);
