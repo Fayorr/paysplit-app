@@ -8,7 +8,7 @@ import { paydayStatus } from "../src/modules/payday-runs/payday-run.service.js";
 import { attemptReference } from "../src/modules/payouts/payout.service.js";
 import { salaryDepositId } from "../src/modules/salary-intake/salary-intake.service.js";
 import { formatMinor, plainMinor } from "../src/modules/statements/money.js";
-import { statementCsv, type Statement } from "../src/modules/statements/statement.service.js";
+import { statementCsv, statementReconciles, type Statement } from "../src/modules/statements/statement.service.js";
 
 test("payday never counts as salary: only a confirmed payment marks the month as received", () => {
   // Payday on the 25th, checked on the 26th with nothing received: awaited, not split.
@@ -64,14 +64,15 @@ test("money formatting is exact in kobo", () => {
 test("statement CSV quotes cells, blocks formulas and states totals that reconcile", () => {
   const statement: Statement = {
     from: "2026-12-01", to: "2026-12-31", openingMinor: 10000, closingMinor: 60000, receivedMinor: 100000,
-    walletMinor: 30000, beneficiaryMinor: 20000, returnedMinor: 0,
+    walletMinor: 30000, beneficiaryMinor: 5000, heldMinor: 10000, reversedOutMinor: 8000, returnedMinor: 3000,
     entries: [{ id: "a", kind: "deposit", createdAt: "2026-12-02T10:00:00Z", destinationName: "=HYPERLINK(\"x\")", amountMinor: 100000, split: null }],
   };
   const csv = statementCsv(statement);
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));
   assert.ok(csv.includes(`"Closing salary balance","","","","","","600.00",""`));
-  assert.equal(statement.openingMinor + statement.receivedMinor + statement.returnedMinor - statement.walletMinor - statement.beneficiaryMinor,
-    statement.closingMinor);
+  assert.ok(csv.includes(`"Sent to beneficiaries (confirmed)","","","","","","","50.00"`));
+  assert.ok(statementReconciles(statement));
+  assert.ok(!statementReconciles({ ...statement, heldMinor: 0 }));
 });
 
 test("the PDF writer produces a well-formed document with a cross-reference table", () => {

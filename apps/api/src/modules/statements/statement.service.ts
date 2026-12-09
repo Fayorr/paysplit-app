@@ -18,10 +18,22 @@ export type Statement = {
   closingMinor: number;
   receivedMinor: number;
   walletMinor: number;
+  /** Transfers the provider confirmed as paid. */
   beneficiaryMinor: number;
+  /** Transfers still in progress, or failed and held until retried or returned. Not counted as sent. */
+  heldMinor: number;
+  /** Transfers in this period that failed and were later returned to the salary account. */
+  reversedOutMinor: number;
+  /** Credits to the salary account from returned transfers, posted in this period. */
   returnedMinor: number;
   entries: SandboxHistoryEntry[];
 };
+
+/** Opening + received + returned - wallets - sent - held - returned transfers = closing. */
+export function statementReconciles(statement: Statement) {
+  return statement.openingMinor + statement.receivedMinor + statement.returnedMinor - statement.walletMinor
+    - statement.beneficiaryMinor - statement.heldMinor - statement.reversedOutMinor === statement.closingMinor;
+}
 
 async function salaryBalanceBefore(userId: string, before: string) {
   const client = createSupabaseServiceClient();
@@ -67,11 +79,15 @@ export async function buildStatement(account: Account, query: StatementQuery): P
   const [openingMinor, closingMinor, returnedMinor] = await Promise.all([
     salaryBalanceBefore(account.id, from), salaryBalanceBefore(account.id, to), reversalsBetween(account.id, from, to),
   ]);
-  const sum = (kind: SandboxHistoryEntry["kind"]) =>
-    entries.filter((entry) => entry.kind === kind).reduce((total, entry) => total + entry.amountMinor, 0);
+  const sum = (kind: SandboxHistoryEntry["kind"], statuses?: string[]) => entries
+    .filter((entry) => entry.kind === kind && (!statuses || statuses.includes(entry.status ?? "successful")))
+    .reduce((total, entry) => total + entry.amountMinor, 0);
   return {
     from: query.from, to: query.to, openingMinor, closingMinor, returnedMinor,
-    receivedMinor: sum("deposit"), walletMinor: sum("wallet"), beneficiaryMinor: sum("beneficiary"),
+    receivedMinor: sum("deposit"), walletMinor: sum("wallet"),
+    beneficiaryMinor: sum("beneficiary", ["successful"]),
+    heldMinor: sum("beneficiary", ["pending", "processing", "retrying", "failed"]),
+    reversedOutMinor: sum("beneficiary", ["reversed"]),
     entries: entries.reverse(),
   };
 }
@@ -96,7 +112,9 @@ export function statementCsv(statement: Statement) {
     ["Salary received", "", "", "", "", "", plainMinor(statement.receivedMinor), ""],
     ["Returned from failed transfers", "", "", "", "", "", plainMinor(statement.returnedMinor), ""],
     ["Allocated to wallets", "", "", "", "", "", "", plainMinor(statement.walletMinor)],
-    ["Sent to beneficiaries", "", "", "", "", "", "", plainMinor(statement.beneficiaryMinor)],
+    ["Sent to beneficiaries (confirmed)", "", "", "", "", "", "", plainMinor(statement.beneficiaryMinor)],
+    ["Transfers pending or failed (held, not sent)", "", "", "", "", "", "", plainMinor(statement.heldMinor)],
+    ["Transfers that failed and were returned", "", "", "", "", "", "", plainMinor(statement.reversedOutMinor)],
     ["Closing salary balance", "", "", "", "", "", plainMinor(statement.closingMinor), ""],
   ];
   return `﻿${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
@@ -117,6 +135,8 @@ export function statementPdf(statement: Statement, account: Account) {
     { text: `Returned from failed transfers  ${ngn(statement.returnedMinor)}` },
     { text: `Allocated to wallets            ${ngn(statement.walletMinor)}` },
     { text: `Sent to beneficiaries           ${ngn(statement.beneficiaryMinor)}` },
+    { text: `Held: pending or failed         ${ngn(statement.heldMinor)}` },
+    { text: `Failed transfers returned       ${ngn(statement.reversedOutMinor)}` },
     { text: `Closing salary balance          ${ngn(statement.closingMinor)}`, bold: true },
     { text: "Transactions", size: 13, bold: true, gap: 12 },
   ];

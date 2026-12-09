@@ -226,3 +226,11 @@ export async function returnTransferToSalary(userId: string, id: string, actorId
   await recordAudit({ actorId, userId, action: "payout.reversed", targetId: id, detail: { amountMinor: Number(transfer.amount_minor) } });
   return getTransfer(userId, id);
 }
+
+/** Current status of each beneficiary transfer a split started, keyed by movement id. */
+export async function transferStatusesFor(result: { movementIds?: Record<string, string> }) {
+  const ids = Object.entries(result.movementIds ?? {}).filter(([key]) => key.startsWith("beneficiary:")).map(([, id]) => id);
+  if (!ids.length) return {};
+  const { data } = await createSupabaseServiceClient().from("beneficiary_transfers").select("id, status").in("id", ids);
+  return Object.fromEntries((data ?? []).map((row) => [row.id as string, row.status as TransferStatus]));
+}
