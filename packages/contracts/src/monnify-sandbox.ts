@@ -25,6 +25,8 @@ export type SandboxMovement = {
   beneficiaryName: string | null;
   walletName?: string | null;
   createdAt: string;
+  source?: "monnify" | "admin_test" | null;
+  status?: TransferStatus;
 };
 export type SandboxLedger = {
   account: SandboxAccount;
@@ -44,9 +46,15 @@ export const sandboxSplitConfirmationSchema = z.strictObject({
 export type SandboxSplitConfirmation = z.infer<typeof sandboxSplitConfirmationSchema>;
 type SandboxSplit = SplitPreview & { depositId: string; depositAt: string; availableMinor: number };
 export type SandboxSplitReview = SandboxSplit & Pick<SandboxSplitConfirmation, "reviewToken">;
-export type SandboxSplitResult = SandboxSplit & { executedAt: string; movementIds?: Record<string, string> };
+export type SandboxSplitResult = SandboxSplit & {
+  executedAt: string;
+  trigger?: "manual" | "automatic";
+  movementIds?: Record<string, string>;
+};
 
 const historyKinds = ["deposit", "wallet", "beneficiary", "split"] as const;
+export const transferStatuses = ["pending", "processing", "retrying", "successful", "failed", "reversed"] as const;
+export type TransferStatus = typeof transferStatuses[number];
 type SandboxHistoryKind = typeof historyKinds[number];
 
 export const sandboxHistoryQuerySchema = z.strictObject({
@@ -56,6 +64,9 @@ export const sandboxHistoryQuerySchema = z.strictObject({
   beforeAt: z.iso.datetime({ offset: true }).optional(),
   beforeKind: z.enum(historyKinds).optional(),
   beforeId: z.uuid().optional(),
+  status: z.enum(transferStatuses).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
 }).refine(({ beforeAt, beforeKind, beforeId }) =>
   (!beforeAt && !beforeKind && !beforeId) || Boolean(beforeAt && beforeKind && beforeId),
   { message: "Enter a complete activity cursor." });
@@ -70,6 +81,10 @@ export type SandboxHistoryEntry = {
   destinationName: string;
   amountMinor: number;
   split: SandboxSplitResult | null;
+  status?: TransferStatus;
+  providerReference?: string | null;
+  source?: "monnify" | "admin_test" | null;
+  trigger?: "manual" | "automatic" | null;
 };
 
 export type SandboxHistoryPage = {
@@ -86,6 +101,7 @@ export type SandboxCashFlow = {
 
 export type SandboxFinancialSummary = Omit<SandboxCashFlow, "month"> & {
   salaryBalanceMinor: number;
+  pendingPayoutMinor?: number;
   splitAllocatedMinor: number;
   months: SandboxCashFlow[];
   recentActivity: SandboxHistoryEntry[];
@@ -95,3 +111,50 @@ export type SandboxInsights = {
   isAdmin: boolean;
   summary: SandboxFinancialSummary | null;
 };
+
+export type BeneficiaryTransfer = {
+  id: string;
+  beneficiaryId: string;
+  beneficiaryName: string;
+  bankName: string;
+  accountLastFour: string;
+  amountMinor: number;
+  status: TransferStatus;
+  attempts: number;
+  provider: string;
+  providerReference: string | null;
+  providerStatus: string | null;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+  settledAt: string | null;
+  canRetry: boolean;
+  canReturn: boolean;
+};
+
+export type BeneficiaryTransferAttempt = {
+  attempt: number;
+  reference: string;
+  status: "sent" | "uncertain" | "successful" | "failed";
+  providerStatus: string | null;
+  detail: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BeneficiaryTransferDetail = BeneficiaryTransfer & { history: BeneficiaryTransferAttempt[] };
+
+export const notificationPreferencesSchema = z.strictObject({
+  salaryReceived: z.boolean(),
+  disbursementReceipts: z.boolean(),
+  monthlySummary: z.boolean(),
+});
+
+export type NotificationPreferences = z.infer<typeof notificationPreferencesSchema>;
+
+export const statementQuerySchema = z.strictObject({
+  from: z.iso.date(),
+  to: z.iso.date(),
+}).refine(({ from, to }) => from <= to, { message: "The start date must be before the end date." });
+
+export type StatementQuery = z.infer<typeof statementQuerySchema>;

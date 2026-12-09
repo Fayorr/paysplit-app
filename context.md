@@ -154,13 +154,78 @@ Funding is a two-step confirmation flow.
 
 The action calls `GET /admin/users/:id/sandbox`, `POST /admin/users/:id/sandbox/account`, and `POST /admin/users/:id/sandbox/deposits`. Funding eligibility is checked again inside the service layer, so a customer cannot be funded by bypassing the UI. A customer must complete the sandbox KYC stage before a test account can be set up or funded.
 
-### Payday automation
+### Confirmed salary, automatic split and payouts
 
-`apps/api/src/modules/payday-runs` runs the monthly salary cycle. For each customer with completed sandbox KYC, a linked sandbox account, a saved monthly salary and a payday, once today in Africa/Lagos is on or after this month's payday (29–31 clamp to the month's last day), it posts a simulated deposit of the monthly salary and splits it with the customer's active rules using the existing `review_monnify_sandbox_split` and `confirm_monnify_sandbox_split` functions. Older unsplit deposits are split first, because the split functions consume deposits oldest first.
+A salary is credited only when it is confirmed (PRD FR-07, FR-08, FR-18, §9.1):
 
-It is idempotent per customer and month. The deposit id is a UUIDv5 of the customer id and `YYYY-MM`; `post_monnify_sandbox_entry` ignores a repeated id, and a month whose deposit already has a split run is reported as `already_processed`. No new tables or migrations are needed.
+- **Monnify notification:** the webhook verifies the payment with Monnify's
+  transaction lookup, records the receipt, matches the reserved account to its
+  customer and credits the salary account.
+- **Admin test pay-in (FR-32):** **Fund sandbox** on a verified customer sends a
+  test pay-in through the same confirmed-salary intake. Each pay-in is recorded
+  in `admin_pay_ins` with the admin, amount, time, reference and split result,
+  and listed under **Test Pay-ins and Splits** on `/admin`.
 
-Triggers: `POST /admin/payday-runs` (admin console button), `POST /internal/payday-runs` with `Authorization: Bearer <PAYDAY_CRON_SECRET>` for a daily Render Cron Job or other scheduler (404 when the secret is unset, 401 when wrong), and an optional hourly in-process timer when `PAYDAY_AUTORUN=true`. Overlapping runs in one process share a single run.
+Both paths call `creditConfirmedSalary` (`apps/api/src/modules/salary-intake`).
+The deposit id is a UUIDv5 of the provider reference, and the reference is
+unique in the ledger, so duplicate notifications never credit or split twice.
+The customer's active rules then run automatically (`trigger = automatic`;
+Run Now records `manual`). With no active rules, the salary stays in the salary
+account.
+
+Beneficiary allocations become **real Flutterwave test-mode transfers**
+(`FLUTTERWAVE_TEST_SECRET_KEY`, test keys only). Paystack test mode refuses
+third-party transfers for starter businesses, so Flutterwave is the payout rail.
+Each attempt has its own idempotency reference (`PS_<transfer>_A<n>`). A timeout
+or unclear answer is recorded as uncertain and looked up by reference before any
+resend; a new reference is used only after the provider confirms the previous
+attempt failed. Failed transfers keep their money in payout clearing until the
+customer retries or returns it to the salary account. Open transfers are
+reconciled every two minutes in-process and by the daily payday call.
+
+Beneficiaries are verified with Paystack test accounts, which Flutterwave's
+sandbox cannot resolve, so by default the sandbox pays Flutterwave's documented
+test account (044 / 0690000040) and keeps the beneficiary's details on the
+transfer and receipt. Set `FLUTTERWAVE_SANDBOX_DESTINATION=beneficiary` to send to
+the saved account instead. The Flutterwave test wallet must have a balance and
+each test transfer is limited to ₦50,000; otherwise transfers fail and show the
+provider's reason.
+
+### Double-entry ledger
+
+Every movement posts balanced legs to `ledger_entries` in the same database
+transaction (a deferred constraint trigger rejects an unbalanced transaction).
+Accounts: `salary`, `wallet:<id>`, `payout_clearing`, `beneficiary_payouts` and
+`external_collections`. Salary and wallet balances, insights and statements are
+derived from these legs. Entries are append-only; a returned transfer posts a
+reversal rather than editing history. `GET /admin/users/:id/ledger` returns a
+self-check (unbalanced transactions, totals, balances per account).
+
+### Payday check
+
+The expected payday is an estimate and never moves money. The payday check
+(**Check paydays** on `/admin`, `POST /internal/payday-runs` with
+`PAYDAY_CRON_SECRET`, or hourly with `PAYDAY_AUTORUN=true`) reports for each
+customer whether this month's salary was **received**, is **still awaited**, or
+is **not yet due**, and reconciles open transfers. The customer's payday card
+shows "Salary still awaited" until a confirmed payment arrives.
+
+### Receipts, statements, emails, audit and rate limits
+
+- Transactions: filter by type, status and date; open a transaction to see its
+  provider reference, transfer attempts, and Retry or Return actions.
+- Receipts (PDF) for successful movements: `GET /monnify-sandbox/receipts/:id`.
+- Statements for a period as CSV or PDF: `GET /monnify-sandbox/statement?from&to&format=csv|pdf`.
+  Opening + received + returned - allocations - transfers = closing.
+- Transactional emails (salary received, split summary, transfer receipt,
+  failed-transfer alert) are queued once per event in `notification_outbox`.
+  They send through Resend (`RESEND_API_KEY`, `EMAIL_FROM`) or, locally, Mailpit
+  (`EMAIL_DEV_MAILPIT_URL=http://127.0.0.1:54324`). Customers manage optional
+  emails in Settings; failed-transfer alerts are mandatory.
+- Sensitive actions are written to `audit_log` (pay-ins, splits, payouts,
+  retries, returns, admin views and profile changes) and shown on `/admin`.
+- Rate limits: 20/min per IP on credential endpoints, 30/min on money-moving
+  requests, 20/min on downloads, 120/min on the Monnify webhook.
 
 ### Admin settings
 

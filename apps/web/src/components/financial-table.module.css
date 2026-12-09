@@ -25,3 +25,4 @@
   .tableWrap table { min-width: 372px; }
   .tableWrap th { padding-inline: 7px; font-size: 11px; }
 }
+.select { min-height: 40px; padding: 0 10px; border: 1px solid #e4e4e4; border-radius: 12px; background: #fff; color: #171918; font: inherit; font-size: 13px; }

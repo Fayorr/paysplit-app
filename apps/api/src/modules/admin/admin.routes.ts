@@ -15,4 +15,7 @@ adminRouter.get("/users/:id/sandbox", controller.sandbox);
 adminRouter.post("/users/:id/sandbox/account", controller.setupSandbox);
 adminRouter.post("/users/:id/sandbox/deposits", json({ limit: "4kb" }), controller.fundSandbox);
 adminRouter.post("/payday-runs", controller.paydayRun);
+adminRouter.get("/pay-ins", controller.payIns);
+adminRouter.get("/audit", controller.auditLog);
+adminRouter.get("/users/:id/ledger", controller.ledgerCheck);
 adminRouter.put("/settings", json({ limit: "4kb" }), controller.settings);
