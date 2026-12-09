@@ -6,6 +6,8 @@ import { createSupabaseServiceClient } from "../../lib/supabase-service-client.j
 import { ApiError } from "../../middleware/api-errors.js";
 import { isSandboxEnabled } from "../../middleware/sandbox-access.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
+import { recordAudit } from "../audit/audit.service.js";
+import { processUserTransfers } from "../payouts/payout.service.js";
 import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
 
 type Session = VerifiedSessionLocals["session"];
@@ -48,6 +50,11 @@ export async function confirmSandboxSplit(session: Session, input: SandboxSplitC
     p_user_id: session.account.id,
     p_deposit_id: input.depositId,
     p_review_token: input.reviewToken,
+    p_trigger: "manual",
   });
-  return requireReviewData(data, error);
+  const result = requireReviewData(data, error);
+  await recordAudit({ actorId: session.account.id, userId: session.account.id, action: "split.manual", targetId: input.depositId,
+    detail: { allocatedMinor: result.allocatedMinor } });
+  await processUserTransfers(session.account.id);
+  return result;
 }
