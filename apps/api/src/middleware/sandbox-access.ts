@@ -24,12 +24,14 @@ function isHttpsOrigin(value: string | undefined) {
 }
 
 export function isSandboxEnabled() {
-  if (process.env.NODE_ENV !== "production") {
-    return isLoopback(process.env.SUPABASE_URL) && isLoopback(process.env.WEB_ORIGIN ?? "http://localhost:3000");
-  }
+  // Render does not set NODE_ENV by default, so the explicit hosted opt-in decides
+  // hosted access on its own instead of depending on NODE_ENV=production.
+  const hosted = process.env.PAYSPLIT_HOSTED_SANDBOX?.trim() === "true" &&
+    isHttpsOrigin(process.env.SUPABASE_URL?.trim()) && isHttpsOrigin(process.env.WEB_ORIGIN?.trim());
+  if (hosted) return true;
+  if (process.env.NODE_ENV === "production") return false;
 
-  return process.env.PAYSPLIT_HOSTED_SANDBOX === "true" &&
-    isHttpsOrigin(process.env.SUPABASE_URL) && isHttpsOrigin(process.env.WEB_ORIGIN);
+  return isLoopback(process.env.SUPABASE_URL) && isLoopback(process.env.WEB_ORIGIN ?? "http://localhost:3000");
 }
 
 export function isSandboxAdmin(account: Account) {

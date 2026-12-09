@@ -33,6 +33,11 @@ test("a hosted sandbox requires explicit opt-in and HTTPS, with admin access lim
   assert.equal(isSandboxAdmin(account), true);
   assert.equal(isSandboxAdmin({ ...account, email: "customer@example.com" }), false);
 
+  delete process.env.NODE_ENV;
+  assert.equal(isSandboxEnabled(), true, "Render may leave NODE_ENV unset");
+  assert.equal(isSandboxAdmin(account), true);
+  process.env.NODE_ENV = "production";
+
   process.env.WEB_ORIGIN = "http://paysplit.example";
   assert.equal(isSandboxEnabled(), false);
   assert.equal(isSandboxAdmin(account), false);
