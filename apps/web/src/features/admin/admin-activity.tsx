@@ -18,6 +18,19 @@ const outcomeLabel: Record<string, string> = {
   planned: "Allocated", insufficient_funds: "Skipped: insufficient funds", below_one_kobo: "Skipped: below ₦0.01",
 };
 
+const transferLabel: Record<string, string> = {
+  pending: "Transfer pending", processing: "Transfer processing", retrying: "Transfer retrying",
+  successful: "Paid", failed: "Transfer failed", reversed: "Returned to salary",
+};
+
+function allocationStatus(payIn: AdminPayIn, item: NonNullable<AdminPayIn["result"]>["allocations"][number]) {
+  if (item.outcome !== "planned") return outcomeLabel[item.outcome] ?? item.outcome;
+  if (item.destination.kind === "wallet") return "Allocated";
+  const movementId = payIn.result?.movementIds?.[`beneficiary:${item.destination.id}`];
+  const status = movementId ? payIn.transferStatuses[movementId] : undefined;
+  return status ? transferLabel[status] ?? status : "Paid";
+}
+
 /** FR-32: every admin test pay-in, with the split it started. FR-26/33: the audit trail. */
 export function AdminActivity({ users, revision }: { users: AdminUser[]; revision: number }) {
   const loadPayIns = useCallback((signal: AbortSignal) => listAdminPayIns(signal), []);
@@ -50,7 +63,7 @@ export function AdminActivity({ users, revision }: { users: AdminUser[]; revisio
             <tbody>{open.result.allocations.map((item) => (
               <tr key={`${item.destination.kind}:${item.destination.id}`}>
                 <td>{item.priority}</td><td>{item.destinationName} ({item.ruleName})</td><td>{formatNaira(item.requestedMinor)}</td>
-                <td>{formatNaira(item.allocatedMinor)}</td><td>{outcomeLabel[item.outcome] ?? item.outcome}</td>
+                <td>{formatNaira(item.allocatedMinor)}</td><td>{allocationStatus(open, item)}</td>
               </tr>
             ))}</tbody>
             <tfoot><tr><td colSpan={5}>Confirmed {formatNaira(open.amountMinor)} · allocated {formatNaira(open.result.allocatedMinor)} · remaining {formatNaira(open.result.remainingMinor)}</td></tr></tfoot>
