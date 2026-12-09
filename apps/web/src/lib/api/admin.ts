@@ -1,4 +1,6 @@
-import type { AdminAccount, AdminOverview, AdminProfileInput, AdminUserDetails } from "@paysplit/contracts/admin";
+import type {
+  AdminAccount, AdminOverview, AdminProfileInput, AdminUserDetails, PaydayRunSummary,
+} from "@paysplit/contracts/admin";
 import type { SandboxDepositInput, SandboxLedger } from "@paysplit/contracts/monnify-sandbox";
 
 import { ApiRequestError, apiRequest } from "./client";
@@ -15,6 +17,10 @@ export function getAdminOverview(signal?: AbortSignal) {
 
 export function getAdminUser(id: string, signal?: AbortSignal) {
   return apiRequest<AdminUserDetails>(`admin/users/${encodeURIComponent(id)}`, { signal });
+}
+
+export function runPaydayAutomation() {
+  return apiRequest<PaydayRunSummary>("admin/payday-runs", { method: "POST" });
 }
 
 export function saveAdminProfile(body: AdminProfileInput) {

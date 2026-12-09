@@ -1,5 +1,5 @@
 import {
-  adminProfileSchema, type AdminAccount, type AdminOverview, type AdminProfileInput, type AdminUserDetails,
+  adminProfileSchema, type AdminAccount, type AdminOverview, type PaydayRunSummary, type AdminProfileInput, type AdminUserDetails,
 } from "@paysplit/contracts/admin";
 import { sandboxDepositSchema, type SandboxDepositInput, type SandboxLedger } from "@paysplit/contracts/monnify-sandbox";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ApiError } from "../../middleware/api-errors.js";
 import { withBody } from "../../middleware/request-body.js";
 import type { VerifiedRequestHandler, VerifiedSessionLocals } from "../../middleware/verified-session.js";
+import { runPaydayAutomation } from "../payday-runs/payday-run.service.js";
 import {
   adminAccount, adminOverview, adminUserDetails, fundAdminSandboxAccount, getAdminFundingLedger, setupAdminSandboxAccount, updateAdminProfile,
 } from "./admin.service.js";
@@ -47,3 +48,9 @@ export const fundSandbox = withBody<SandboxDepositInput, VerifiedSessionLocals>(
 export const settings = withBody<AdminProfileInput, VerifiedSessionLocals>(adminProfileSchema, async (input, _request, response) => {
   response.json(await updateAdminProfile(response.locals.session, input));
 });
+
+export const paydayRun: VerifiedRequestHandler<PaydayRunSummary> = async (_request, response) => {
+  const summary = await runPaydayAutomation();
+  console.info("Admin ran payday automation", { adminId: response.locals.session.account.id });
+  response.json(summary);
+};

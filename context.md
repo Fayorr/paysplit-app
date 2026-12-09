@@ -120,9 +120,10 @@ The overview is designed around sandbox operations and customer support. It prov
 - Total users and a link to the complete user list.
 - Verified users and the sandbox verification rate.
 - Pending verification count.
-- Confirmed salary paid from recorded Monnify sandbox receipts.
+- Total salary paid: Monnify sandbox receipts plus simulated deposits (admin funding and payday automation).
 - A recent users table with name, email, join date, verification state, email state, and a customer-detail action.
-- Recent salary payments with provider reference, amount, confirmation date, linked employee, and a receipt detail dialog.
+- Recent salary payments with reference, a Monnify or Simulated source label, amount, confirmation date, linked employee, and a receipt detail dialog.
+- A `Run payday automation` action that funds and splits every customer whose payday has arrived, then shows a funded / split / skipped summary.
 - A `Fund Sandbox Account` action that leads to verified customers who can receive a simulated deposit.
 
 The user list supports search by name, email, or country and filters for All, Verified, and Unverified. Pagination is handled in the frontend after the API returns the admin overview data.
@@ -131,7 +132,7 @@ The user list supports search by name, email, or country and filters for All, Ve
 
 The customer detail page shows the selected account, email, country, join date, sandbox verification status, active wallet count, saved beneficiary count, active rule count, and expected payday. It has five tabs.
 
-1. **Transactions** shows confirmed salary receipts and the separate PaySplit sandbox activity ledger. Credits are displayed as simulated deposits. Debits are displayed as simulated wallet allocations or simulated beneficiary disbursements. The available sandbox balance is shown in the panel footer.
+1. **Transactions** shows salary payments (Monnify receipts and simulated deposits, each labelled by source) and the separate PaySplit sandbox activity ledger. Credits are displayed as simulated deposits. Debits are displayed as simulated wallet allocations or simulated beneficiary disbursements. The available sandbox balance is shown in the panel footer.
 2. **Split** lists each rule, destination, allocation method, priority, creation date, and lifecycle status.
 3. **Wallets** shows wallet cards, categories, targets, descriptions, creation dates, and wallet activity status.
 4. **Beneficiary** lists recipient name, bank, masked account number, category, and date added.
@@ -152,6 +153,14 @@ Funding is a two-step confirmation flow.
 5. The overview, customer detail, and customer dashboard refresh from the updated data.
 
 The action calls `GET /admin/users/:id/sandbox`, `POST /admin/users/:id/sandbox/account`, and `POST /admin/users/:id/sandbox/deposits`. Funding eligibility is checked again inside the service layer, so a customer cannot be funded by bypassing the UI. A customer must complete the sandbox KYC stage before a test account can be set up or funded.
+
+### Payday automation
+
+`apps/api/src/modules/payday-runs` runs the monthly salary cycle. For each customer with completed sandbox KYC, a linked sandbox account, a saved monthly salary and a payday, once today in Africa/Lagos is on or after this month's payday (29–31 clamp to the month's last day), it posts a simulated deposit of the monthly salary and splits it with the customer's active rules using the existing `review_monnify_sandbox_split` and `confirm_monnify_sandbox_split` functions. Older unsplit deposits are split first, because the split functions consume deposits oldest first.
+
+It is idempotent per customer and month. The deposit id is a UUIDv5 of the customer id and `YYYY-MM`; `post_monnify_sandbox_entry` ignores a repeated id, and a month whose deposit already has a split run is reported as `already_processed`. No new tables or migrations are needed.
+
+Triggers: `POST /admin/payday-runs` (admin console button), `POST /internal/payday-runs` with `Authorization: Bearer <PAYDAY_CRON_SECRET>` for a daily Render Cron Job or other scheduler (404 when the secret is unset, 401 when wrong), and an optional hourly in-process timer when `PAYDAY_AUTORUN=true`. Overlapping runs in one process share a single run.
 
 ### Admin settings
 
@@ -191,7 +200,8 @@ The Express API is organized by feature modules.
 - `/split-rules` creates rules, edits rules, changes lifecycle status, and returns the allocation overview.
 - `/monnify-sandbox` reads sandbox balances, activity, and simulates customer disbursements.
 - `/webhooks/monnify` receives and verifies Monnify sandbox callbacks.
-- `/admin` contains the restricted admin session, overview, customer details, sandbox account setup, sandbox funding, and admin settings routes.
+- `/admin` contains the restricted admin session, overview, customer details, sandbox account setup, sandbox funding, payday automation, and admin settings routes.
+- `/internal/payday-runs` is the cron entry point for payday automation, protected by `PAYDAY_CRON_SECRET`.
 
 Protected routes use the browser-request middleware, then the verified Supabase session middleware. Admin routes add the sandbox-admin middleware. Request schemas are defined in `packages/contracts` and validated before controllers invoke services.
 
@@ -230,6 +240,8 @@ The complete starter list is in `apps/api/.env.example`. The most important sett
 | `MONNIFY_TEST_API_KEY`, `MONNIFY_TEST_SECRET_KEY`, `MONNIFY_TEST_CONTRACT_CODE` | Monnify sandbox integration credentials |
 | `MONNIFY_TEST_WEBHOOK_TOKEN` | Secret token in the Monnify sandbox callback URL |
 | `MONNIFY_SANDBOX_ADMIN_EMAIL` | Exact verified email allowed to operate the sandbox admin console |
+| `PAYDAY_CRON_SECRET` | Optional bearer token that enables `POST /internal/payday-runs` for a daily cron |
+| `PAYDAY_AUTORUN` | Optional; `true` runs payday automation hourly inside the API process |
 
 Only public frontend configuration belongs in the web app environment. All provider secrets and the Supabase service key belong in the API environment. Render and Vercel environment settings should be updated independently according to which app changed.
 

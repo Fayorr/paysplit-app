@@ -106,17 +106,20 @@ export function Pagination({ page, total, onChange }: { page: number; total: num
   </>;
 }
 
+const sourceLabel: Record<AdminSalaryReceipt["source"], string> = { monnify: "Monnify", simulated: "Simulated" };
+
 export function SalaryReceiptTable({ receipts, users }: { receipts: AdminSalaryReceipt[]; users: AdminUser[] }) {
   const [selected, setSelected] = useState<AdminSalaryReceipt | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const names = new Map(users.map((user) => [user.account.id, adminName(user.account)]));
   return <>
-    <AdminTable columns={["Employee", "Pay ID", "Status", "Amount", "Action"]} empty="No confirmed salary receipts to show."
+    <AdminTable columns={["Employee", "Pay ID", "Source", "Status", "Amount", "Action"]} empty="No salary payments to show."
       rows={receipts.map((receipt) => ({
         id: receipt.reference,
         cells: [
           names.get(receipt.userId ?? "") ?? "Unlinked account",
           receipt.reference,
+          <Status tone={receipt.source === "monnify" ? "good" : "pending"}>{sourceLabel[receipt.source]}</Status>,
           <Status tone="good">Confirmed</Status>,
           <strong className={styles.credit}>{formatNaira(receipt.amountMinor)}</strong>,
           <button className={styles.rowIcon} type="button" onClick={() => setSelected(receipt)} aria-label={`View receipt ${receipt.reference}`}>
@@ -125,11 +128,13 @@ export function SalaryReceiptTable({ receipts, users }: { receipts: AdminSalaryR
         ],
       }))} />
     {selected && (
-      <FormDialog dialog={dialog} title="Salary receipt" description="Monnify sandbox · provider confirmed" busy={false}
+      <FormDialog dialog={dialog} title="Salary receipt" busy={false}
+        description={selected.source === "monnify" ? "Monnify sandbox · provider confirmed" : "PaySplit sandbox · simulated deposit"}
         onClose={() => setSelected(null)}>
         <dl className={`${styles.dialogBody} ${styles.readout}`}>
           <div><dt>Recipient</dt><dd>{names.get(selected.userId ?? "") ?? "Unlinked account"}</dd></div>
-          <div><dt>Provider reference</dt><dd>{selected.reference}</dd></div>
+          <div><dt>Source</dt><dd>{sourceLabel[selected.source]}</dd></div>
+          <div><dt>{selected.source === "monnify" ? "Provider reference" : "Deposit reference"}</dt><dd>{selected.reference}</dd></div>
           <div><dt>Amount</dt><dd>{formatNaira(selected.amountMinor)}</dd></div>
           <div><dt>Confirmed</dt><dd>{adminDate(selected.verifiedAt)}</dd></div>
         </dl>

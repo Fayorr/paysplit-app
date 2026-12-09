@@ -63,3 +63,18 @@ export async function readSalaryReceipts(client: AdminDataClient, accountReferen
     if (result.data.length < size) return receipts;
   }
 }
+
+export async function readSimulatedDeposits(client: AdminDataClient, userId?: string) {
+  const deposits = [];
+  const size = 250;
+  for (let offset = 0;; offset += size) {
+    const query = client.from("monnify_sandbox_ledger")
+      .select("id, user_id, amount_minor, created_at").eq("kind", "simulated_deposit");
+    if (userId) query.eq("user_id", userId);
+    const result = await query.order("created_at", { ascending: false }).order("id")
+      .range(offset, offset + size - 1);
+    if (result.error) throw new ApiError(503, "Could not load the simulated salary deposits.");
+    deposits.push(...result.data);
+    if (result.data.length < size) return deposits;
+  }
+}
