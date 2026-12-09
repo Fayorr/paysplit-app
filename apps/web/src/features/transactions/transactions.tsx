@@ -88,6 +88,31 @@ function TransferPanel({ id, onChanged }: { id: string; onChanged: () => void })
   );
 }
 
+/** Allocations show what was planned; this shows where each beneficiary transfer actually ended up. */
+function SplitTransfers({ entry }: { entry: SandboxHistoryEntry }) {
+  const split = entry.split!;
+  const transfers = split.allocations.flatMap((item) => {
+    if (item.destination.kind !== "beneficiary" || item.outcome !== "planned") return [];
+    const movementId = split.movementIds?.[`beneficiary:${item.destination.id}`];
+    const status = movementId ? split.outcome?.transferStatuses[movementId] : undefined;
+    return [{ key: item.destination.id, name: item.destinationName, amount: item.allocatedMinor, status }];
+  });
+  if (!transfers.length) return null;
+  return (
+    <div className={styles.transfer}>
+      <h3>Beneficiary transfers</h3>
+      <ol>{transfers.map((transfer) => (
+        <li key={transfer.key}>{transfer.name}: {formatNaira(transfer.amount)} · {transfer.status && transfer.status !== "skipped"
+          ? transferStatusLabel[transfer.status] : "Successful"}</li>
+      ))}</ol>
+      {split.outcome && split.outcome.status !== "successful" && <p>
+        Delivered {formatNaira(split.outcome.deliveredMinor)} of {formatNaira(split.allocatedMinor)} allocated.
+        Open a transfer in the list to retry it or return it to your salary account.
+      </p>}
+    </div>
+  );
+}
+
 function TransactionDetails({ entry, onClose, onChanged }: { entry: SandboxHistoryEntry; onClose: () => void; onChanged: () => void }) {
   const { dialog, props } = useModal(onClose);
   return (
@@ -119,6 +144,7 @@ function TransactionDetails({ entry, onClose, onChanged }: { entry: SandboxHisto
         {entry.split && <div className={styles.splitBreakdown}>
           <SplitAllocationBreakdown result={entry.split} availableMinor={entry.split.availableMinor} completed />
         </div>}
+        {entry.split && <SplitTransfers entry={entry} />}
       </div>
     </dialog>
   );

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { authRequest } from "@/lib/api/auth";
+import { accountNumberText, bankNameText, useSalaryDetails } from "@/lib/use-salary-details";
 
 import styles from "./customer-actions.module.css";
 
@@ -35,6 +36,7 @@ function AccountMenus({ account }: { account: Account }) {
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
+  const salary = useSalaryDetails();
   const name = account.firstName || "Account";
   const fullName = [account.firstName, account.lastName].filter(Boolean).join(" ") || name;
   const initial = Array.from(name)[0].toLocaleUpperCase("en-NG");
@@ -114,9 +116,9 @@ function AccountMenus({ account }: { account: Account }) {
               </button>
             </header>
             <dl className={styles.accountDetails}>
-              <div><dt>Account Number</dt><dd className={styles.accountNumber}>—</dd></div>
+              <div><dt>Account Number</dt><dd className={styles.accountNumber}>{accountNumberText(salary)}</dd></div>
               <div><dt>Account Name</dt><dd>{fullName}</dd></div>
-              <div><dt>Bank Name</dt><dd>Salary account pending</dd></div>
+              <div><dt>Bank Name</dt><dd>{bankNameText(salary)}</dd></div>
             </dl>
             <Image className={styles.divider} src="/onboarding/account-dialog-divider.svg" width={400} height={25} alt="" />
             <div className={styles.dialogActions}>

@@ -16,6 +16,7 @@ import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { authRequest } from "@/lib/api/auth";
 import { getNotificationPreferences, saveNotificationPreferences } from "@/lib/api/monnify-sandbox";
 import { getWallets } from "@/lib/api/wallets";
+import { accountNumberText, bankNameText, salaryAmountText, useSalaryDetails } from "@/lib/use-salary-details";
 
 import styles from "./settings.module.css";
 
@@ -56,6 +57,7 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
   const [notifications, setNotifications] = useState<NotificationPreferences | null>(null);
   const [notificationStatus, setNotificationStatus] = useState("");
   const [section, setSection] = useState<MobileSection | null>(null);
+  const salary = useSalaryDetails();
   const [signingOut, setSigningOut] = useState<"" | "confirm" | "busy" | "failed">("");
   const identity = useIdentityProgress(account.id);
   const verificationStatus = identity.status === "ready" ? verificationLabels[identity.progress.stage]
@@ -178,20 +180,20 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
               <label>Full Name<input value={fullName} readOnly /></label>
               <label>Email Address<input type="email" value={account.email} readOnly /></label>
               <label>Mobile Phone Number<input type="tel" value={profile?.phoneNumber ?? ""} placeholder="Add in profile setup" readOnly /></label>
-              <label>Employer<input placeholder="Available with payroll setup" disabled /></label>
-              <label>Monthly Salary Amount<input placeholder="₦ —" disabled /></label>
+              <label>Employer<input value={salary.income?.employer ?? ""} placeholder={salary.loading ? "Loading…" : "Not set"} readOnly /></label>
+              <label>Monthly Salary Amount<input value={salaryAmountText(salary)} placeholder={salary.loading ? "Loading…" : "Not set"} readOnly /></label>
               <PaydayCard location="settings" />
             </div>
           )}
           {section === "account" && (
             <div className={styles.accountCard}>
               <span>Account Number</span>
-              <strong>—</strong>
+              <strong>{accountNumberText(salary)}</strong>
               <dl>
                 <div><dt>Account Name</dt><dd>{fullName}</dd></div>
-                <div><dt>Bank Name</dt><dd>Salary account pending</dd></div>
+                <div><dt>Bank Name</dt><dd>{bankNameText(salary)}</dd></div>
               </dl>
-              <p>Your dedicated account will appear when salary deposits are enabled.</p>
+              <p>{salary.account ? "Your dedicated salary collection account. Give these details to your payroll team." : "Your dedicated account appears once it has been set up."}</p>
             </div>
           )}
           {section === "notifications" && (
@@ -236,8 +238,8 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
           <h2 id="salary-account">Account Details</h2>
           <div className={styles.box}>
             <span>Salary Account Number</span>
-            <strong className={styles.number}>—</strong>
-            <p>Your dedicated account will appear when salary deposits are enabled.</p>
+            <strong className={styles.number}>{accountNumberText(salary)}</strong>
+            <p>{salary.account ? `${salary.account.bankName} · ${fullName}` : "Your dedicated account appears once it has been set up."}</p>
           </div>
           <WalletSummary wallets={wallets} loading={walletState === "loading"} unavailable={walletState === "error"}
             create={() => router.push("/destinations")} />
@@ -256,8 +258,8 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
         </div>
         <h2>Salary Income Source</h2>
         <div className={`${styles.box} ${styles.fields}`}>
-          <label className={styles.wide}>Employer<input placeholder="Available with payroll setup" disabled /></label>
-          <label>Monthly Salary Amount<input placeholder="₦ —" disabled /></label>
+          <label className={styles.wide}>Employer<input value={salary.income?.employer ?? ""} placeholder={salary.loading ? "Loading…" : "Not set"} readOnly /></label>
+          <label>Monthly Salary Amount<input value={salaryAmountText(salary)} placeholder={salary.loading ? "Loading…" : "Not set"} readOnly /></label>
           <PaydayCard location="settings" />
         </div>
         <h2>Notifications</h2>
