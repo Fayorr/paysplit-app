@@ -13,6 +13,7 @@ import { beneficiaryRepository } from "../beneficiaries/beneficiary.repository.j
 import { getIdentityVerificationProgress } from "../identity-verification/identity-verification.service.js";
 import { recordAudit } from "../audit/audit.service.js";
 import { linkSandboxAccount, readSandboxLedger } from "../monnify-sandbox/sandbox-ledger.service.js";
+import { transferStatusesFor } from "../payouts/payout.service.js";
 import { creditConfirmedSalary, salaryDepositId } from "../salary-intake/salary-intake.service.js";
 import { getProfile } from "../profile/profile.service.js";
 import { getExpectedPayday, getSalaryIncome } from "../salary-preferences/salary-preferences.service.js";
@@ -94,7 +95,13 @@ export async function listAdminPayIns(limit = 50): Promise<AdminPayIn[]> {
     .select("deposit_id, user_id, admin_id, amount_minor, provider_reference, status, split_result, detail, created_at")
     .order("created_at", { ascending: false }).limit(limit);
   if (error) throw new ApiError(503, "Could not load the admin pay-ins.");
+  // Keys stay unique across pay-ins: one destination can appear in many splits.
+  const allMovements = data.flatMap((row) => Object.entries((row.split_result?.movementIds ?? {}) as Record<string, string>)
+    .filter(([key]) => key.startsWith("beneficiary:")).map(([, id]) => [`beneficiary:${id}`, id]));
+  const statuses = await transferStatusesFor({ movementIds: Object.fromEntries(allMovements) });
   return data.map((row) => ({
+    transferStatuses: Object.fromEntries(Object.values((row.split_result?.movementIds ?? {}) as Record<string, string>)
+      .filter((id) => statuses[id]).map((id) => [id, statuses[id]!])),
     depositId: row.deposit_id, userId: row.user_id, adminId: row.admin_id, amountMinor: Number(row.amount_minor),
     providerReference: row.provider_reference, status: row.status, result: row.split_result, detail: row.detail, createdAt: row.created_at,
   }));

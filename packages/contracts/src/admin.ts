@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Account } from "./auth.js";
 import type { Beneficiary } from "./beneficiaries.js";
 import type { IdentityVerificationProgress } from "./identity-verification.js";
-import type { SandboxAccount, SandboxLedger, SandboxSplitResult } from "./monnify-sandbox.js";
+import type { SandboxAccount, SandboxLedger, SandboxSplitResult, TransferStatus } from "./monnify-sandbox.js";
 import type { SplitRule } from "./split-rules.js";
 import type { Wallet } from "./wallets.js";
 
@@ -90,6 +90,8 @@ export type AdminPayIn = {
   providerReference: string;
   status: "confirmed" | "split" | "no_split" | "failed";
   result: SandboxSplitResult | null;
+  /** Latest status of each beneficiary transfer the split started, keyed by movement id. */
+  transferStatuses: Record<string, TransferStatus>;
   detail: string | null;
   createdAt: string;
 };
@@ -102,7 +104,12 @@ export type AdminPayInResult = SandboxLedger & {
     status: AdminPayIn["status"];
     adminId: string;
     createdAt: string;
-    split: { status: "split" | "no_active_rules" | "no_fundable_rules" | "failed"; result: SandboxSplitResult | null; detail: string | null };
+    split: {
+      status: "split" | "no_active_rules" | "no_fundable_rules" | "cycle_already_split" | "failed";
+      result: SandboxSplitResult | null;
+      detail: string | null;
+      transferStatuses?: Record<string, TransferStatus>;
+    };
   };
 };
 
