@@ -29,7 +29,7 @@ function customerDataClient(client: AdminDataClient): CustomerDataClient {
   return client as unknown as CustomerDataClient;
 }
 
-async function verification(client: AdminDataClient, account: Account, confirmed: boolean): Promise<AdminUser["verification"]> {
+export async function verification(client: AdminDataClient, account: Account, confirmed: boolean): Promise<AdminUser["verification"]> {
   if (!confirmed) return "not_started";
   try {
     return (await getIdentityVerificationProgress({ client: customerDataClient(client), account })).stage;
