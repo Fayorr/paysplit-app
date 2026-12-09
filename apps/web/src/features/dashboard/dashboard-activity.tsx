@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { formatNaira } from "@/lib/money/naira";
-import { activityCategory, activityStatus, formatActivityDate } from "@/lib/sandbox-activity";
+import { activityCategory, activityCategoryLabel, activityStatus, formatActivityDate } from "@/lib/sandbox-activity";
 import type { SandboxInsightsState } from "@/types/pages/monnify-sandbox";
 
 import styles from "./dashboard.module.css";
@@ -42,7 +42,7 @@ export function RecentActivity({ state }: { state: SandboxInsightsState }) {
             {entries.map((entry) => (
               <tr key={`${entry.kind}:${entry.id}`} className={styles.activityRow}>
                 <td>{entry.destinationName}</td>
-                <td>{activityCategory[entry.kind]}</td>
+                <td>{activityCategoryLabel(entry)}</td>
                 <td><time dateTime={entry.createdAt}>{formatActivityDate(entry.createdAt)}</time></td>
                 <td>{activityStatus(entry)}</td>
                 <td>{formatNaira(entry.amountMinor)}</td>

@@ -1,6 +1,6 @@
 "use client";
 
-import type { SandboxHistoryEntry, SandboxHistoryPage, SandboxHistoryQuery } from "@paysplit/contracts/monnify-sandbox";
+import type { SandboxHistoryEntry, SandboxHistoryPage, SandboxHistoryQuery, TransferStatus } from "@paysplit/contracts/monnify-sandbox";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useId, useRef, useState } from "react";
@@ -8,7 +8,7 @@ import { useDeferredValue, useEffect, useId, useRef, useState } from "react";
 import { ApiRequestError } from "@/lib/api/client";
 import { getSandboxActivity } from "@/lib/api/monnify-sandbox";
 import { formatNaira } from "@/lib/money/naira";
-import { activityCategory, activityStatus, formatActivityDate } from "@/lib/sandbox-activity";
+import { activityCategory, activityCategoryLabel, activityStatus, formatActivityDate, transferStatusLabel } from "@/lib/sandbox-activity";
 
 import styles from "./financial-table.module.css";
 
@@ -16,7 +16,12 @@ const headings = ["Reference", "Destination", "Category", "Date", "Status", "Amo
 type Filter = { label: string; kind?: SandboxHistoryQuery["kind"] | "none" };
 type ActivityResult = { key: string; page?: SandboxHistoryPage; error?: string };
 
-export function ActivityLedger({ title, description, emptyTitle = "No activity yet", searchLabel, filters, walletId, onSelect }: {
+export type LedgerRange = { from: string; to: string };
+
+export function ActivityLedger({ title, description, emptyTitle = "No activity yet", searchLabel, filters, walletId, onSelect, advanced, refreshKey = 0, onRangeChange }: {
+  advanced?: boolean;
+  refreshKey?: number;
+  onRangeChange?: (range: LedgerRange) => void;
   title: string;
   description: string;
   emptyTitle?: string;
@@ -29,19 +34,22 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(filters[0]);
+  const [status, setStatus] = useState<TransferStatus | "">("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [result, setResult] = useState<ActivityResult>();
   const [loadingMore, setLoadingMore] = useState(false);
   const extraRequest = useRef<AbortController | null>(null);
   const query = useDeferredValue(search.trim());
   const { kind } = filter;
-  const key = JSON.stringify([walletId, kind, query]);
+  const key = JSON.stringify([walletId, kind, query, status, from, to, refreshKey]);
   const current = result?.key === key ? result : undefined;
   const page = current?.page;
 
   useEffect(() => {
     if (kind === "none") return;
     const request = new AbortController();
-    getSandboxActivity({ walletId, kind, query }, request.signal).then(
+    getSandboxActivity({ walletId, kind, query, status: status || undefined, from: from || undefined, to: to || undefined }, request.signal).then(
       (page) => { if (!request.signal.aborted) setResult({ key, page }); },
       (failure: unknown) => {
         if (request.signal.aborted) return;
@@ -54,7 +62,7 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
       extraRequest.current?.abort();
       extraRequest.current = null;
     };
-  }, [key, kind, query, router, walletId]);
+  }, [key, kind, query, router, walletId, status, from, to]);
 
   async function loadMore() {
     if (!page?.nextCursor || kind === "none" || extraRequest.current) return;
@@ -62,7 +70,9 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
     extraRequest.current = request;
     setLoadingMore(true);
     try {
-      const more = await getSandboxActivity({ walletId, kind, query, ...page.nextCursor }, request.signal);
+      const more = await getSandboxActivity({
+        walletId, kind, query, status: status || undefined, from: from || undefined, to: to || undefined, ...page.nextCursor,
+      }, request.signal);
       if (!request.signal.aborted) {
         setResult({ key, page: { entries: [...page.entries, ...more.entries], nextCursor: more.nextCursor } });
       }
@@ -95,6 +105,17 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
                 setLoadingMore(false);
               }} />
           </label>
+          {advanced && <>
+            <select aria-label="Status" className={styles.select} value={status}
+              onChange={(event) => setStatus(event.target.value as TransferStatus | "")}>
+              <option value="">Any status</option>
+              {Object.entries(transferStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <input type="date" aria-label="From date" className={styles.select} value={from} max={to || undefined}
+              onChange={(event) => { setFrom(event.target.value); onRangeChange?.({ from: event.target.value, to }); }} />
+            <input type="date" aria-label="To date" className={styles.select} value={to} min={from || undefined}
+              onChange={(event) => { setTo(event.target.value); onRangeChange?.({ from, to: event.target.value }); }} />
+          </>}
           <div className={styles.filters} role="group" aria-label="Activity type">
             {filters.map((option) => (
               <button type="button" key={option.label} aria-pressed={filter.label === option.label}
@@ -115,7 +136,7 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
                     : entry.id}
                 </td>
                 <td>{entry.destinationName}</td>
-                <td>{activityCategory[entry.kind]}</td>
+                <td>{activityCategoryLabel(entry)}</td>
                 <td><time dateTime={entry.createdAt}>{formatActivityDate(entry.createdAt)}</time></td>
                 <td>{activityStatus(entry)}</td>
                 <td>{formatNaira(entry.amountMinor)}</td>
