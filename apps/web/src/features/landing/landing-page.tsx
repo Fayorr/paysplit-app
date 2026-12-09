@@ -19,9 +19,9 @@ function LandingHeader() {
         Paysplit
       </Link>
       <nav className={styles.navigation} aria-label="Main">
-        <a href="#about">About PaySplit</a>
-        <a href="#blog">Blog</a>
-        <a href="#contact">Contact</a>
+        <a href="#">About PaySplit</a>
+        <a href="#">Blog</a>
+        <a href="#">Contact</a>
       </nav>
       <div className={styles.accountLinks}>
         <Link className={styles.login} href="/sign-in">
@@ -64,7 +64,7 @@ export function LandingPage() {
             <h1 id="landing-title">We automate salary partitions that ignite financial clarity.</h1>
             <div className={styles.stores}>
               {mobileStores.map(({ name, icon, width, height }) => (
-                <a className={styles.store} key={name} href="#mobile" aria-label={`${name} availability`}>
+                <a className={styles.store} key={name} href="#" aria-label={`${name} availability`}>
                   <span className={styles.storeIcon}>
                     <Image src={`/landing/${icon}`} width={width} height={height} alt="" />
                   </span>
@@ -76,24 +76,6 @@ export function LandingPage() {
           <DashboardMockup />
         </main>
       </div>
-      <footer className={styles.details}>
-        <section id="about">
-          <h2>About PaySplit</h2>
-          <p>PaySplit helps you plan how to split your salary between savings Wallets and bank recipients. This site is a preview of the product.</p>
-        </section>
-        <section id="blog">
-          <h2>Blog</h2>
-          <p>No posts have been published yet.</p>
-        </section>
-        <section id="contact">
-          <h2>Contact</h2>
-          <p>Business contact details will be listed here when available.</p>
-        </section>
-        <section id="mobile">
-          <h2>Mobile app availability</h2>
-          <p>App Store and Google Play links will appear here when the apps are published.</p>
-        </section>
-      </footer>
     </div>
   );
 }
