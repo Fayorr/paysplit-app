@@ -141,4 +141,15 @@
   .main { width: calc(100% - 24px); }
   .panel { padding: 12px; border-radius: 22px; }
   .fields { grid-template-columns: 1fr; padding-inline: 18px; }
+  .screen { background: #f7f7f7; }
+  .heading { display: grid; justify-items: center; }
+  .heading h1 { font-size: 17px; font-weight: 500; }
+  .heading nav { display: none; }
+  .heading[data-detail] { display: none; }
+  .panel { padding: 0; border: 0; background: transparent; }
+  .row { flex-wrap: nowrap; }
+  .panel > .row:has(nav) { flex-direction: column; align-items: stretch; }
+  .panel > .row:has(nav) .primary { order: 2; justify-self: center; align-self: center; }
+  .detailActions { display: none; }
+  .detailSidebar { padding: 0; border: 0; background: transparent; }
 }

@@ -13,6 +13,7 @@ import frame from "@/components/account-workspace.module.css";
 import { WalletSummary } from "@/features/dashboard/dashboard-activity";
 import { useIdentityProgress } from "@/features/onboarding/use-identity-progress";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
+import { authRequest } from "@/lib/api/auth";
 import { getNotificationPreferences, saveNotificationPreferences } from "@/lib/api/monnify-sandbox";
 import { getWallets } from "@/lib/api/wallets";
 
@@ -24,6 +25,18 @@ const preferences: { key: keyof NotificationPreferences; label: string }[] = [
   { key: "disbursementReceipts", label: "Receipts for successful transfers" },
   { key: "monthlySummary", label: "Split summaries" },
 ];
+type MobileSection = "details" | "account" | "notifications" | "password";
+const sectionTitles: Record<MobileSection, string> = {
+  details: "Profile Details",
+  account: "Account Details",
+  notifications: "Notification",
+  password: "Password",
+};
+
+function Chevron() {
+  return <svg className="chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="#98a2b3" strokeWidth="1.8" strokeLinecap="round" /></svg>;
+}
+
 const verificationLabels = { not_started: "Pending", in_progress: "In progress", complete: "Sandbox complete" };
 
 export function Settings() {
@@ -42,6 +55,8 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
   const [channel, setChannel] = useState<typeof channels[number]>("Email Notifications");
   const [notifications, setNotifications] = useState<NotificationPreferences | null>(null);
   const [notificationStatus, setNotificationStatus] = useState("");
+  const [section, setSection] = useState<MobileSection | null>(null);
+  const [signingOut, setSigningOut] = useState<"" | "confirm" | "busy" | "failed">("");
   const identity = useIdentityProgress(account.id);
   const verificationStatus = identity.status === "ready" ? verificationLabels[identity.progress.stage]
     : identity.status === "loading" ? "Checking…" : "Unavailable";
@@ -92,7 +107,113 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
     }
   }
 
+  async function signOut() {
+    setSigningOut("busy");
+    try {
+      await authRequest<void>("sign-out", { method: "POST" });
+      router.replace("/sign-in");
+    } catch {
+      setSigningOut("failed");
+    }
+  }
+
+  const emailToggles = preferences.map(({ key, label }) => (
+    <label className={styles.preference} key={key}>{label}
+      <input type="checkbox" role="switch" checked={notifications?.[key] ?? false} disabled={!notifications}
+        onChange={(event) => void toggle(key, event.target.checked)} />
+    </label>
+  ));
+
+  const mobile = (
+    <div className={styles.mobile}>
+      {section === null ? (
+        <nav className={styles.menu} aria-label="Profile">
+          <button type="button" className={styles.menuProfile} onClick={() => setSection("details")}>
+            <span className={styles.avatar} aria-hidden="true">{initials.toLocaleUpperCase("en-NG")}</span>
+            <span><strong>{fullName}</strong><small>{account.email}</small></span>
+            <Chevron />
+          </button>
+          <p className={styles.accountId}>Account ID: <span>{account.id}</span>
+            <button type="button" aria-label="Copy account ID" onClick={() => void copyId()}>
+              <Image src="/account/copy.svg" width={18} height={18} alt="" />
+            </button>
+          </p>
+          {copyStatus && <p role="status" className={styles.menuStatus}>{copyStatus}</p>}
+          <h2>Main</h2>
+          <ul>
+            <li><button type="button" onClick={() => setSection("account")}>Account Details<Chevron /></button></li>
+            <li><button type="button" onClick={() => setSection("notifications")}>Notification Preference<Chevron /></button></li>
+            <li><Link href="/onboarding">Identity Verification<small>{verificationStatus}</small><Chevron /></Link></li>
+          </ul>
+          <h2>Security</h2>
+          <ul>
+            <li><button type="button" onClick={() => setSection("password")}>Change Password<Chevron /></button></li>
+          </ul>
+          <h2>Actions</h2>
+          <ul>
+            <li>
+              {signingOut === "" ? <button type="button" className={styles.danger} onClick={() => setSigningOut("confirm")}>Logout</button> : (
+                <div className={styles.confirm}>
+                  <span>{signingOut === "failed" ? "Could not sign out. Try again." : "Sign out of PaySplit?"}</span>
+                  <button type="button" onClick={() => setSigningOut("")} disabled={signingOut === "busy"}>Cancel</button>
+                  <button type="button" className={styles.danger} disabled={signingOut === "busy"} onClick={() => void signOut()}>
+                    {signingOut === "busy" ? "Signing out…" : "Sign out"}
+                  </button>
+                </div>
+              )}
+            </li>
+          </ul>
+        </nav>
+      ) : (
+        <section className={styles.subscreen} aria-labelledby="profile-section">
+          <header>
+            <button type="button" aria-label="Back to Profile" onClick={() => setSection(null)}>
+              <Image src="/onboarding/previous.svg" width={18} height={18} alt="" />
+            </button>
+            <h2 id="profile-section">{sectionTitles[section]}</h2>
+          </header>
+          {section === "details" && (
+            <div className={styles.stack}>
+              <span className={styles.bigAvatar} aria-hidden="true">{initials.toLocaleUpperCase("en-NG")}</span>
+              <label>Full Name<input value={fullName} readOnly /></label>
+              <label>Email Address<input type="email" value={account.email} readOnly /></label>
+              <label>Mobile Phone Number<input type="tel" value={profile?.phoneNumber ?? ""} placeholder="Add in profile setup" readOnly /></label>
+              <label>Employer<input placeholder="Available with payroll setup" disabled /></label>
+              <label>Monthly Salary Amount<input placeholder="₦ —" disabled /></label>
+              <PaydayCard location="settings" />
+            </div>
+          )}
+          {section === "account" && (
+            <div className={styles.accountCard}>
+              <span>Account Number</span>
+              <strong>—</strong>
+              <dl>
+                <div><dt>Account Name</dt><dd>{fullName}</dd></div>
+                <div><dt>Bank Name</dt><dd>Salary account pending</dd></div>
+              </dl>
+              <p>Your dedicated account will appear when salary deposits are enabled.</p>
+            </div>
+          )}
+          {section === "notifications" && (
+            <div className={styles.stack}>
+              <div className={styles.toggles}>{emailToggles}</div>
+              <p aria-live="polite">{notificationStatus || "These are email notifications. Failed-transfer alerts and security notices are always sent. Push and SMS are not available in this release."}</p>
+            </div>
+          )}
+          {section === "password" && (
+            <div className={styles.stack}>
+              <p>To change your password, we send a six-digit code to {account.email}. Enter it with your new password.</p>
+              <Link className={frame.primary} href="/forgot-password">Change Password</Link>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+
   return (
+    <>
+    {mobile}
     <div className={`${frame.surface} ${styles.layout}`}>
       <aside className={styles.sidebar} aria-label="Account summary">
         <section className={styles.profileCard}>
@@ -149,12 +270,7 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
           <p aria-live="polite">{channel === "Email Notifications"
             ? notificationStatus || "Failed-transfer alerts and security notices are always sent."
             : `${channel} are not available in this release.`}</p>
-          {channel === "Email Notifications" && preferences.map(({ key, label }) => (
-            <label className={styles.preference} key={key}>{label}
-              <input type="checkbox" role="switch" checked={notifications?.[key] ?? false} disabled={!notifications}
-                onChange={(event) => void toggle(key, event.target.checked)} />
-            </label>
-          ))}
+          {channel === "Email Notifications" && emailToggles}
         </div>
         <h2>Security</h2>
         <div className={`${styles.box} ${styles.security}`}>
@@ -163,5 +279,6 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
         </div>
       </div>
     </div>
+    </>
   );
 }

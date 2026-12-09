@@ -11,6 +11,7 @@ import {
 import Image from "next/image";
 import { useRef, useState, type FormEvent } from "react";
 
+import { ChoiceSheet } from "@/components/choice-sheet";
 import { FormDialog, FormDialogActions } from "@/components/forms/form-dialog";
 import { ApiRequestError } from "@/lib/api/client";
 import { removeSplitRule, saveSplitRule } from "@/lib/api/split-rules";
@@ -36,6 +37,8 @@ function ruleFields(rule?: SplitRule) {
   };
 }
 
+const sheetColors = ["#16a34a", "#b91c1c", "#33a7f5", "#f97316", "#7c3aed"] as const;
+
 export function SplitRuleDialog({ overview, initialDestination, onClose, onSaved, onRemoved, onSessionExpired }: {
   overview: SplitRulesOverview;
   initialDestination?: SplitDestination;
@@ -56,11 +59,15 @@ export function SplitRuleDialog({ overview, initialDestination, onClose, onSaved
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const isWallet = destination.kind === "wallet";
   const destinationLabel = isWallet ? "Wallet" : "Beneficiary";
   const options = isWallet
     ? overview.wallets.map(({ id, name }) => ({ id, label: name }))
     : overview.beneficiaries.map(({ id, name, accountLastFour }) => ({ id, label: `${name} · ••••${accountLastFour}` }));
+  const choices = isWallet
+    ? overview.wallets.map(({ id, name, category }, index) => ({ id, label: name, detail: category, accent: sheetColors[index % sheetColors.length] }))
+    : overview.beneficiaries.map(({ id, name, category, accountLastFour }) => ({ id, label: name, detail: `${category} · ••••${accountLastFour}` }));
 
   function selectDestination(next: SplitDestination) {
     const existing = existingRule(next);
@@ -178,8 +185,16 @@ export function SplitRuleDialog({ overview, initialDestination, onClose, onSaved
                 {options.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
               <Image src="/onboarding/country.svg" width={24} height={24} alt="" />
+              <button type="button" className={styles.chooser} disabled={saving || !options.length}
+                aria-label={`Choose ${destinationLabel}`} onClick={() => setChoosing(true)}>
+                {options.find(({ id }) => id === destination.id)?.label ?? "Select"}
+              </button>
             </span>
           </label>
+          {choosing && <ChoiceSheet title={`Choose ${destinationLabel}`}
+            description={`Select the ${destinationLabel.toLowerCase()} you want to add to the split rule`}
+            choices={choices} onClose={() => setChoosing(false)}
+            onChoose={(id) => selectDestination({ kind: destination.kind, id })} />}
           {!options.length && <p className={styles.destinationEmpty}>Add a {destinationLabel} in Destinations first.</p>}
           <fieldset className={styles.allocation}>
             <legend>Allocation Method &amp; Value</legend>

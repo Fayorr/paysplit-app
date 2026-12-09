@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { CustomerHeader } from "@/components/customer-header";
+import { SuccessDialog } from "@/components/success-dialog";
 import { ApiRequestError } from "@/lib/api/client";
 import { getWalletRule } from "@/lib/api/split-rules";
 import { getWallets } from "@/lib/api/wallets";
@@ -20,6 +21,7 @@ export function WalletWorkspace({ walletId }: { walletId?: string }) {
   const [page, setPage] = useState<WalletPageState>({ status: "loading" });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [created, setCreated] = useState(false);
 
   useEffect(() => {
     const request = new AbortController();
@@ -65,13 +67,14 @@ export function WalletWorkspace({ walletId }: { walletId?: string }) {
     setNotice(walletId ? "Wallet updated." : "Wallet created.");
     setDialogOpen(false);
     if (startRule) router.push(`/split-rules/wallets/${wallet.id}`);
+    else if (!walletId) setCreated(true);
   }
 
   return (
     <div className={styles.screen}>
       <CustomerHeader current="/destinations" />
       <main className={styles.main}>
-        <div className={styles.titleBar}>
+        <div className={styles.titleBar} data-detail={walletId ? "" : undefined}>
           <h1>Destinations</h1>
           <nav aria-label="Breadcrumb">
             <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span>
@@ -87,6 +90,8 @@ export function WalletWorkspace({ walletId }: { walletId?: string }) {
         {currentWallet && page.status === "ready" && <WalletDetails wallet={currentWallet} rule={page.rule} edit={showDialog} />}
         {!walletId && page.status === "ready" && <WalletCollection wallets={page.wallets} create={showDialog} />}
 
+        {created && <SuccessDialog title="Wallet Created Successfully" message="Your wallet has been created successfully!"
+          onClose={() => setCreated(false)} />}
         {dialogOpen && (
           <WalletDialog wallet={currentWallet} onClose={() => setDialogOpen(false)} onSaved={onSaved}
             onSessionExpired={() => router.replace("/sign-in")} />

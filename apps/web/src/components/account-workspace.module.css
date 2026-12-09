@@ -28,6 +28,11 @@
 .secondary:not(:disabled):hover { background: #edf7ff; }
 @media (max-width: 620px) {
   .main { width: calc(100% - 24px); }
-  .titleBar { min-height: 84px; flex-wrap: wrap; padding: 12px 4px; }
-  .surface { padding: 8px; border-radius: 20px; }
+  .screen { background: #f7f7f7; }
+  .titleBar { min-height: 60px; flex-wrap: wrap; justify-content: center; padding: 10px 4px; text-align: center; }
+  .titleBar h1 { font-size: 17px; font-weight: 500; line-height: 24px; }
+  .titleBar nav { display: none; }
+  .titleBar:has(> :not(div)) { flex-wrap: nowrap; justify-content: space-between; text-align: left; }
+  .titleBar > :not(div) { min-height: 36px; padding: 6px 12px; border-radius: 10px; font-size: 13px; }
+  .surface { padding: 0; border: 0; background: transparent; }
 }

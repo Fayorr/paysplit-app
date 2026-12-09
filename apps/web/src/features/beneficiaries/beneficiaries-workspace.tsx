@@ -66,7 +66,7 @@ export function BeneficiariesWorkspace({ id }: { id?: string }) {
     <div className={styles.screen}>
       <CustomerHeader current="/destinations" />
       <main className={styles.main}>
-        <header className={styles.heading}>
+        <header className={styles.heading} data-detail={id ? "" : undefined}>
           <h1>Destinations</h1>
           <nav aria-label="Breadcrumb">
             <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span>

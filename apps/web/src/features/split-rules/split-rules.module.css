@@ -206,6 +206,27 @@
 .select { position: relative; display: block; }
 .select select { appearance: none; padding-right: 46px; }
 .select img { position: absolute; inset: calc(50% - 12px) 14px auto auto; pointer-events: none; }
+.chooser { display: none; }
+@media (max-width: 650px) {
+  .chooser {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 0 46px 0 14px;
+    overflow: hidden;
+    border: 1px solid #d0d5dd;
+    border-radius: 12px;
+    background: #fff;
+    color: #101828;
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chooser + img, .select:has(.chooser) img { z-index: 1; }
+}
 
 .destinationType { min-width: 0; margin: 0; padding: 0; border: 0; }
 .destinationType legend { padding: 0; }

@@ -1,0 +1,79 @@
+.list, .empty { display: none; }
+
+@media (max-width: 650px) {
+  .list { display: grid; gap: 8px; }
+  .list section { padding: 4px 12px 6px; border-radius: 16px; background: #fff; }
+  .list ul { display: grid; margin: 0; padding: 0; list-style: none; }
+
+  .month {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 0 4px;
+    color: #171918;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .month::after { flex: 1; height: 1px; background: #e4e4e4; content: ""; }
+
+  .card {
+    display: grid;
+    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+  }
+
+  button.card, a.card { cursor: pointer; }
+  .card:not(:has(.icon)) { grid-template-columns: minmax(0, 1fr) auto; }
+
+  .icon {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 6px;
+    background: #15a34a;
+    color: #fff;
+  }
+
+  .icon[data-icon="beneficiary"] { background: #171918; }
+  .icon[data-icon="split"] { background: #fdecec; color: #e5484d; }
+  .icon[data-icon="salary"] { background: #e8f4fd; color: #1686cb; }
+
+  .text, .side { display: grid; min-width: 0; gap: 3px; }
+  .side { justify-items: end; }
+  .text strong { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .text small { overflow: hidden; color: #98a2b3; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .side strong { font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+  .side strong[data-tone="out"] { color: #e5484d; }
+  .side strong[data-tone="in"] { color: #15803d; }
+  .side strong[data-tone="accent"] { color: #e5484d; font-size: 13px; }
+
+  .badge { padding: 2px 8px; border-radius: 10px; background: #e8f7ee; color: #15803d; font-size: 11px; white-space: nowrap; }
+  .badge[data-tone="warning"] { background: #fff4e5; color: #b54708; }
+  .badge[data-tone="danger"] { background: #fdecec; color: #c4320a; }
+  .badge[data-tone="neutral"] { background: #f2f4f7; color: #475467; }
+
+  .empty {
+    display: grid;
+    min-height: 280px;
+    place-content: center;
+    justify-items: center;
+    gap: 14px;
+    padding: 24px;
+    color: #98a2b3;
+    text-align: center;
+  }
+
+  .empty strong { color: #98a2b3; font-size: 18px; font-weight: 500; }
+  .empty p { max-width: 280px; margin: 0; font-size: 13px; line-height: 1.5; }
+}
