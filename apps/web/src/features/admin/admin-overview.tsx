@@ -13,6 +13,7 @@ import {
   AdminPanel, AdminSearch, AdminTable, Pagination, SalaryReceiptTable, Status, UserIdentity, UserLink,
   VerificationStatus, adminDate, countryName, ordinal, pageSize,
 } from "./admin-tables";
+import { AdminActivity } from "./admin-activity";
 import { PaydayRunAction } from "./payday-run-action";
 import { useAdminResource } from "./use-admin-resource";
 import styles from "./admin.module.css";
@@ -101,7 +102,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
     { label: "Total Users", value: users.length, caption: "Registered accounts", href: "/admin/users" },
     { label: "Verified Users", value: verified, caption: `${users.length ? Math.round(100 * verified / users.length) : 0}% sandbox verification rate`, href: "/admin/users?verification=verified" },
     { label: "Pending Verification", value: users.length - verified, caption: "Identity verification incomplete", href: "/admin/users?verification=unverified" },
-    ...(overviewScreen ? [{ label: "Total Salary Paid", value: formatNaira(confirmedSalaryMinor), caption: "Monnify receipts + simulated deposits", href: "#salary-activity" }] : []),
+    ...(overviewScreen ? [{ label: "Total Salary Paid", value: formatNaira(confirmedSalaryMinor), caption: "Monnify receipts + admin test pay-ins", href: "#salary-activity" }] : []),
   ];
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" }).format(new Date()));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -162,6 +163,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
           <SalaryReceiptTable receipts={visibleReceipts} users={users} />
         </AdminPanel>}
       </div>
+      {overviewScreen && <AdminActivity users={users} revision={fundingRevision} />}
     </main>
   );
 }

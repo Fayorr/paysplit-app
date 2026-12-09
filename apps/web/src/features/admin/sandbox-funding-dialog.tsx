@@ -1,5 +1,6 @@
 "use client";
 
+import type { AdminPayInResult } from "@paysplit/contracts/admin";
 import type { Account } from "@paysplit/contracts/auth";
 import { sandboxDepositSchema, type SandboxLedger } from "@paysplit/contracts/monnify-sandbox";
 import Link from "next/link";
@@ -12,6 +13,17 @@ import { formatNaira, parseNairaInput } from "@/lib/money/naira";
 
 import { useAdminResource } from "./use-admin-resource";
 import styles from "./admin.module.css";
+
+const splitMessage: Record<AdminPayInResult["payIn"]["split"]["status"], string> = {
+  split: "Active rules ran automatically.",
+  no_active_rules: "No active rules, so the salary stays in the salary account.",
+  no_fundable_rules: "No active rule could be funded, so the salary stays in the salary account.",
+  failed: "The automatic split could not be confirmed.",
+};
+
+const outcomeLabel: Record<string, string> = {
+  planned: "Allocated", insufficient_funds: "Skipped: insufficient funds", below_one_kobo: "Skipped: below ₦0.01",
+};
 
 export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdated }: {
   recipient: Account;
@@ -29,6 +41,7 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
   const [notice, setNotice] = useState("");
   const [amount, setAmount] = useState("");
   const [review, setReview] = useState<number | null>(null);
+  const [payIn, setPayIn] = useState<AdminPayInResult["payIn"] | null>(null);
 
   const ledger = state.status === "ready" ? state.data : null;
   const recipientName = [recipient.firstName, recipient.lastName].filter(Boolean).join(" ") || recipient.email;
@@ -69,7 +82,8 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
         attempt.current = null;
         setAmount("");
         setReview(null);
-        update(result, `${formatNaira(review)} added to the sandbox balance.`);
+        setPayIn(result.payIn);
+        update(result, `${formatNaira(review)} test pay-in confirmed. ${splitMessage[result.payIn.split.status]}`);
       }
     } catch (failure) {
       setError(failure instanceof ApiRequestError ? failure.message : "Could not confirm the sandbox change. Try again.");
@@ -96,13 +110,27 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
               {review === null ? <label>Amount (₦)
                 <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal"
                   maxLength={18} placeholder="0.00" required disabled={busy} />
-              </label> : <p>Simulate a deposit of <strong>{formatNaira(review)}</strong> for <strong>{recipient.email}</strong>.</p>}
+              </label> : <p>Send a test salary pay-in of <strong>{formatNaira(review)}</strong> to <strong>{recipient.email}</strong>. It is confirmed through the same salary intake as an employer payment, then the customer’s active split rules run automatically.</p>}
               {previousMovement && review === null && (
                 <small>Last simulated deposit {formatNaira(previousMovement.amountMinor)}</small>
               )}
             </> : <p>Set up a dedicated Monnify test account for <strong>{recipient.email}</strong> before adding a simulated deposit.</p>}
             {error && <p className={styles.error} role="alert">{error}</p>}
             {notice && <p className={styles.success} role="status">{notice}</p>}
+            {payIn?.split.result && <table className={styles.payInResult}>
+              <caption>Pay-in {payIn.providerReference}</caption>
+              <thead><tr><th scope="col">Rule</th><th scope="col">Destination</th><th scope="col">Requested</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                {payIn.split.result.allocations.map((item) => (
+                  <tr key={`${item.destination.kind}:${item.destination.id}`}>
+                    <td>{item.priority}. {item.ruleName}</td><td>{item.destinationName}</td>
+                    <td>{formatNaira(item.requestedMinor)}</td>
+                    <td>{outcomeLabel[item.outcome] ?? item.outcome}{item.outcome === "planned" && item.destination.kind === "beneficiary" ? " (transfer sent)" : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot><tr><td colSpan={4}>Remaining in salary account: {formatNaira(payIn.split.result.remainingMinor)}</td></tr></tfoot>
+            </table>}
             {notice && previousMovement && (
               <Link href={isOwnAccount ? "/dashboard/disbursements" : `/admin/users/${recipient.id}`}
                 onClick={() => dialog.current?.close()}>
@@ -116,7 +144,7 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
               setError("");
             }}>Edit amount</button>}
             <button className={styles.primary} type="submit" disabled={busy}>
-              {busy ? "Saving…" : !ledger ? "Create sandbox account" : review === null ? "Review deposit" : "Confirm simulated deposit"}
+              {busy ? "Saving…" : !ledger ? "Create sandbox account" : review === null ? "Review deposit" : "Confirm test pay-in"}
             </button>
           </FormDialogActions>
         </form>
