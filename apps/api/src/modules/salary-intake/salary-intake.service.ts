@@ -1,23 +1,21 @@
-import type { SandboxSplitResult } from "@paysplit/contracts/monnify-sandbox";
+import type { SandboxSplitResult, TransferStatus } from "@paysplit/contracts/monnify-sandbox";
 
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
 import { recordAudit } from "../audit/audit.service.js";
 import { notifySalaryReceived, notifySplitSummary } from "../notifications/notification.service.js";
 import { deterministicUuid } from "../payday-runs/payday-schedule.js";
-import { processUserTransfers } from "../payouts/payout.service.js";
+import { processUserTransfers, transferStatusesFor } from "../payouts/payout.service.js";
 
 export type SalarySource = "monnify" | "admin_test";
-export type AutomaticSplitStatus = "split" | "no_active_rules" | "no_fundable_rules" | "failed";
+export type AutomaticSplitStatus = "split" | "no_active_rules" | "no_fundable_rules" | "cycle_already_split" | "failed";
 export type ConfirmedSalary = {
   depositId: string;
   providerReference: string;
   amountMinor: number;
-  split: { status: AutomaticSplitStatus; result: SandboxSplitResult | null; detail: string | null };
+  split: { status: AutomaticSplitStatus; result: SandboxSplitResult | null; detail: string | null; transferStatuses?: Record<string, TransferStatus> };
 };
 
-// A customer has at most a few unsplit deposits; this bounds the loop if the ledger is ever inconsistent.
-const maxSplitsPerRun = 12;
 
 /** The ledger id of a salary payment is derived from its provider reference, so a repeat cannot post twice. */
 export function salaryDepositId(providerReference: string) {
@@ -33,37 +31,37 @@ const creditErrors: Record<string, { status: number; message: string }> = {
 };
 
 /**
- * Runs the customer's active rules over every confirmed, unsplit deposit, oldest first (FR-18).
- * Returns the outcome for the given deposit.
+ * Runs the customer's active rules over this confirmed deposit only (FR-18). A pay cycle (Lagos month)
+ * gets one automatic split: a second payment in the same month stays in the salary account, where the
+ * customer can split it with Run Now. Older unsplit deposits are never swept in automatically.
  */
 export async function runAutomaticSplit(userId: string, depositId: string): Promise<ConfirmedSalary["split"]> {
   const client = createSupabaseServiceClient();
-  let outcome: ConfirmedSalary["split"] = { status: "failed", result: null, detail: "The split did not reach this deposit." };
-  for (let attempt = 0; attempt < maxSplitsPerRun; attempt += 1) {
-    const review = await client.rpc("review_monnify_sandbox_split", { p_user_id: userId });
-    if (review.error?.code === "PS007") return outcome.result ? outcome : { status: "split", result: null, detail: "Already split." };
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const review = await client.rpc("review_monnify_sandbox_split", { p_user_id: userId, p_deposit_id: depositId });
+    if (review.error?.code === "PS007") return { status: "split", result: null, detail: "This payment was already processed." };
     if (review.error?.code === "PS008") return { status: "no_active_rules", result: null, detail: "No active split rules. The salary stays in the salary account." };
     if (review.error || !review.data) return { status: "failed", result: null, detail: "Could not review the split." };
 
-    const { depositId: reviewedId, reviewToken } = review.data as { depositId: string; reviewToken: string };
+    const { reviewToken } = review.data as { reviewToken: string };
     const confirmation = await client.rpc("confirm_monnify_sandbox_split", {
-      p_user_id: userId, p_deposit_id: reviewedId, p_review_token: reviewToken, p_trigger: "automatic",
+      p_user_id: userId, p_deposit_id: depositId, p_review_token: reviewToken, p_trigger: "automatic",
     });
     if (confirmation.error?.code === "PS010") continue; // Funds changed between review and confirm: review again.
-    if (confirmation.error?.code === "PS011") {
-      if (reviewedId === depositId) return { status: "no_fundable_rules", result: null, detail: "No active rule could be funded from this salary." };
-      // An older deposit with nothing fundable would block newer ones forever; it stays unsplit and we stop.
-      return { status: "no_fundable_rules", result: null, detail: "An earlier salary payment has no fundable rules." };
+    if (confirmation.error?.code === "PS012") {
+      return { status: "cycle_already_split", result: null,
+        detail: "This month's salary was already split. This payment stays in the salary account; use Run Now to split it." };
     }
+    if (confirmation.error?.code === "PS011") return { status: "no_fundable_rules", result: null, detail: "No active rule could be funded from this salary." };
     if (confirmation.error) return { status: "failed", result: null, detail: "Could not confirm the split." };
 
     const result = confirmation.data as SandboxSplitResult;
-    await recordAudit({ actorId: null, userId, action: "split.automatic", targetId: reviewedId,
+    await recordAudit({ actorId: null, userId, action: "split.automatic", targetId: depositId,
       detail: { allocatedMinor: result.allocatedMinor, remainingMinor: result.remainingMinor } });
-    await notifySplitSummary(userId, reviewedId, result);
-    if (reviewedId === depositId) outcome = { status: "split", result, detail: null };
+    await notifySplitSummary(userId, depositId, result);
+    return { status: "split", result, detail: null };
   }
-  return outcome;
+  return { status: "failed", result: null, detail: "The available funds kept changing. Try Run Now." };
 }
 
 /**
@@ -90,5 +88,6 @@ export async function creditConfirmedSalary(input: {
 
   const split = await runAutomaticSplit(input.userId, depositId);
   await processUserTransfers(input.userId);
-  return { depositId, providerReference: input.providerReference, amountMinor: input.amountMinor, split };
+  const transferStatuses = split.result ? await transferStatusesFor(split.result) : {};
+  return { depositId, providerReference: input.providerReference, amountMinor: input.amountMinor, split: { ...split, transferStatuses } };
 }

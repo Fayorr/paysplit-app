@@ -2,7 +2,7 @@ import type { SalaryIncome, SalaryPreferencesInput } from "@paysplit/contracts/s
 
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
-import { lagosDate } from "../payday-runs/payday-schedule.js";
+import { lagosDate, paydayStatus } from "../payday-runs/payday-schedule.js";
 import type { VerifiedSessionLocals } from "../../middleware/verified-session.js";
 import { projectPayday } from "./payday-calendar.js";
 
@@ -17,7 +17,15 @@ export async function getExpectedPayday(client: SessionClient, userId: string) {
 
   if (!data?.expected_payday) return null;
   const now = new Date();
-  return { ...projectPayday(data.expected_payday, now), currentMonthSalaryReceived: await salaryReceivedThisMonth(userId, now) };
+  const received = await salaryReceivedThisMonth(userId, now);
+  // Same rule as the admin payday check: this month's date stays the next expected salary until a
+  // confirmed payment arrives (shown as awaited once it passes); after that, next month's date.
+  const { expectedOn, nextExpectedOn } = paydayStatus(data.expected_payday, now, received ? 1 : 0);
+  return {
+    ...projectPayday(data.expected_payday, now),
+    nextDate: received ? nextExpectedOn! : expectedOn,
+    currentMonthSalaryReceived: received,
+  };
 }
 
 /** FR-08: only a confirmed salary payment (never the expected date) marks this month's salary as received. */

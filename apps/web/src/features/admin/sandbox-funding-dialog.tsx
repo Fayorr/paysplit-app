@@ -18,12 +18,26 @@ const splitMessage: Record<AdminPayInResult["payIn"]["split"]["status"], string>
   split: "Active rules ran automatically.",
   no_active_rules: "No active rules, so the salary stays in the salary account.",
   no_fundable_rules: "No active rule could be funded, so the salary stays in the salary account.",
+  cycle_already_split: "This month’s salary was already split, so this payment stays in the salary account. The customer can split it with Run Now.",
   failed: "The automatic split could not be confirmed.",
 };
 
 const outcomeLabel: Record<string, string> = {
   planned: "Allocated", insufficient_funds: "Skipped: insufficient funds", below_one_kobo: "Skipped: below ₦0.01",
 };
+
+const transferLabel: Record<string, string> = {
+  pending: "Transfer pending", processing: "Transfer processing", retrying: "Transfer retrying",
+  successful: "Paid", failed: "Transfer failed", reversed: "Returned to salary",
+};
+
+function allocationStatus(payIn: AdminPayInResult["payIn"], item: NonNullable<AdminPayInResult["payIn"]["split"]["result"]>["allocations"][number]) {
+  if (item.outcome !== "planned") return outcomeLabel[item.outcome] ?? item.outcome;
+  if (item.destination.kind === "wallet") return "Allocated";
+  const movementId = payIn.split.result?.movementIds?.[`beneficiary:${item.destination.id}`];
+  const status = movementId ? payIn.split.transferStatuses?.[movementId] : undefined;
+  return status ? transferLabel[status] ?? status : "Transfer pending";
+}
 
 export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdated }: {
   recipient: Account;
@@ -125,7 +139,7 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
                   <tr key={`${item.destination.kind}:${item.destination.id}`}>
                     <td>{item.priority}. {item.ruleName}</td><td>{item.destinationName}</td>
                     <td>{formatNaira(item.requestedMinor)}</td>
-                    <td>{outcomeLabel[item.outcome] ?? item.outcome}{item.outcome === "planned" && item.destination.kind === "beneficiary" ? " (transfer sent)" : ""}</td>
+                    <td>{allocationStatus(payIn, item)}</td>
                   </tr>
                 ))}
               </tbody>

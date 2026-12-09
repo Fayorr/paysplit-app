@@ -8,7 +8,7 @@ import { useDeferredValue, useEffect, useId, useRef, useState } from "react";
 import { ApiRequestError } from "@/lib/api/client";
 import { getSandboxActivity } from "@/lib/api/monnify-sandbox";
 import { formatNaira } from "@/lib/money/naira";
-import { activityCategory, activityCategoryLabel, activityStatus, formatActivityDate, transferStatusLabel } from "@/lib/sandbox-activity";
+import { activityCategory, activityCategoryLabel, activityStatus, formatActivityDate, statusLabel } from "@/lib/sandbox-activity";
 
 import { ActivityCards, historyCard } from "./activity-cards";
 import styles from "./financial-table.module.css";
@@ -35,7 +35,7 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(filters[0]);
-  const [status, setStatus] = useState<TransferStatus | "">("");
+  const [status, setStatus] = useState<TransferStatus | "partially_completed" | "">("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [result, setResult] = useState<ActivityResult>();
@@ -108,9 +108,9 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
           </label>
           {advanced && <>
             <select aria-label="Status" className={styles.select} value={status}
-              onChange={(event) => setStatus(event.target.value as TransferStatus | "")}>
+              onChange={(event) => setStatus(event.target.value as TransferStatus | "partially_completed" | "")}>
               <option value="">Any status</option>
-              {Object.entries(transferStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
             <input type="date" aria-label="From date" className={styles.select} value={from} max={to || undefined}
               onChange={(event) => { setFrom(event.target.value); onRangeChange?.({ from: event.target.value, to }); }} />

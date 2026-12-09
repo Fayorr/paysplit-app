@@ -1,4 +1,4 @@
-import type { SandboxHistoryEntry, TransferStatus } from "@paysplit/contracts/monnify-sandbox";
+import type { SandboxHistoryEntry, SplitStatus, TransferStatus } from "@paysplit/contracts/monnify-sandbox";
 
 export const activityCategory = {
   deposit: "Salary received",
@@ -30,12 +30,14 @@ export function activityCategoryLabel(entry: SandboxHistoryEntry) {
   return activityCategory[entry.kind];
 }
 
-/** FR-19 overall status: a split with a skipped rule is partially completed. Transfers carry their own status. */
+export const statusLabel: Record<TransferStatus | SplitStatus, string> = {
+  ...transferStatusLabel,
+  partially_completed: "Partially completed",
+};
+
+/** FR-19: a split's status follows its allocations and the transfers they started. */
 export function activityStatus(entry: SandboxHistoryEntry) {
-  if (entry.kind === "split") {
-    return entry.split?.allocations.some(({ outcome }) => outcome !== "planned") ? "Partially completed" : "Successful";
-  }
-  return transferStatusLabel[entry.status ?? "successful"];
+  return statusLabel[entry.status ?? "successful"];
 }
 
 export function hasReceipt(entry: SandboxHistoryEntry) {
