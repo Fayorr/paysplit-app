@@ -27,8 +27,11 @@ export type AdminUser = {
   totalReceivedMinor: number;
 };
 
+export type AdminSalaryReceiptSource = "monnify" | "simulated";
+
 export type AdminSalaryReceipt = {
   reference: string;
+  source: AdminSalaryReceiptSource;
   userId: string | null;
   amountMinor: number;
   verifiedAt: string;
