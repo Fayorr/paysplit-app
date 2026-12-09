@@ -74,6 +74,7 @@ function ProtectedAdminShell({ children }: { children: ReactNode }) {
     <Context.Provider value={{
       account, updateAccount: (data) => setState({ status: "ready", data }),
       openFunding: setFundingRecipient, fundingRevision,
+      refreshAdminData: () => setFundingRevision((value) => value + 1),
     }}>
       <div className={styles.screen}>
         <header className={styles.bar}>

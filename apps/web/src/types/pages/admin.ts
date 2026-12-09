@@ -11,4 +11,5 @@ export type AdminContext = {
   updateAccount: (account: AdminAccount) => void;
   openFunding: (recipient: Account) => void;
   fundingRevision: number;
+  refreshAdminData: () => void;
 };
