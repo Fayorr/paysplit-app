@@ -13,6 +13,7 @@ import {
   AdminPanel, AdminSearch, AdminTable, Pagination, SalaryReceiptTable, Status, UserIdentity, UserLink,
   VerificationStatus, adminDate, countryName, ordinal, pageSize,
 } from "./admin-tables";
+import { PaydayRunAction } from "./payday-run-action";
 import { useAdminResource } from "./use-admin-resource";
 import styles from "./admin.module.css";
 
@@ -109,7 +110,10 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
     <main className={styles.main}>
       {overviewScreen ? <header className={`${styles.heading} ${styles.greeting}`}>
         <div><h1>{greeting}, {account.firstName || "Admin"}!</h1><p>{adminDate(new Date().toISOString())}</p></div>
-        <Link className={styles.primary} href="/admin/users?verification=verified">Fund Sandbox Account</Link>
+        <div className={styles.headingActions}>
+          <PaydayRunAction />
+          <Link className={styles.primary} href="/admin/users?verification=verified">Fund Sandbox Account</Link>
+        </div>
       </header> : <AdminHeading title="Users" breadcrumbs={<span aria-current="page">Manage Users</span>} />}
       <MetricCards metrics={metrics} />
       <div className={`${styles.surface} ${overviewScreen ? styles.twoPanels : ""}`}>
