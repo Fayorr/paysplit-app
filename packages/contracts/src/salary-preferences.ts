@@ -9,6 +9,8 @@ export type SalaryPreferencesInput = z.infer<typeof salaryPreferencesInputSchema
 export type ExpectedPayday = SalaryPreferencesInput & {
   nextDate: string;
   currentMonthPaydayReached: boolean;
+  /** True once a confirmed salary payment arrived this month (Lagos). The expected date alone never counts. */
+  currentMonthSalaryReceived?: boolean;
 };
 
 export type SalaryPreferences = { expectedPayday: ExpectedPayday | null };

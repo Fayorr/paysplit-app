@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Account } from "./auth.js";
 import type { Beneficiary } from "./beneficiaries.js";
 import type { IdentityVerificationProgress } from "./identity-verification.js";
-import type { SandboxAccount, SandboxLedger } from "./monnify-sandbox.js";
+import type { SandboxAccount, SandboxLedger, SandboxSplitResult } from "./monnify-sandbox.js";
 import type { SplitRule } from "./split-rules.js";
 import type { Wallet } from "./wallets.js";
 
@@ -53,26 +53,66 @@ export type AdminUserDetails = {
   sandbox: SandboxLedger | null;
 };
 
-export type PaydayRunStatus = "split" | "funded" | "skipped" | "failed";
-export type PaydayRunReason =
-  | "no_sandbox_account" | "no_payday" | "no_salary" | "before_payday" | "kyc_incomplete" | "already_processed"
-  | "no_active_rules" | "no_fundable_rules" | "balance_limit" | "split_failed" | "error";
+/**
+ * Payday never moves money (PRD FR-08, §9.1). The check reports, per customer, whether this month's
+ * confirmed salary has arrived, is still awaited, or the payday has not been reached.
+ */
+export type PaydayRunStatus = "received" | "awaited" | "not_due" | "skipped" | "failed";
+export type PaydayRunReason = "no_sandbox_account" | "no_payday" | "kyc_incomplete" | "error";
 
 export type PaydayRunResult = {
   userId: string;
   email: string;
   period: string | null;
+  expectedOn: string | null;
+  nextExpectedOn: string | null;
   status: PaydayRunStatus;
   reason: PaydayRunReason | null;
-  depositId: string | null;
-  amountMinor: number | null;
+  receivedMinor: number;
 };
 
 export type PaydayRunSummary = {
   ranAt: string;
-  funded: number;
-  split: number;
+  received: number;
+  awaited: number;
+  notDue: number;
   skipped: number;
   failed: number;
+  transfersChecked: number;
   results: PaydayRunResult[];
 };
+
+export type AdminPayIn = {
+  depositId: string;
+  userId: string;
+  adminId: string;
+  amountMinor: number;
+  providerReference: string;
+  status: "confirmed" | "split" | "no_split" | "failed";
+  result: SandboxSplitResult | null;
+  detail: string | null;
+  createdAt: string;
+};
+
+export type AdminPayInResult = SandboxLedger & {
+  payIn: {
+    depositId: string;
+    providerReference: string;
+    amountMinor: number;
+    status: AdminPayIn["status"];
+    adminId: string;
+    createdAt: string;
+    split: { status: "split" | "no_active_rules" | "no_fundable_rules" | "failed"; result: SandboxSplitResult | null; detail: string | null };
+  };
+};
+
+export type AuditEntry = {
+  id: number;
+  actorId: string | null;
+  userId: string | null;
+  action: string;
+  targetId: string | null;
+  detail: Record<string, unknown>;
+  createdAt: string;
+};
+

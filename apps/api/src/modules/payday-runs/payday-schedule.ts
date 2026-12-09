@@ -33,8 +33,13 @@ export function duePaydayPeriod(dayOfMonth: number, now: Date) {
 
 /** A deterministic RFC 4122 version 5 UUID, so retries post the same ledger entry instead of a second deposit. */
 export function paydayDepositId(userId: string, period: string) {
+  return deterministicUuid(`payday:${userId}:${period}`);
+}
+
+/** RFC 4122 version 5 UUID of a name in PaySplit's fixed namespace. */
+export function deterministicUuid(name: string) {
   const namespace = Buffer.from(paydayNamespace.replaceAll("-", ""), "hex");
-  const hash = createHash("sha1").update(namespace).update(`payday:${userId}:${period}`).digest();
+  const hash = createHash("sha1").update(namespace).update(name).digest();
   hash[6] = (hash[6]! & 0x0f) | 0x50;
   hash[8] = (hash[8]! & 0x3f) | 0x80;
   const hex = hash.subarray(0, 16).toString("hex");

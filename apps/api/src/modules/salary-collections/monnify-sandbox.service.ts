@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getMonnifySandboxTransaction, monnifySandboxCredentials, transactionReferenceSchema } from "../../integrations/monnify/sandbox.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
+import { creditConfirmedSalary } from "../salary-intake/salary-intake.service.js";
 
 const notificationSchema = z.object({ eventType: z.string().min(1), eventData: z.unknown().optional() });
 const collectionSchema = z.object({ transactionReference: transactionReferenceSchema });
@@ -68,4 +69,15 @@ export async function recordMonnifySandboxCollection(raw: Buffer, signature?: st
     ignoreDuplicates: true,
   });
   if (error) throw new ApiError(503, "Could not record the confirmed Monnify sandbox payment.");
+  if (receipt.kind !== "reserved_account") return;
+
+  // A confirmed payment into a customer's reserved account is salary: credit it and start the split.
+  const { data: account, error: accountError } = await createSupabaseServiceClient().from("monnify_sandbox_accounts")
+    .select("user_id").eq("account_reference", receipt.account_reference).maybeSingle();
+  if (accountError) throw new ApiError(503, "Could not match the Monnify payment to a customer.");
+  if (!account) return;
+  await creditConfirmedSalary({
+    userId: account.user_id, providerReference: receipt.transaction_reference,
+    amountMinor: receipt.amount_paid_minor, source: "monnify",
+  });
 }
