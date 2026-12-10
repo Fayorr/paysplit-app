@@ -659,8 +659,8 @@ const paths: Record<string, Record<string, Operation>> = {
   "/admin/users/{id}/sandbox/deposits": op("post", {
     tags: ["Admin"], summary: "Test pay-in: credit a confirmed salary and run the automatic split", security: customer,
     description: "Goes through the same confirmed-salary intake as a Monnify webhook. The client-generated `id` makes it idempotent. " +
-      "The first salary in a pay cycle (Lagos calendar month) is split automatically over the active rules; later ones stay in the salary " +
-      "account (`cycle_already_split`) until the customer uses Run Now.",
+      "Each admin Pay Salary is its own pay cycle, so the customer's active rules split it straight away. " +
+      "A Monnify employer payment is split automatically once per Lagos calendar month (`cycle_already_split` otherwise).",
     parameters: [idParam("Customer id")], requestBody: body(input(sandboxDepositSchema)),
     responses: { 200: json(ref("AdminPayInResult")), ...adminErrors, 409: error("KYC incomplete (`SANDBOX_KYC_REQUIRED`) or no collection account.") },
   }, "Admin"),

@@ -31,9 +31,10 @@ const creditErrors: Record<string, { status: number; message: string }> = {
 };
 
 /**
- * Runs the customer's active rules over this confirmed deposit only (FR-18). A pay cycle (Lagos month)
- * gets one automatic split: a second payment in the same month stays in the salary account, where the
- * customer can split it with Run Now. Older unsplit deposits are never swept in automatically.
+ * Runs the customer's active rules over this confirmed deposit only (FR-18). A Monnify pay cycle (Lagos
+ * month) gets one automatic split: a second employer payment in the same month stays in the salary
+ * account, where the customer can split it with Run Now. Each admin Pay Salary is its own pay cycle, so
+ * it always splits straight away. Older unsplit deposits are never swept in automatically.
  */
 export async function runAutomaticSplit(userId: string, depositId: string): Promise<ConfirmedSalary["split"]> {
   const client = createSupabaseServiceClient();
