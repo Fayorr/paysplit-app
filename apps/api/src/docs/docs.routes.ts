@@ -9,13 +9,14 @@ const require = createRequire(import.meta.url);
 const swaggerUiDir = path.dirname(require.resolve("swagger-ui-dist/package.json"));
 
 const page = `<!doctype html>
-<html lang="en">
+<html lang="en" class="dark-mode">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PaySplit API reference</title>
   <link rel="stylesheet" href="/docs/assets/swagger-ui.css">
-  <style>body { margin: 0; } .swagger-ui .topbar { display: none; }</style>
+  <meta name="color-scheme" content="dark">
+  <style>html, body { margin: 0; background: #1b1b1b; } .swagger-ui .topbar { display: none; }</style>
 </head>
 <body>
   <div id="swagger-ui"></div>
@@ -32,6 +33,7 @@ const init = `window.ui = SwaggerUIBundle({
   docExpansion: "list",
   tryItOutEnabled: false,
   withCredentials: true,
+  syntaxHighlight: { activated: true, theme: "monokai" },
 });`;
 
 export const docsRouter = Router();
