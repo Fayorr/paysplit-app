@@ -193,14 +193,15 @@ async function retryUnfundedTransfers() {
   if (error || !data.length) return 0;
   const unfunded = data.filter((transfer) => isInsufficientBalance(transfer.last_error));
   if (!unfunded.length) return 0;
+  // Null means the balance does not gate sending (mock-success mode) or could not be read.
   let available = await availablePayoutBalanceMinor();
-  if (available === null) return 0;
+  if (available === null && process.env.FLUTTERWAVE_SANDBOX_OUTCOME?.trim() !== "success") return 0;
   let retried = 0;
   for (const transfer of unfunded) {
-    if (available < Number(transfer.amount_minor)) continue;
+    if (available !== null && available < Number(transfer.amount_minor)) continue;
     try {
       await retryFailed(client, transfer, null);
-      available -= Number(transfer.amount_minor);
+      if (available !== null) available -= Number(transfer.amount_minor);
       retried += 1;
     } catch (caught) {
       if (!(caught instanceof ApiError)) console.error("Automatic payout retry failed", { transferId: transfer.id, error: String(caught) });
