@@ -1,12 +1,14 @@
 import type { BeneficiaryTransfer, TransferStatus } from "@paysplit/contracts/monnify-sandbox";
 
 import {
-  findTransfer, flutterwaveKey, providerReference, sendTransfer, type ProviderTransferOutcome,
+  availablePayoutBalanceMinor, findTransfer, flutterwaveKey, isInsufficientBalance, providerReference, sendTransfer,
+  type ProviderTransferOutcome,
 } from "../../integrations/flutterwave/transfers.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
 import { recordAudit } from "../audit/audit.service.js";
 import { notifyTransferOutcome } from "../notifications/notification.service.js";
+import { formatMinor } from "../statements/money.js";
 
 type Client = ReturnType<typeof createSupabaseServiceClient>;
 type TransferRow = {
@@ -107,6 +109,24 @@ async function sendAttempt(client: Client, transfer: TransferRow, attempt: Attem
   await applyOutcome(client, transfer, attempt, outcome);
 }
 
+export function waitingForFundsMessage(availableMinor: number, amountMinor: number) {
+  return `Waiting for funds: the Flutterwave payout balance is ${formatMinor(availableMinor)}, below this ${formatMinor(amountMinor)} transfer. `
+    + "It is sent automatically once the balance is topped up.";
+}
+
+/**
+ * Checks the payout balance before money is asked to move, so an empty sandbox wallet holds the transfer
+ * instead of burning an attempt on a certain failure. Returns the reason to wait, or null to send.
+ */
+async function waitForFunds(amountMinor: number) {
+  const available = await availablePayoutBalanceMinor();
+  return available !== null && available < amountMinor ? waitingForFundsMessage(available, amountMinor) : null;
+}
+
+async function holdForFunds(client: Client, transfer: TransferRow, reason: string) {
+  if (transfer.last_error !== reason) await updateTransfer(client, transfer.id, { last_error: reason });
+}
+
 /** Opens a new attempt. The (transfer, attempt) primary key makes concurrent callers race safely. */
 async function openAttempt(client: Client, transfer: TransferRow, status: "processing" | "retrying") {
   const number = transfer.attempts + 1;
@@ -134,6 +154,8 @@ export async function processTransfer(transferId: string) {
 
   const attempt = await latestAttempt(client, transfer.id);
   if (!attempt) {
+    const waiting = await waitForFunds(Number(transfer.amount_minor));
+    if (waiting) return holdForFunds(client, transfer, waiting);
     const opened = await openAttempt(client, transfer, "processing");
     if (opened) await sendAttempt(client, { ...transfer, attempts: opened.attempt, status: "processing" }, opened);
     return;
@@ -143,6 +165,8 @@ export async function processTransfer(transferId: string) {
   const found = await findTransfer(attempt.reference);
   if (found === null) {
     // Flutterwave has no record of this reference, so resending the same reference cannot pay twice.
+    const waiting = await waitForFunds(Number(transfer.amount_minor));
+    if (waiting) return holdForFunds(client, transfer, waiting);
     await sendAttempt(client, transfer, attempt);
   } else {
     await applyOutcome(client, transfer, attempt, found);
@@ -158,6 +182,34 @@ export async function processUserTransfers(userId: string) {
   }
 }
 
+/**
+ * Transfers Flutterwave failed only for lack of payout balance are retried by themselves once the
+ * balance covers them, so topping up the sandbox wallet is enough to deliver them.
+ */
+async function retryUnfundedTransfers() {
+  const client = createSupabaseServiceClient();
+  const { data, error } = await client.from("beneficiary_transfers").select(transferColumns)
+    .eq("status", "failed").lt("attempts", maxAttempts).order("updated_at").limit(20).returns<TransferRow[]>();
+  if (error || !data.length) return 0;
+  const unfunded = data.filter((transfer) => isInsufficientBalance(transfer.last_error));
+  if (!unfunded.length) return 0;
+  // Null means the balance does not gate sending (mock-success mode) or could not be read.
+  let available = await availablePayoutBalanceMinor();
+  if (available === null && process.env.FLUTTERWAVE_SANDBOX_OUTCOME?.trim() !== "success") return 0;
+  let retried = 0;
+  for (const transfer of unfunded) {
+    if (available !== null && available < Number(transfer.amount_minor)) continue;
+    try {
+      await retryFailed(client, transfer, null);
+      if (available !== null) available -= Number(transfer.amount_minor);
+      retried += 1;
+    } catch (caught) {
+      if (!(caught instanceof ApiError)) console.error("Automatic payout retry failed", { transferId: transfer.id, error: String(caught) });
+    }
+  }
+  return retried;
+}
+
 /** Reconciles every open transfer. Called by the scheduler and the in-process timer. */
 export async function reconcileOpenTransfers() {
   const { data, error } = await createSupabaseServiceClient().from("beneficiary_transfers").select("id")
@@ -166,7 +218,11 @@ export async function reconcileOpenTransfers() {
   for (const { id } of data) {
     await processTransfer(id).catch((caught) => console.error("Payout reconciliation failed", { transferId: id, error: String(caught) }));
   }
-  return { checked: data.length };
+  const retried = await retryUnfundedTransfers().catch((caught) => {
+    console.error("Automatic payout retries failed", { error: String(caught) });
+    return 0;
+  });
+  return { checked: data.length, retried };
 }
 
 export async function listTransfers(userId: string) {
@@ -196,25 +252,37 @@ export async function retryTransfer(userId: string, id: string, actorId: string)
   if (!transfer) throw new ApiError(404, "That transfer was not found.");
   if (transfer.status !== "failed") throw new ApiError(409, "Only a failed transfer can be retried.", "TRANSFER_NOT_FAILED");
   if (transfer.attempts >= maxAttempts) throw new ApiError(409, "This transfer has reached its retry limit. Return it to your salary account.");
+  await retryFailed(client, transfer, actorId);
+  return getTransfer(userId, id);
+}
 
+/** Sends a new attempt for a failed transfer, once the provider confirms the last one failed. */
+async function retryFailed(client: Client, transfer: TransferRow, actorId: string | null) {
+  const id = transfer.id;
   // The last attempt must be confirmed failed at the provider before a new reference is used.
   const attempt = await latestAttempt(client, id);
   if (attempt) {
     const found = await findTransfer(attempt.reference);
     if (found?.kind === "successful") {
       await applyOutcome(client, { ...transfer, status: "processing" }, attempt, found);
-      return getTransfer(userId, id);
+      return;
     }
     if (found === null || found.kind === "uncertain" || found.kind === "processing") {
       throw new ApiError(409, "The last attempt has not been confirmed as failed yet. Try again shortly.", "TRANSFER_UNCONFIRMED");
     }
   }
 
+  const available = await availablePayoutBalanceMinor();
+  if (available !== null && available < Number(transfer.amount_minor)) {
+    throw new ApiError(409, `The Flutterwave payout balance is ${formatMinor(available)}, below this ${formatMinor(Number(transfer.amount_minor))} transfer. `
+      + "This transfer is retried automatically once the balance is topped up.", "PAYOUT_BALANCE_LOW");
+  }
+
   const opened = await openAttempt(client, transfer, "retrying");
   if (!opened) throw new ApiError(409, "A retry is already in progress.");
-  await recordAudit({ actorId, userId, action: "payout.retry", targetId: id, detail: { attempt: opened.attempt, reference: opened.reference } });
+  await recordAudit({ actorId, userId: transfer.user_id, action: actorId ? "payout.retry" : "payout.auto_retry", targetId: id,
+    detail: { attempt: opened.attempt, reference: opened.reference } });
   await sendAttempt(client, { ...transfer, attempts: opened.attempt, status: "retrying" }, opened);
-  return getTransfer(userId, id);
 }
 
 export async function returnTransferToSalary(userId: string, id: string, actorId: string) {
