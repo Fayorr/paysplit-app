@@ -12,11 +12,11 @@ import styles from "./split-rules.module.css";
 const columns = ["Rule Name", "Destination", "Method", "Date Created", "Monthly Allocation", "Priority", "Status", "Action"];
 
 /**
- * Holds space for the page actions (Sandbox disbursements, Run Now, Preview split, Add New Rule), which depend on
+ * Holds space for the page actions (Run Now, Preview split, Add New Rule), which depend on
  * the loaded rules. On phones they wrap onto two rows, so leaving them out would push the page down on load.
  */
 export function TitleActionsSkeleton() {
-  return <>{[197, 92, 120, 150].map((width) => <Skeleton key={width} width={width} height={44} radius={12} />)}</>;
+  return <>{[92, 120, 150].map((width) => <Skeleton key={width} width={width} height={44} radius={12} />)}</>;
 }
 
 /** The "All Salary Rules" section while the rules load. */

@@ -18,7 +18,7 @@ const splitMessage: Record<AdminPayInResult["payIn"]["split"]["status"], string>
   split: "Active rules ran automatically.",
   no_active_rules: "No active rules, so the salary stays in the salary account.",
   no_fundable_rules: "No active rule could be funded, so the salary stays in the salary account.",
-  cycle_already_split: "This month’s salary was already split, so this payment stays in the salary account. The customer can split it with Run Now.",
+  cycle_already_split: "This pay cycle was already split, so this payment stays in the salary account. The customer can split it with Run Now.",
   failed: "The automatic split could not be confirmed.",
 };
 
@@ -97,7 +97,7 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
         setAmount("");
         setReview(null);
         setPayIn(result.payIn);
-        update(result, `${formatNaira(review)} test pay-in confirmed. ${splitMessage[result.payIn.split.status]}`);
+        update(result, `${formatNaira(review)} salary paid. ${splitMessage[result.payIn.split.status]}`);
       }
     } catch (failure) {
       setError(failure instanceof ApiRequestError ? failure.message : "Could not confirm the sandbox change. Try again.");
@@ -108,7 +108,7 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
   }
 
   return (
-    <FormDialog dialog={dialog} title="Fund sandbox account" description={`Sandbox salary account for ${recipientName}.`}
+    <FormDialog dialog={dialog} title="Pay Salary" description={`Pay a sandbox salary to ${recipientName}.`}
       busy={busy} onClose={onClose}>
       {state.status === "loading" && <p className={styles.dialogBody} role="status">Loading sandbox account…</p>}
       {state.status === "error" && <p className={styles.dialogBody} role="alert">{state.message}</p>}
@@ -124,7 +124,7 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
               {review === null ? <label>Amount (₦)
                 <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal"
                   maxLength={18} placeholder="0.00" required disabled={busy} />
-              </label> : <p>Send a test salary pay-in of <strong>{formatNaira(review)}</strong> to <strong>{recipient.email}</strong>. It is confirmed through the same salary intake as an employer payment, then the customer’s active split rules run automatically.</p>}
+              </label> : <p>Pay a salary of <strong>{formatNaira(review)}</strong> to <strong>{recipient.email}</strong>. It is confirmed through the same salary intake as an employer payment, then the customer’s active split rules run straight away.</p>}
               {previousMovement && review === null && (
                 <small>Last simulated deposit {formatNaira(previousMovement.amountMinor)}</small>
               )}
@@ -158,7 +158,7 @@ export function SandboxFundingDialog({ recipient, isOwnAccount, onClose, onUpdat
               setError("");
             }}>Edit amount</button>}
             <button className={styles.primary} type="submit" disabled={busy}>
-              {busy ? "Saving…" : !ledger ? "Create sandbox account" : review === null ? "Review deposit" : "Confirm test pay-in"}
+              {busy ? "Saving…" : !ledger ? "Create sandbox account" : review === null ? "Review payment" : "Pay Salary"}
             </button>
           </FormDialogActions>
         </form>
