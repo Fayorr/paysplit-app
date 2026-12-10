@@ -14,7 +14,6 @@ import {
   AdminHeading, AdminPanel, AdminSearch, AdminTable, MetricCards, Pagination, SalaryReceiptTable, Status, UserIdentity, UserLink,
   VerificationStatus, adminDate, countryName, ordinal, pageSize,
 } from "./admin-tables";
-import { AdminActivity } from "./admin-activity";
 import { AdminOverviewSkeleton } from "./admin-skeletons";
 import { PaydayRunAction } from "./payday-run-action";
 import { useAdminResource } from "./use-admin-resource";
@@ -56,7 +55,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
   const [receiptSearch, setReceiptSearch] = useState("");
   const [filter, setFilter] = useState<typeof userFilters[number]>(initialFilter);
   const [userPage, setUserPage] = useState(1);
-  const [receiptPage, setReceiptPage] = useState(1);
+  const [showAllReceipts, setShowAllReceipts] = useState(false);
   const overviewScreen = mode === "overview";
 
   if (state.status === "error") return <main className={styles.main}>
@@ -76,23 +75,27 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
       (user ? matchesUser(user, receiptSearch) : false);
   });
   const currentUserPage = Math.min(userPage, Math.max(1, Math.ceil(people.length / pageSize)));
-  const currentReceiptPage = Math.min(receiptPage, Math.max(1, Math.ceil(payments.length / receiptLimit)));
   const visibleUsers = overviewScreen ? people.slice(0, peopleLimit)
     : people.slice((currentUserPage - 1) * pageSize, currentUserPage * pageSize);
-  const visibleReceipts = payments.slice((currentReceiptPage - 1) * receiptLimit, currentReceiptPage * receiptLimit);
+  const visibleReceipts = showAllReceipts ? payments : payments.slice(0, receiptLimit);
+  const paidEmployees = new Set(receipts.map((receipt) => receipt.userId).filter(Boolean)).size;
   const metrics = [
-    { label: "Total Users", value: users.length, caption: "Registered accounts", href: "/admin/users" },
-    { label: "Verified Users", value: verified, caption: `${users.length ? Math.round(100 * verified / users.length) : 0}% sandbox verification rate`, href: "/admin/users?verification=verified" },
-    { label: "Pending Verification", value: users.length - verified, caption: "Identity verification incomplete", href: "/admin/users?verification=unverified" },
-    ...(overviewScreen ? [{ label: "Total Salary Paid", value: formatNaira(confirmedSalaryMinor), caption: "Monnify receipts + admin test pay-ins", href: "#salary-activity" }] : []),
+    { label: "Total Users", value: users.length, caption: "Enrolled Employees", href: "/admin/users", cue: overviewScreen ? "Browse/view all" : undefined },
+    { label: "Verified Users", value: verified, caption: `${users.length ? Math.round(100 * verified / users.length) : 0}% verification rate`, href: "/admin/users?verification=verified" },
+    { label: "Pending Verification", value: users.length - verified, caption: "Pending compliance ID review", href: "/admin/users?verification=unverified" },
+    ...(overviewScreen ? [{ label: "Total Salary Paid", value: formatNaira(confirmedSalaryMinor), caption: `disbursed to ${paidEmployees} ${paidEmployees === 1 ? "employee" : "employees"}`, href: "#salary-activity" }] : []),
   ];
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Africa/Lagos" }).format(new Date()));
+  const todayParts = new Intl.DateTimeFormat("en-GB", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "Africa/Lagos" })
+    .formatToParts(new Date());
+  const part = (type: Intl.DateTimeFormatPartTypes) => todayParts.find((item) => item.type === type)?.value ?? "";
+  const today = { weekday: part("weekday"), month: part("month"), day: Number(part("day")), year: part("year") };
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
     <main className={styles.main}>
       {overviewScreen ? <header className={`${styles.heading} ${styles.greeting}`}>
-        <div><h1>{greeting}, {account.firstName || "Admin"}!</h1><p>{adminDate(new Date().toISOString())}</p></div>
+        <div><h1>{greeting}, {account.firstName || "Admin"}!</h1><p><strong>{today.weekday},</strong> {today.month} {ordinal(today.day)}, {today.year}</p></div>
         <div className={styles.headingActions}>
           <PaydayRunAction />
           <Link className={styles.primary} href="/admin/users?verification=verified">Fund Sandbox Account</Link>
@@ -134,18 +137,16 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
               ],
             }))} />
         </AdminPanel>
-        {overviewScreen && <AdminPanel title="Recent Salary Payments" id="salary-activity"
-          actions={<AdminSearch label="Search salary receipts" value={receiptSearch} onChange={(value) => { setReceiptSearch(value); setReceiptPage(1); }} />}
+        {overviewScreen && <AdminPanel title="Recent Salary payment" id="salary-activity"
+          actions={<AdminSearch label="Search salary receipts" value={receiptSearch} onChange={(value) => setReceiptSearch} />}
           footer={<><span>Showing {visibleReceipts.length} of {payments.length} payments</span>
-            {payments.length > receiptLimit && <nav className={styles.pagination} aria-label="Salary receipt pages">
-              <button type="button" disabled={currentReceiptPage === 1} onClick={() => setReceiptPage(currentReceiptPage - 1)}>Previous</button>
-              <button type="button" disabled={currentReceiptPage * receiptLimit >= payments.length}
-                onClick={() => setReceiptPage(currentReceiptPage + 1)}>Next</button>
-            </nav>}</>}>
+            {payments.length > receiptLimit && <button type="button" className={styles.footerLink} aria-expanded={showAllReceipts}
+              onClick={() => setShowAllReceipts(!showAllReceipts)}>
+              {showAllReceipts ? "Show Recent Only" : "View Full Ledger"} <span aria-hidden="true">›</span>
+            </button>}</>}>
           <SalaryReceiptTable receipts={visibleReceipts} users={users} />
         </AdminPanel>}
       </div>
-      {overviewScreen && <AdminActivity users={users} revision={fundingRevision} />}
     </main>
   );
 }

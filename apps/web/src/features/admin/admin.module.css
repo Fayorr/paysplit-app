@@ -134,7 +134,11 @@
   letter-spacing: -.025em;
   line-height: 1.25;
 }
-.metricCaption { margin-top: 3px; color: #555653; font-size: 14px; }
+.metricCaption { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; color: #555653; font-size: 14px; }
+.metricCue { color: #0868a4; white-space: nowrap; }
+.metric:hover .metricCue { text-decoration: underline; }
+.footerLink { padding: 0; border: 0; background: none; color: #0868a4; font: inherit; cursor: pointer; }
+.footerLink:hover { text-decoration: underline; }
 
 .surface {
   min-width: 0;
