@@ -11,6 +11,7 @@ One language across the stack means one set of types for every request and respo
 - The Figma is a set of pages (dashboard, split-rule builder, transactions, analytics, settings, admin). The App Router's file-based routes and nested layouts map straight onto that.
 - Its `rewrites` let the browser call `/api/*` on the web origin while Next.js forwards to the API. Session cookies stay first-party and HTTP-only, and the API never needs to open CORS to browsers.
 - I kept the styling in plain CSS with design tokens instead of a component kit, so the result could match the Figma closely, including the mobile layouts under 650px.
+- Pages render their full layout straight away and fetch data in the browser, with skeleton placeholders sized like the content they stand in for (`loading.tsx` covers the dynamic detail routes). The dashboard and Manage Users are prerendered statically, so their shell is in the HTML and links to them are prefetched. This replaced full-page "Loading…" screens and needed no extra data library.
 
 *Considered:* Vite + React Router. It's lighter, but I'd have had to build the proxy and deployment glue myself.
 
@@ -22,7 +23,7 @@ One language across the stack means one set of types for every request and respo
 *Considered:* NestJS, which has too much ceremony for a one-week build, and Next.js route handlers, which run as serverless functions with no timers. Keeping the money code on a separate host also makes the trust boundary clearer.
 
 ### Zod 4
-One schema gives runtime validation (strict, so unknown keys are rejected), TypeScript types and JSON Schema. The OpenAPI spec at `/docs` is generated from these same schemas, so the docs can't drift from what the API accepts.
+One schema gives runtime validation (strict, so unknown keys are rejected), TypeScript types and JSON Schema. The OpenAPI spec is generated from these same schemas, so the docs can't drift from what the API accepts.
 
 ### pnpm workspaces
 Fast, disk-efficient and strict about undeclared dependencies. Workspaces let the web app and API share `@paysplit/contracts` without publishing a package.
@@ -42,8 +43,8 @@ Fast, disk-efficient and strict about undeclared dependencies. Workspaces let th
 | Need | Choice | Why this one |
 |---|---|---|
 | Dedicated collection account per user | **Monnify** sandbox | Reserved (virtual) accounts are a first-class Monnify product with a free sandbox, a bank simulator for deposits, and a transaction-lookup API. Every webhook is HMAC-verified and then re-confirmed with that lookup before any money is credited. |
-| Sending money to beneficiaries | **Flutterwave** test mode | I tried the suggested options first. Paystack test mode refuses third-party transfers for starter businesses, and the Monnify disbursement wallet isn't enabled on a new sandbox. Flutterwave's test transfers work, support lookup by reference (needed to resolve uncertain outcomes safely), and cost nothing. |
-| Bank list and account-name lookup | **Paystack** test mode (Kora as an option) | Paystack's resolve endpoint is reliable in test mode and has a documented sample account. Kora is behind the same interface, so the provider can be switched with one variable. |
+| Sending money to beneficiaries | **Flutterwave** test mode | I tried the suggested options first. Paystack test mode refuses third-party transfers for starter businesses. Monnify disbursements are off by default on a sandbox (they need enabling and a review by Monnify) and then ask for an emailed OTP on every transfer, which an automatic split can't answer. Flutterwave's test transfers work, support lookup by reference (needed to resolve uncertain outcomes safely), and cost nothing. Because Flutterwave's sandbox can't resolve accounts verified through Paystack, the sandbox pays Flutterwave's documented test account by default while the transfer and receipt keep the beneficiary's own details (`FLUTTERWAVE_SANDBOX_DESTINATION=beneficiary` sends to the saved account instead). Open transfers are reconciled against Flutterwave every two minutes. |
+| Bank list and account-name lookup | **Paystack** test mode, **Kora** as fallback | Paystack is used only for lookup, not transfers. Its resolve endpoint is reliable in test mode and has a documented sample account. Kora sits behind the same interface: `BANK_LOOKUP_PROVIDER` picks one explicitly, and without it Kora is used when only a Kora test key is set. |
 | Nigerian KYC: BVN/NIN + liveness | **Prembly** (default), **Dojah** | Both have free sandboxes with documented test numbers and a liveness endpoint. Supporting two behind one adapter showed the KYC layer isn't tied to one vendor, and it's a fallback if one sandbox is down. |
 | International KYC + liveness | **Didit** | It's free in test mode and offers hosted ID verification, passive liveness and face match as one workflow. The server reads the decision directly, so the browser can't fake an approval. |
 | Transactional email | **Resend** (hosted), **Mailpit** (local) | Resend has a free tier and a simple HTTPS API with no SMTP setup. Mailpit ships with the local Supabase stack, so emails can be checked offline. Emails are queued in an outbox table once per event, so a retry never sends a duplicate. |
@@ -60,7 +61,7 @@ All adapters refuse live keys (for example, only `FLWSECK_TEST-` or `test_sk_` p
 
 ## Testing and tooling
 
-- **node:test + tsx.** Node's built-in test runner, run on TypeScript directly through tsx, with no Jest or Vitest configuration to maintain. The tests focus on the parts where a bug would cost money or trust: allocation rounding and ordering, payday dates in Lagos time, idempotency keys, transfer status mapping, signed lookups, webhook verification, the adapters' key checks, statement maths and CSV injection, the rate limiting, and a check that every route is in the OpenAPI spec.
+- **node:test + tsx.** Node's built-in test runner, run on TypeScript directly through tsx, with no Jest or Vitest configuration to maintain. The tests focus on the parts where a bug would cost money or trust: allocation rounding and ordering, payday dates in Lagos time, idempotency keys, transfer status mapping, signed lookups, webhook verification, the adapters' key checks, statement maths and CSV injection, the rate limiting, and a check that every route is in the OpenAPI spec, and that the committed spec is up to date.
 - **TypeScript strict mode** in every package, and `pnpm typecheck` across the monorepo.
-- **Swagger UI** (`swagger-ui-dist`) serves the API reference from the API itself, under a strict Content-Security-Policy with no CDN.
+- **Swagger UI** (`swagger-ui-dist`) serves the API reference at `/docs` (dark theme) from the API itself, under a strict Content-Security-Policy with no CDN. The same spec is committed as `docs/openapi.yaml` through `pnpm --filter @paysplit/api openapi:export`, and a test fails if the committed file falls out of date, so graders can read it without running the API.
 - **Figma** for the design source, **Git + GitHub** for version control, and **Claude Code** as a coding assistant for implementation and review.
