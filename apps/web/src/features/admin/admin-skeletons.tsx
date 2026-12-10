@@ -10,7 +10,7 @@ const overviewUserColumns = ["Employee", "Joined", "Verification", "Status", "Ac
 const allUserColumns = ["Employee", "Country", "Date Joined", "KYC Verification", "Salary Account", "Total Amount Paid",
   "Pay Date", "Salary Amount", "Action"];
 const userTabs = ["Transactions", "Split", "Wallets", "Beneficiary", "Profile & Verification"];
-const receiptColumns = ["Employee", "Pay ID", "Source", "Status", "Amount", "Action"];
+const receiptColumns = ["Employee", "Pay ID", "Status", "Amount", "Action"];
 
 
 function lagosGreeting() {
@@ -68,7 +68,7 @@ export function AdminOverviewSkeleton({ mode, firstName, actions }: {
       <AdminPanel title={overviewScreen ? "Recent Users" : "All Employees"} actions={<SkeletonSearch />} footer={<SkeletonFooter />}>
         <SkeletonTable columns={overviewScreen ? overviewUserColumns : allUserColumns} rows={overviewScreen ? 3 : 6} />
       </AdminPanel>
-      {overviewScreen && <AdminPanel title="Recent Salary Payments" actions={<SkeletonSearch />} footer={<SkeletonFooter />}>
+      {overviewScreen && <AdminPanel title="Recent Salary payment" actions={<SkeletonSearch />} footer={<SkeletonFooter />}>
         <SkeletonTable columns={receiptColumns} rows={3} />
       </AdminPanel>}
     </div>

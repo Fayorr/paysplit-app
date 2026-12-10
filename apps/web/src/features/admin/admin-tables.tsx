@@ -112,15 +112,18 @@ export function SalaryReceiptTable({ receipts, users }: { receipts: AdminSalaryR
   const [selected, setSelected] = useState<AdminSalaryReceipt | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const names = new Map(users.map((user) => [user.account.id, adminName(user.account)]));
+  const emails = new Map(users.map((user) => [user.account.id, user.account.email]));
   return <>
-    <AdminTable columns={["Employee", "Pay ID", "Source", "Status", "Amount", "Action"]} empty="No salary payments to show."
+    <AdminTable columns={["Employee", "Pay ID", "Status", "Amount", "Action"]} empty="No salary payments to show."
       rows={receipts.map((receipt) => ({
         id: receipt.reference,
         cells: [
-          names.get(receipt.userId ?? "") ?? "Unlinked account",
-          receipt.reference,
-          <Status tone={receipt.source === "monnify" ? "good" : "pending"}>{sourceLabel[receipt.source]}</Status>,
-          <Status tone="good">Confirmed</Status>,
+          <span className={styles.tableIdentity}>
+            <strong>{names.get(receipt.userId ?? "") ?? "Unlinked account"}</strong>
+            {emails.get(receipt.userId ?? "") && <small>{emails.get(receipt.userId ?? "")}</small>}
+          </span>,
+          <span title={`${sourceLabel[receipt.source]} · ${receipt.reference}`}>{receipt.reference}</span>,
+          <Status tone="good">Completed</Status>,
           <strong className={styles.credit}>{formatNaira(receipt.amountMinor)}</strong>,
           <button className={styles.rowIcon} type="button" onClick={() => setSelected(receipt)} aria-label={`View receipt ${receipt.reference}`}>
             <Image src="/auth/eye.svg" width={18} height={18} alt="" />
@@ -143,15 +146,19 @@ export function SalaryReceiptTable({ receipts, users }: { receipts: AdminSalaryR
   </>;
 }
 
-export function MetricCards({ metrics }: { metrics: { label: string; value: ReactNode; caption?: string; href?: string }[] }) {
+export function MetricCards({ metrics }: {
+  metrics: { label: string; value: ReactNode; caption?: string; href?: string; cue?: string }[];
+}) {
   return <div className={styles.metrics} data-count={metrics.length}>
-    {metrics.map(({ label, value, caption, href }) => {
+    {metrics.map(({ label, value, caption, href, cue }) => {
       const content = <>
         <span className={styles.metricLabel}>{label}
           {href && <Image src="/wallets/view.svg" width={14} height={14} alt="" />}
         </span>
         <strong>{value}</strong>
-        {caption && <span className={styles.metricCaption}>{caption}</span>}
+        {(caption || cue) && <span className={styles.metricCaption}>
+          {caption}{cue && <span className={styles.metricCue}>{cue}</span>}
+        </span>}
       </>;
       return href
         ? <Link className={styles.metric} key={label} href={href}>{content}</Link>
