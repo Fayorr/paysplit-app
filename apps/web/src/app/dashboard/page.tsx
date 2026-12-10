@@ -1,6 +1,7 @@
 import { Dashboard } from "@/features/dashboard/dashboard";
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ setup?: string | string[] }> }) {
-  const { setup } = await searchParams;
-  return <Dashboard key={setup === "1" ? "setup" : "overview"} startChecklist={setup === "1"} />;
+// Static on purpose: the dashboard shell and its skeletons are prerendered and stream data in on the client.
+// `?setup=1` (open the setup checklist) is read in the browser.
+export default function DashboardPage() {
+  return <Dashboard />;
 }

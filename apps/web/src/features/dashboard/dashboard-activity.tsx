@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
+import { LoadingStatus, Skeleton } from "@/components/skeleton";
 import { formatNaira } from "@/lib/money/naira";
 import { activityCategory, activityCategoryLabel, activityStatus, formatActivityDate } from "@/lib/sandbox-activity";
 import type { SandboxInsightsState } from "@/types/pages/monnify-sandbox";
@@ -35,6 +36,7 @@ export function RecentActivity({ state }: { state: SandboxInsightsState }) {
           ))}
         </div>
       </div>
+      {state.status === "loading" && <LoadingStatus label="Loading activity…" />}
       <div className={styles.tableBox}>
         <table aria-label="Recent activity">
           <thead><tr>{["Destination / Rule", "Category", "Date", "Status", "Amount"].map((name) => <th key={name}>{name}</th>)}</tr></thead>
@@ -48,9 +50,13 @@ export function RecentActivity({ state }: { state: SandboxInsightsState }) {
                 <td>{formatNaira(entry.amountMinor)}</td>
               </tr>
             ))}
-            {entries.length === 0 && <tr><td colSpan={5}>
-              {state.status === "loading" ? <p role="status">Loading activity…</p>
-                : state.status === "error" ? <p>Activity unavailable.</p>
+            {state.status === "loading" && [0, 1, 2].map((row) => (
+              <tr key={`skeleton-${row}`} className={styles.activityRow} aria-hidden="true">
+                {[120, 110, 110, 70, 64].map((width, cell) => <td key={cell}><Skeleton width={width} height={14} /></td>)}
+              </tr>
+            ))}
+            {entries.length === 0 && state.status !== "loading" && <tr><td colSpan={5}>
+              {state.status === "error" ? <p>Activity unavailable.</p>
                 : <><strong>{emptyActivity[filter]}</strong><p>Confirmed salary and split activity will appear here.</p></>}
             </td></tr>}
           </tbody>
@@ -74,7 +80,12 @@ export function WalletSummary({ wallets, loading, unavailable, create }: {
         <h2 id="dashboard-wallets">Wallets</h2>
         <Link href="/destinations" aria-label="View Wallets"><Image src="/dashboard/arrow.svg" width={24} height={24} alt="" /></Link>
       </div>
-      {wallets.length > 0 ? (
+      {loading ? (<>
+        <LoadingStatus label="Loading Wallets…" />
+        <ul className={styles.walletList} aria-hidden="true">
+          {[0, 1, 2].map((row) => <li key={row}><Skeleton block height={62} radius={14} /></li>)}
+        </ul>
+      </>) : wallets.length > 0 ? (
         <ul className={styles.walletList}>
           {wallets.slice(0, 3).map(({ id, name, category, accent, sandboxBalanceMinor }) => {
             const icon = category === "Travel" ? "travel" : category === "Emergency" ? "emergency" : "wallet";
@@ -93,7 +104,7 @@ export function WalletSummary({ wallets, loading, unavailable, create }: {
         </ul>
       ) : (
         <div className={styles.walletEmpty}>
-          {loading ? <p role="status">Loading Wallets…</p> : unavailable ? <p>Wallets unavailable.</p> : (
+          {unavailable ? <p>Wallets unavailable.</p> : (
             <>
               <strong>No Wallets yet</strong>
               <button className={styles.primary} type="button" onClick={create}>Create Wallet</button>

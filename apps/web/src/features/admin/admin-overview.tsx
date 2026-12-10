@@ -3,17 +3,19 @@
 import type { AdminUser } from "@paysplit/contracts/admin";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 import { getAdminOverview } from "@/lib/api/admin";
 import { formatNaira } from "@/lib/money/naira";
 
 import { adminName, useAdmin } from "./admin-shell";
 import {
-  AdminPanel, AdminSearch, AdminTable, Pagination, SalaryReceiptTable, Status, UserIdentity, UserLink,
+  AdminHeading, AdminPanel, AdminSearch, AdminTable, MetricCards, Pagination, SalaryReceiptTable, Status, UserIdentity, UserLink,
   VerificationStatus, adminDate, countryName, ordinal, pageSize,
 } from "./admin-tables";
 import { AdminActivity } from "./admin-activity";
+import { AdminOverviewSkeleton } from "./admin-skeletons";
 import { PaydayRunAction } from "./payday-run-action";
 import { useAdminResource } from "./use-admin-resource";
 import styles from "./admin.module.css";
@@ -21,35 +23,6 @@ import styles from "./admin.module.css";
 const peopleLimit = 7;
 const receiptLimit = 7;
 const userFilters = ["All", "Verified", "Unverified"] as const;
-
-export function MetricCards({ metrics }: { metrics: { label: string; value: ReactNode; caption?: string; href?: string }[] }) {
-  return <div className={styles.metrics} data-count={metrics.length}>
-    {metrics.map(({ label, value, caption, href }) => {
-      const content = <>
-        <span className={styles.metricLabel}>{label}
-          {href && <Image src="/wallets/view.svg" width={14} height={14} alt="" />}
-        </span>
-        <strong>{value}</strong>
-        {caption && <span className={styles.metricCaption}>{caption}</span>}
-      </>;
-      return href
-        ? <Link className={styles.metric} key={label} href={href}>{content}</Link>
-        : <div className={styles.metric} key={label}>{content}</div>;
-    })}
-  </div>;
-}
-
-export function AdminHeading({ title, breadcrumbs, action }: { title: string; breadcrumbs?: ReactNode; action?: ReactNode }) {
-  return <header className={styles.heading}>
-    <div>
-      <h1>{title}</h1>
-      {breadcrumbs && <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
-        <Link href="/admin">Dashboard</Link><span aria-hidden="true">/</span>{breadcrumbs}
-      </nav>}
-    </div>
-    {action}
-  </header>;
-}
 
 function matchesUser(user: AdminUser, search: string) {
   return `${adminName(user.account)} ${user.account.email} ${countryName(user.country)}`.toLowerCase()
@@ -67,6 +40,13 @@ export function SandboxFundingAction({ user }: { user: AdminUser }) {
   </button>;
 }
 
+/** Manage Users, filtered by `?verification=verified|unverified`. */
+export function AdminUsersPage() {
+  const verification = useSearchParams().get("verification");
+  const filter = verification === "verified" ? "Verified" : verification === "unverified" ? "Unverified" : "All";
+  return <AdminOverviewPage key={filter} mode="users" initialFilter={filter} />;
+}
+
 export function AdminOverviewPage({ mode, initialFilter = "All" }: {
   mode: "overview" | "users"; initialFilter?: typeof userFilters[number];
 }) {
@@ -79,10 +59,12 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
   const [receiptPage, setReceiptPage] = useState(1);
   const overviewScreen = mode === "overview";
 
-  if (state.status !== "ready") return <main className={styles.main}>
+  if (state.status === "error") return <main className={styles.main}>
     <AdminHeading title={overviewScreen ? "Overview" : "Users"} />
-    {state.status === "error" ? <p role="alert">{state.message}</p> : <p role="status">Loading admin dashboard…</p>}
+    <p role="alert">{state.message}</p>
   </main>;
+  if (state.status !== "ready") return <AdminOverviewSkeleton mode={mode} firstName={account.firstName}
+    actions={<><PaydayRunAction /><Link className={styles.primary} href="/admin/users?verification=verified">Fund Sandbox Account</Link></>} />;
 
   const { users, receipts, confirmedSalaryMinor } = state.data;
   const verified = users.filter((user) => user.verification === "complete").length;

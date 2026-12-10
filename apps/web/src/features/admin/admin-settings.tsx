@@ -8,7 +8,7 @@ import { useState, type FormEvent } from "react";
 import { saveAdminProfile } from "@/lib/api/admin";
 import { ApiRequestError } from "@/lib/api/client";
 
-import { AdminHeading } from "./admin-overview";
+import { AdminHeading } from "./admin-tables";
 import { AdminAvatar, adminName, signOutAdmin, useAdmin } from "./admin-shell";
 import { AdminPanel, adminDate } from "./admin-tables";
 import styles from "./admin.module.css";

@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { CustomerHeader } from "@/components/customer-header";
+import { LoadingStatus } from "@/components/skeleton";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
 import { ApiRequestError } from "@/lib/api/client";
 import { getSandboxOverview } from "@/lib/api/monnify-sandbox";
@@ -21,6 +22,7 @@ import { formatAllocation } from "@/lib/money/split-allocation";
 import type { MonthlySalaryState, SplitRuleReview, SplitRulesPageState } from "@/types/pages/split-rules";
 
 import { AllocationSummary } from "./allocation-summary";
+import { RulesSectionSkeleton, TitleActionsSkeleton } from "./split-rules-skeleton";
 import { RuleActivationDialog } from "./rule-activation-dialog";
 import { SandboxSplitDialog } from "./sandbox-split-dialog";
 import { SplitPreviewDialog } from "./split-preview-dialog";
@@ -72,6 +74,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
   }, [router]);
 
   const overview = page.status === "ready" ? page.overview : undefined;
+  const loading = page.status === "loading";
   const walletsById = new Map(overview?.wallets.map((wallet) => [wallet.id, wallet]));
   const beneficiariesById = new Map(overview?.beneficiaries.map((beneficiary) => [beneficiary.id, beneficiary]));
   const hasDestinations = walletsById.size > 0 || beneficiariesById.size > 0;
@@ -154,6 +157,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
             </nav>
           </div>
           <div className={styles.titleActions}>
+            {loading && <TitleActionsSkeleton />}
             {hasSandboxAccount && (
               <Link href="/dashboard/disbursements" className={`${styles.primary} ${styles.previewButton}`}>Sandbox disbursements</Link>
             )}
@@ -173,13 +177,14 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
         </div>
         <p className={styles.notice} role="status">{notice}</p>
         {statusError && !activation && <p className={styles.error} role="alert">{statusError}</p>}
-        {page.status === "loading" && <p className={styles.feedback} role="status">Loading split rules…</p>}
+        {loading && <LoadingStatus label="Loading split rules…" />}
         {page.status === "error" && <p className={styles.feedback} role="alert">{page.message}</p>}
         {overview && !validDestination && <p className={styles.feedback} role="alert">Destination not found.</p>}
-        {overview && (
+        {(overview || loading) && (
           <div className={styles.panel}>
-            <AllocationSummary result={baseline} hasActiveRules={hasActiveRules} monthlySalary={monthlySalary} />
-            <section className={styles.rules} aria-labelledby="rules-title">
+            <AllocationSummary result={baseline} hasActiveRules={hasActiveRules} monthlySalary={monthlySalary}
+              loading={loading || monthlySalary.status === "loading"} />
+            {loading ? <RulesSectionSkeleton /> : <section className={styles.rules} aria-labelledby="rules-title">
               <header className={styles.rulesHeader}>
                 <h2 id="rules-title">All Salary Rules</h2>
                 {savedRules.length > 0 && <div className={styles.titleActions}>
@@ -240,7 +245,7 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
                 </div>
               )}
               <p className={styles.rulesFoot}>Showing {rules.length} of {savedRules.length} saved rules</p>
-            </section>
+            </section>}
             <PaydayCard location="split-rules" />
           </div>
         )}

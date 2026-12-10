@@ -123,6 +123,8 @@
   --wallet-tint: #e7f4ff;
 }
 
+.card[data-skeleton] { --wallet-tint: #f2f5f8; }
+
 .card {
   display: flex;
   min-height: 260px;

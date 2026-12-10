@@ -12,7 +12,7 @@ import { getBeneficiaryRule } from "@/lib/api/split-rules";
 import type { BeneficiariesPageState, BeneficiaryDialogState } from "@/types/pages/beneficiaries";
 
 import { BeneficiaryDialog } from "./beneficiary-dialog";
-import { BeneficiaryCollection, BeneficiaryDetails } from "./beneficiary-views";
+import { BeneficiaryCollection, BeneficiaryDetails, BeneficiaryDetailsSkeleton } from "./beneficiary-views";
 import { RemoveBeneficiaryDialog } from "./remove-beneficiary-dialog";
 import styles from "./beneficiaries.module.css";
 
@@ -75,13 +75,13 @@ export function BeneficiariesWorkspace({ id }: { id?: string }) {
             {current && <><span aria-hidden="true">/</span><span aria-current="page">{current.name}</span></>}
           </nav>
         </header>
-        {page.status === "loading" && <p className={styles.feedback} role="status">Loading Beneficiaries…</p>}
+        {id && page.status === "loading" && <BeneficiaryDetailsSkeleton />}
         {page.status === "error" && <p className={styles.feedback} role="alert">{page.message}</p>}
         <p className={styles.notice} role="status">{notice}</p>
         {current && page.status === "ready" && <BeneficiaryDetails beneficiary={current} rule={page.rule}
           onEdit={() => openDialog("edit", current)} onRemove={() => openDialog("remove", current)} />}
-        {!id && page.status === "ready" &&
-          <BeneficiaryCollection beneficiaries={page.beneficiaries} onAdd={() => setDialog({ mode: "new" })}
+        {!id && page.status !== "error" &&
+          <BeneficiaryCollection beneficiaries={page.status === "ready" ? page.beneficiaries : null} onAdd={() => setDialog({ mode: "new" })}
             onEdit={(beneficiary) => openDialog("edit", beneficiary)} onRemove={(beneficiary) => openDialog("remove", beneficiary)} />}
         {(dialog?.mode === "new" || dialog?.mode === "edit") &&
           <BeneficiaryDialog beneficiary={dialog.mode === "edit" ? dialog.beneficiary : undefined}

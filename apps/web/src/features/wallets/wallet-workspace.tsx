@@ -13,7 +13,7 @@ import { getWallets } from "@/lib/api/wallets";
 import type { WalletPageState } from "@/types/pages/wallets";
 
 import { WalletDialog } from "./wallet-dialog";
-import { WalletCollection, WalletDetails } from "./wallet-views";
+import { WalletCollection, WalletDetails, WalletDetailsSkeleton } from "./wallet-views";
 import styles from "./wallets.module.css";
 
 export function WalletWorkspace({ walletId }: { walletId?: string }) {
@@ -85,10 +85,12 @@ export function WalletWorkspace({ walletId }: { walletId?: string }) {
           </nav>
         </div>
         <div className={styles.notice} role="status">{notice}</div>
-        {page.status === "loading" && <p role="status" className={styles.feedback}>Loading Wallets…</p>}
         {page.status === "error" && <p role="alert" className={styles.feedback}>{page.message}</p>}
+        {walletId && page.status === "loading" && <WalletDetailsSkeleton walletId={walletId} />}
         {currentWallet && page.status === "ready" && <WalletDetails wallet={currentWallet} rule={page.rule} edit={showDialog} />}
-        {!walletId && page.status === "ready" && <WalletCollection wallets={page.wallets} create={showDialog} />}
+        {!walletId && page.status !== "error" && (
+          <WalletCollection wallets={page.status === "ready" ? page.wallets : null} create={showDialog} />
+        )}
 
         {created && <SuccessDialog title="Wallet Created Successfully" message="Your wallet has been created successfully!"
           onClose={() => setCreated(false)} />}
