@@ -8,7 +8,7 @@ Built for the Talent Nation full-stack assessment. Every provider runs in sandbo
 |---|---|
 | **Web app** | https://paysplit-app-sand.vercel.app |
 | **API** | https://paysplit-api-72gq.onrender.com (health check at [`/health`](https://paysplit-api-72gq.onrender.com/health)) |
-| **API reference (Swagger UI)** | https://paysplit-api-72gq.onrender.com/docs (raw spec at [`/docs/openapi.json`](https://paysplit-api-72gq.onrender.com/docs/openapi.json)) |
+| **API reference (Swagger UI)** | https://paysplit-api-72gq.onrender.com/docs (raw spec at [`/docs/openapi.json`](https://paysplit-api-72gq.onrender.com/docs/openapi.json), and committed as [docs/openapi.yaml](docs/openapi.yaml)) |
 | **Tool-choice writeup** | [docs/tool-choices.md](docs/tool-choices.md) |
 | **Demo video** | _link to be added_ |
 
@@ -140,6 +140,7 @@ There's a full writeup with the alternatives I considered in **[docs/tool-choice
 The OpenAPI 3.1 spec lives at **`/docs`** (Swagger UI) and **`/docs/openapi.json`**. It covers all 72 operations: auth, profile, salary, KYC, wallets, beneficiaries, split rules, money, transfers, statements, notifications, the Monnify webhook, the `/internal/payday-runs` cron endpoint, and the admin routes.
 
 - Request bodies are generated from the same Zod schemas the controllers use (`apps/api/src/docs/openapi.ts`), so they can't drift.
+- A copy is committed as [`docs/openapi.yaml`](docs/openapi.yaml) for import into Postman, Insomnia or any Swagger editor. Regenerate it with `pnpm --filter @paysplit/api openapi:export`, and a test fails if it falls out of date.
 - `apps/api/test/openapi.test.ts` reads every `*.routes.ts` file and fails if a route is missing from the spec, or if the spec lists a route the app doesn't serve.
 - Because of the origin check, **Try it out** only works for `/health` and `/internal/payday-runs` from the docs page. The customer routes are meant to be called through the web app.
 

@@ -1,0 +1,6308 @@
+# Generated from apps/api/src/docs/openapi.ts. Run `pnpm --filter @paysplit/api openapi:export` after changing routes.
+openapi: 3.1.0
+info:
+  title: PaySplit API
+  version: 1.0.0
+  description: |-
+    PaySplit routes a confirmed salary into savings wallets and beneficiary transfers using the customer's split rules.
+
+    **Authentication.** Customer routes use the HTTP-only `paysplit-session` cookie from `POST /auth/sign-in`. The web app
+    reaches the API through its own `/api/*` rewrite, so in production the cookie belongs to the web origin.
+
+    **CSRF protection.** Every non-GET request on cookie routes must carry `Origin` equal to `WEB_ORIGIN`, so state-changing
+    calls only work from the PaySplit web app. From this page, *Try it out* works for `/health` and `/internal/payday-runs`.
+
+    **Money.** All amounts are integers in kobo (`…Minor`). Errors are `{ "error": string, "code"?: string }`.
+
+    **Sandbox.** Every provider runs in test mode: Monnify (collections), Flutterwave (payouts), Paystack/Kora (bank lookup),
+    Prembly/Dojah/Didit (KYC). No real money moves.
+servers:
+  - url: /
+    description: This API
+tags:
+  - name: Health
+  - name: Auth
+  - name: Profile
+  - name: Salary
+  - name: Identity verification
+  - name: Wallets
+  - name: Beneficiaries
+  - name: Split rules
+  - name: Money
+  - name: Transfers
+  - name: Statements
+  - name: Notifications
+  - name: Webhooks
+  - name: Internal
+  - name: Admin
+    description: Sandbox admin console. Only the verified account in `MONNIFY_SANDBOX_ADMIN_EMAIL`.
+paths:
+  /health:
+    get:
+      security: []
+      tags:
+        - Health
+      summary: Liveness check
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    const: ok
+                required:
+                  - status
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/sign-up:
+    post:
+      security: []
+      tags:
+        - Auth
+      summary: Create an account
+      description: Creates a Supabase Auth user and emails a six-digit confirmation code. Rate limited to 20/min per IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                firstName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+                confirmPassword:
+                  type: string
+                  maxLength: 72
+              required:
+                - email
+                - firstName
+                - lastName
+                - password
+                - confirmPassword
+      responses:
+        "202":
+          description: Account created; confirmation code sent.
+        "400":
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Origin is not the web app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/verify-email:
+    post:
+      security: []
+      tags:
+        - Auth
+      summary: Confirm the email with the six-digit code and start a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                code:
+                  type: string
+                  pattern: ^\d{6}$
+              required:
+                - email
+                - code
+      responses:
+        "200":
+          description: Verified; session cookies set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          description: Invalid or expired code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/resend-code:
+    post:
+      security: []
+      tags:
+        - Auth
+      summary: Resend the email confirmation code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+              required:
+                - email
+      responses:
+        "202":
+          description: Code re-sent if the account exists.
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/sign-in:
+    post:
+      security: []
+      tags:
+        - Auth
+      summary: Sign in with email and password
+      description: "`remember: true` keeps the session for 30 days; otherwise the cookie is session-scoped."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 72
+                remember:
+                  default: false
+                  type: boolean
+              required:
+                - email
+                - password
+      responses:
+        "200":
+          description: Signed in; session cookies set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          description: Wrong credentials or unconfirmed email.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/forgot-password:
+    post:
+      security: []
+      tags:
+        - Auth
+      summary: Email a password reset code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+              required:
+                - email
+      responses:
+        "202":
+          description: Reset code sent if the account exists.
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/reset-password:
+    post:
+      security: []
+      tags:
+        - Auth
+      summary: Set a new password with the reset code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                code:
+                  type: string
+                  pattern: ^\d{6}$
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+                confirmPassword:
+                  type: string
+                  maxLength: 72
+              required:
+                - email
+                - code
+                - password
+                - confirmPassword
+      responses:
+        "204":
+          description: Password changed.
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/session:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Auth
+      summary: Current signed-in account
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/sign-out:
+    post:
+      security: []
+      tags:
+        - Auth
+      summary: Sign out and clear the session cookies
+      responses:
+        "204":
+          description: Signed out.
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /profile:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Profile
+      summary: Account and profile basics
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileOverview"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Profile
+      summary: Save country of residence and phone number
+      description: "The country decides the KYC route: Nigeria uses BVN/NIN + liveness (Prembly or Dojah), other countries use Didit."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileBasics"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileBasics"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /salary-preferences:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Salary
+      summary: Expected payday
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalaryPreferences"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Salary
+      summary: Set the expected payday (day of month)
+      description: "An estimate used for reminders and the payday check. It never moves money: only a confirmed salary pay-in does."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dayOfMonth:
+                  type: integer
+                  minimum: 1
+                  maximum: 31
+              required:
+                - dayOfMonth
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalaryPreferences"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /salary-preferences/income:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Salary
+      summary: Employer and monthly salary
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalaryIncome"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Salary
+      summary: Save employer and monthly salary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalaryIncome"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalaryIncome"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /identity-verification/status:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Identity verification
+      summary: Overall KYC stage
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityVerificationProgress"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /identity-verification/sandbox:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Identity verification
+      summary: Nigerian KYC progress (BVN/NIN then liveness)
+      description: Only for profiles whose country is NG. The provider is chosen by `NIGERIA_IDENTITY_PROVIDER`.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NigeriaSandboxProgress"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Identity verification
+      summary: Submit a BVN, NIN or liveness check to the provider sandbox
+      description: Calls Prembly or Dojah in sandbox mode with the provider's documented test numbers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  properties:
+                    method:
+                      type: string
+                      const: bvn
+                    number:
+                      type: string
+                      enum:
+                        - "54651333604"
+                        - "22222222222"
+                  required:
+                    - method
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    method:
+                      type: string
+                      const: nin
+                    number:
+                      type: string
+                      enum:
+                        - "01234567890"
+                        - "70123456789"
+                  required:
+                    - method
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    method:
+                      type: string
+                      const: liveness
+                  required:
+                    - method
+                  additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NigeriaSandboxStepResult"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /identity-verification/international:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Identity verification
+      summary: International KYC status (Didit)
+      description: Reads the Didit session decision server-side.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternationalVerification"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Identity verification
+      summary: Start or resume a Didit hosted verification session
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternationalVerification"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /wallets:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Wallets
+      summary: List savings wallets
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Wallet"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Wallets
+      summary: Create a wallet
+      description: "The client generates the wallet `id`, which makes the call idempotent: repeating it returns 200 with the existing wallet."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                category:
+                  type: string
+                  enum:
+                    - Savings
+                    - Emergency
+                    - Rent
+                    - Bills
+                    - Education
+                    - Travel
+                    - Investment
+                    - Other
+                accent:
+                  default: Green
+                  type: string
+                  enum:
+                    - Green
+                    - Orange
+                    - Purple
+                    - Blue
+                description:
+                  anyOf:
+                    - type: string
+                      maxLength: 500
+                    - type: "null"
+                targetAmountMinor:
+                  default: null
+                  anyOf:
+                    - type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    - type: "null"
+                id:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - name
+                - category
+                - id
+              additionalProperties: false
+      responses:
+        "200":
+          description: Already existed (idempotent replay).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /wallets/{id}:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Wallets
+      summary: Get a wallet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Wallet id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Wallet not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Wallets
+      summary: Update a wallet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Wallet id
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                category:
+                  type: string
+                  enum:
+                    - Savings
+                    - Emergency
+                    - Rent
+                    - Bills
+                    - Education
+                    - Travel
+                    - Investment
+                    - Other
+                accent:
+                  default: Green
+                  type: string
+                  enum:
+                    - Green
+                    - Orange
+                    - Purple
+                    - Blue
+                description:
+                  anyOf:
+                    - type: string
+                      maxLength: 500
+                    - type: "null"
+                targetAmountMinor:
+                  default: null
+                  anyOf:
+                    - type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    - type: "null"
+              required:
+                - name
+                - category
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Wallet not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /beneficiaries:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Beneficiaries
+      summary: List beneficiaries
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Beneficiary"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Beneficiaries
+      summary: Save a beneficiary
+      description: "`bankAccount.confirmation` must be the token returned by `POST /beneficiaries/bank-lookup` for the same bank and account."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                category:
+                  type: string
+                  enum:
+                    - Family
+                    - Personal
+                    - Rent
+                    - Utilities
+                    - Education
+                    - Bills
+                    - Other
+                narration:
+                  type: string
+                  maxLength: 100
+                id:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                bankAccount:
+                  type: object
+                  properties:
+                    bankCode:
+                      type: string
+                      pattern: ^[0-9]{2,12}$
+                    accountNumber:
+                      type: string
+                      pattern: ^[0-9]{10}$
+                    confirmation:
+                      type: string
+                      minLength: 1
+                      maxLength: 2048
+                  required:
+                    - bankCode
+                    - accountNumber
+                    - confirmation
+                  additionalProperties: false
+              required:
+                - name
+                - category
+                - id
+                - bankAccount
+              additionalProperties: false
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Beneficiary"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /beneficiaries/banks:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Beneficiaries
+      summary: Nigerian banks supported by the lookup provider
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Bank"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /beneficiaries/bank-lookup:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Beneficiaries
+      summary: Resolve an account name (Paystack or Kora test mode)
+      description: "Sandbox sample: Paystack Test Bank `001`, account `1000000001`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bankCode:
+                  type: string
+                  pattern: ^[0-9]{2,12}$
+                accountNumber:
+                  type: string
+                  pattern: ^[0-9]{10}$
+              required:
+                - bankCode
+                - accountNumber
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankLookupResult"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /beneficiaries/{id}:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Beneficiaries
+      summary: Get a beneficiary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Beneficiary id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Beneficiary"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Beneficiary not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Beneficiaries
+      summary: Update a beneficiary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Beneficiary id
+          schema:
+            type: string
+            format: uuid
+      description: Changing bank details needs a fresh lookup confirmation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                category:
+                  type: string
+                  enum:
+                    - Family
+                    - Personal
+                    - Rent
+                    - Utilities
+                    - Education
+                    - Bills
+                    - Other
+                narration:
+                  type: string
+                  maxLength: 100
+                bankAccount:
+                  type: object
+                  properties:
+                    bankCode:
+                      type: string
+                      pattern: ^[0-9]{2,12}$
+                    accountNumber:
+                      type: string
+                      pattern: ^[0-9]{10}$
+                    confirmation:
+                      type: string
+                      minLength: 1
+                      maxLength: 2048
+                  required:
+                    - bankCode
+                    - accountNumber
+                    - confirmation
+                  additionalProperties: false
+              required:
+                - name
+                - category
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Beneficiary"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      security:
+        - sessionCookie: []
+      tags:
+        - Beneficiaries
+      summary: Archive a beneficiary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Beneficiary id
+          schema:
+            type: string
+            format: uuid
+      description: "Soft delete: history, transfers and receipts keep referring to it."
+      responses:
+        "204":
+          description: Archived.
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /split-rules:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: All rules with their wallets and beneficiaries
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRulesOverview"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /split-rules/preview:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: What-if split of a sample amount over the active rules
+      description: Rules run in priority order (1 first, then creation time). Percentages use integer basis points and round down to the kobo; a rule that does not fit the remaining amount is skipped (`insufficient_funds`) and the remainder stays in the salary account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amountMinor:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+              required:
+                - amountMinor
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitPreview"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /split-rules/wallets/{id}:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Get the wallet's rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Wallet id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletRuleContext"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Create a draft rule for a wallet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Wallet id
+          schema:
+            type: string
+            format: uuid
+      description: "New rules start as `draft`. Idempotent: if a rule exists it is returned with 200."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitRuleSettings"
+      responses:
+        "200":
+          description: Already existed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRule"
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRule"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Edit the wallet's rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Wallet id
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitRuleSettings"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRule"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Delete the wallet's rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Wallet id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /split-rules/wallets/{id}/status:
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Activate or pause the wallet's rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Wallet id
+          schema:
+            type: string
+            format: uuid
+      description: Activation requires completed KYC. Only an active rule can be paused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - paused
+              required:
+                - status
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRule"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Rule not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: KYC incomplete (`SPLIT_KYC_REQUIRED`) or invalid status change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /split-rules/beneficiaries/{id}:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Get the beneficiary's rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Beneficiary id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BeneficiaryRuleContext"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Create a draft rule for a beneficiary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Beneficiary id
+          schema:
+            type: string
+            format: uuid
+      description: "New rules start as `draft`. Idempotent: if a rule exists it is returned with 200."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitRuleSettings"
+      responses:
+        "200":
+          description: Already existed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRule"
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRule"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Edit the beneficiary's rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Beneficiary id
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitRuleSettings"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRule"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Delete the beneficiary's rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Beneficiary id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted.
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /split-rules/beneficiaries/{id}/status:
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Split rules
+      summary: Activate or pause the beneficiary's rule
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Beneficiary id
+          schema:
+            type: string
+            format: uuid
+      description: Activation requires completed KYC. Only an active rule can be paused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - paused
+              required:
+                - status
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRule"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Rule not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: KYC incomplete (`SPLIT_KYC_REQUIRED`) or invalid status change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Money
+      summary: Salary collection account and balance
+      description: "`ledger` is null until the customer has a reserved collection account."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxOverview"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/activity:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Money
+      summary: Transaction history (filterable, cursor paginated)
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum:
+              - deposit
+              - wallet
+              - beneficiary
+              - split
+        - name: walletId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: query
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+          description: Free-text search on destination names.
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - processing
+              - retrying
+              - successful
+              - failed
+              - reversed
+              - partially_completed
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: beforeAt
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: "Cursor: pass all three `before*` values from `nextCursor`."
+        - name: beforeKind
+          in: query
+          schema:
+            type: string
+            enum:
+              - deposit
+              - wallet
+              - beneficiary
+              - split
+        - name: beforeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/insights:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Money
+      summary: Dashboard totals and monthly cash flow
+      description: Counts a beneficiary transfer as sent only once the provider settled it; in-flight money is `pendingPayoutMinor`.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxInsights"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/splits/review:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Money
+      summary: Preview a manual Run Now split of the latest confirmed salary
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxSplitReview"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: KYC incomplete (`SPLIT_KYC_REQUIRED`) or nothing to split.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/splits:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Money
+      summary: "Run Now: execute the reviewed split"
+      description: Needs the `reviewToken` from the review, so the user confirms exactly what they saw. Wallet allocations post ledger legs atomically; beneficiary allocations open Flutterwave transfers. 30/min rate limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                depositId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                reviewToken:
+                  type: string
+                  pattern: ^[a-f0-9]{64}$
+              required:
+                - depositId
+                - reviewToken
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxSplitResult"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: KYC incomplete, the preview is stale, or the deposit was already split.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/disbursements:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Money
+      summary: One-off payout from the salary account to a saved beneficiary
+      description: Client-generated `id` makes it idempotent. The database rejects a debit above the balance. 30/min rate limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                amountMinor:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 1000000000
+                beneficiaryId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - id
+                - amountMinor
+                - beneficiaryId
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxLedger"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Insufficient balance or duplicate id with different details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/transfers:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Transfers
+      summary: Beneficiary transfers
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BeneficiaryTransfer"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/transfers/{id}:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Transfers
+      summary: Transfer detail with every provider attempt
+      description: Re-checks an open transfer with Flutterwave before answering.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Transfer id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BeneficiaryTransferDetail"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Transfer not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/transfers/{id}/retry:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Transfers
+      summary: Retry a failed transfer
+      description: Before using a new reference (`PS_<transfer>_A<n+1>`) the previous attempt is looked up at the provider; if it actually succeeded it is settled instead, so a beneficiary is never paid twice.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Transfer id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BeneficiaryTransferDetail"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Not failed (`TRANSFER_NOT_FAILED`), previous attempt unconfirmed (`TRANSFER_UNCONFIRMED`), retry limit reached, or already retrying.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/transfers/{id}/return:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Transfers
+      summary: Return a failed transfer's money to the salary account
+      description: Posts a reversal from payout clearing back to `salary`; history is never edited.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Transfer id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BeneficiaryTransferDetail"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Only a failed transfer can be returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/statement:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Statements
+      summary: Download a statement (CSV or PDF)
+      description: Opening + received + returned − allocations − transfers = closing. 20/min rate limit.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum:
+              - csv
+              - pdf
+            default: csv
+      responses:
+        "200":
+          description: Statement file
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/receipts/{id}:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Statements
+      summary: Download a PDF receipt for a transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Movement or transfer id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Receipt
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Transaction not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/notifications:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Notifications
+      summary: Email preferences
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferences"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The account is not allowed to perform this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Notifications
+      summary: Update email preferences
+      description: Failed-transfer alerts are always sent and cannot be turned off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationPreferences"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferences"
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The Origin header is not the PaySplit web app, or KYC/onboarding is incomplete for this action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/admin/account:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: "Deprecated: unscoped funding (always 409)"
+      description: Kept so old clients get a clear answer. Use `POST /admin/users/{id}/sandbox/account`.
+      responses:
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`FUNDING_RECIPIENT_REQUIRED`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /monnify-sandbox/admin/deposits:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: "Deprecated: unscoped deposit (always 409)"
+      description: Use `POST /admin/users/{id}/sandbox/deposits`.
+      responses:
+        "400":
+          description: The body or query failed validation. `error` holds the first validation message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`FUNDING_RECIPIENT_REQUIRED`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The request body was not application/json.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /webhooks/monnify/sandbox/{token}:
+    post:
+      security:
+        - monnifyWebhookToken: []
+      tags:
+        - Webhooks
+      summary: Monnify transaction-completion webhook
+      description: The path token must equal `MONNIFY_TEST_WEBHOOK_TOKEN`. The raw body signature is checked, then the payment is re-verified with Monnify's transaction lookup before anything is credited. The deposit id is a UUIDv5 of the payment reference, so redelivered notifications never credit or split twice. 120/min rate limit.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Monnify event payload.
+      responses:
+        "200":
+          description: Accepted (also for duplicates).
+        "400":
+          description: Invalid notification payload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Bad signature.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Unknown token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: Not JSON.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Monnify has not confirmed the payment yet; Monnify retries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /internal/payday-runs:
+    post:
+      security:
+        - paydayCron: []
+      tags:
+        - Internal
+      summary: Payday check (cron)
+      description: Called daily by an external scheduler (or hourly in-process with `PAYDAY_AUTORUN=true`). For each customer, reports whether this month's confirmed salary was received, is still awaited, or is not yet due, and reconciles open transfers. It never moves salary on its own, so running it twice is harmless.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaydayRunSummary"
+        "401":
+          description: Missing or wrong bearer token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "`PAYDAY_CRON_SECRET` is not set."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/session:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: Admin account
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/settings:
+    put:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: Update the admin's name and phone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                phone:
+                  type: string
+                  pattern: ^(?:\+[1-9]\d{7,14})?$
+              required:
+                - firstName
+                - lastName
+                - phone
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/overview:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: All customers and confirmed salary receipts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverview"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: One customer's wallets, beneficiaries, rules and ledger
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Customer id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserDetails"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}/sandbox:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: Customer's collection account and balance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Customer id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/SandboxLedger"
+                  - type: "null"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}/sandbox/account:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: Provision the customer's Monnify reserved (collection) account
+      description: Requires the customer to have completed KYC.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Customer id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxLedger"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: KYC incomplete (`SANDBOX_KYC_REQUIRED`) or account already linked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}/sandbox/deposits:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: "Test pay-in: credit a confirmed salary and run the automatic split"
+      description: Goes through the same confirmed-salary intake as a Monnify webhook. The client-generated `id` makes it idempotent. The first salary in a pay cycle (Lagos calendar month) is split automatically over the active rules; later ones stay in the salary account (`cycle_already_split`) until the customer uses Run Now.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Customer id
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                amountMinor:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 1000000000
+              required:
+                - id
+                - amountMinor
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPayInResult"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: KYC incomplete (`SANDBOX_KYC_REQUIRED`) or no collection account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/pay-ins:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: Recent admin test pay-ins and their split results
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminPayIn"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/payday-runs:
+    post:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: Run the payday check now
+      description: Same as `POST /internal/payday-runs`, triggered from the admin console and written to the audit log.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaydayRunSummary"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/audit:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: Audit log (latest 200)
+      parameters:
+        - name: userId
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Only entries about this customer.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEntry"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Database or provider temporarily unavailable; safe to retry with the same details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}/ledger:
+    get:
+      security:
+        - sessionCookie: []
+      tags:
+        - Admin
+      summary: Double-entry self-check for one customer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Customer id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerIntegrity"
+        "401":
+          description: No valid session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The signed-in account is not the configured sandbox admin (`code: ADMIN_REQUIRED`), or the Origin header is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limit exceeded for this route group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Could not check the ledger.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: paysplit-session
+      description: HTTP-only Supabase Auth session cookie set by `POST /auth/sign-in` or `POST /auth/verify-email`. Large sessions are split into `paysplit-session.0`, `paysplit-session.1`, … chunks. The web app calls the API through its own `/api/*` rewrite so the cookie is first-party.
+    paydayCron:
+      type: http
+      scheme: bearer
+      description: "`PAYDAY_CRON_SECRET`. When the variable is unset the endpoint answers 404."
+    monnifyWebhookToken:
+      type: apiKey
+      in: header
+      name: monnify-signature
+      description: Monnify's HMAC-SHA512 signature of the raw body. The path also carries `MONNIFY_TEST_WEBHOOK_TOKEN`.
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          description: Machine-readable code where the client needs to branch.
+      required:
+        - error
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+      required:
+        - id
+        - email
+        - firstName
+        - lastName
+    ProfileBasics:
+      type: object
+      properties:
+        country:
+          type: string
+          enum:
+            - AD
+            - AE
+            - AF
+            - AG
+            - AI
+            - AL
+            - AM
+            - AO
+            - AQ
+            - AR
+            - AS
+            - AT
+            - AU
+            - AW
+            - AX
+            - AZ
+            - BA
+            - BB
+            - BD
+            - BE
+            - BF
+            - BG
+            - BH
+            - BI
+            - BJ
+            - BL
+            - BM
+            - BN
+            - BO
+            - BQ
+            - BR
+            - BS
+            - BT
+            - BV
+            - BW
+            - BY
+            - BZ
+            - CA
+            - CC
+            - CD
+            - CF
+            - CG
+            - CH
+            - CI
+            - CK
+            - CL
+            - CM
+            - CN
+            - CO
+            - CR
+            - CU
+            - CV
+            - CW
+            - CX
+            - CY
+            - CZ
+            - DE
+            - DJ
+            - DK
+            - DM
+            - DO
+            - DZ
+            - EC
+            - EE
+            - EG
+            - EH
+            - ER
+            - ES
+            - ET
+            - FI
+            - FJ
+            - FK
+            - FM
+            - FO
+            - FR
+            - GA
+            - GB
+            - GD
+            - GE
+            - GF
+            - GG
+            - GH
+            - GI
+            - GL
+            - GM
+            - GN
+            - GP
+            - GQ
+            - GR
+            - GS
+            - GT
+            - GU
+            - GW
+            - GY
+            - HK
+            - HM
+            - HN
+            - HR
+            - HT
+            - HU
+            - ID
+            - IE
+            - IL
+            - IM
+            - IN
+            - IO
+            - IQ
+            - IR
+            - IS
+            - IT
+            - JE
+            - JM
+            - JO
+            - JP
+            - KE
+            - KG
+            - KH
+            - KI
+            - KM
+            - KN
+            - KP
+            - KR
+            - KW
+            - KY
+            - KZ
+            - LA
+            - LB
+            - LC
+            - LI
+            - LK
+            - LR
+            - LS
+            - LT
+            - LU
+            - LV
+            - LY
+            - MA
+            - MC
+            - MD
+            - ME
+            - MF
+            - MG
+            - MH
+            - MK
+            - ML
+            - MM
+            - MN
+            - MO
+            - MP
+            - MQ
+            - MR
+            - MS
+            - MT
+            - MU
+            - MV
+            - MW
+            - MX
+            - MY
+            - MZ
+            - NA
+            - NC
+            - NE
+            - NF
+            - NG
+            - NI
+            - NL
+            - NO
+            - NP
+            - NR
+            - NU
+            - NZ
+            - OM
+            - PA
+            - PE
+            - PF
+            - PG
+            - PH
+            - PK
+            - PL
+            - PM
+            - PN
+            - PR
+            - PS
+            - PT
+            - PW
+            - PY
+            - QA
+            - RE
+            - RO
+            - RS
+            - RU
+            - RW
+            - SA
+            - SB
+            - SC
+            - SD
+            - SE
+            - SG
+            - SH
+            - SI
+            - SJ
+            - SK
+            - SL
+            - SM
+            - SN
+            - SO
+            - SR
+            - SS
+            - ST
+            - SV
+            - SX
+            - SY
+            - SZ
+            - TC
+            - TD
+            - TF
+            - TG
+            - TH
+            - TJ
+            - TK
+            - TL
+            - TM
+            - TN
+            - TO
+            - TR
+            - TT
+            - TV
+            - TW
+            - TZ
+            - UA
+            - UG
+            - UM
+            - US
+            - UY
+            - UZ
+            - VA
+            - VC
+            - VE
+            - VG
+            - VI
+            - VN
+            - VU
+            - WF
+            - WS
+            - YE
+            - YT
+            - ZA
+            - ZM
+            - ZW
+        phoneNumber:
+          type: string
+          minLength: 1
+          maxLength: 32
+      required:
+        - country
+        - phoneNumber
+      additionalProperties: false
+    ProfileOverview:
+      type: object
+      properties:
+        account:
+          $ref: "#/components/schemas/Account"
+        profile:
+          anyOf:
+            - $ref: "#/components/schemas/ProfileBasics"
+            - type: "null"
+      required:
+        - account
+        - profile
+    ExpectedPayday:
+      type: object
+      properties:
+        dayOfMonth:
+          type: integer
+          minimum: 1
+          maximum: 31
+        nextDate:
+          type: string
+          format: date
+        currentMonthPaydayReached:
+          type: boolean
+        currentMonthSalaryReceived:
+          type: boolean
+          description: True once a confirmed salary arrived this month (Africa/Lagos).
+      required:
+        - dayOfMonth
+        - nextDate
+        - currentMonthPaydayReached
+    SalaryPreferences:
+      type: object
+      properties:
+        expectedPayday:
+          anyOf:
+            - $ref: "#/components/schemas/ExpectedPayday"
+            - type: "null"
+      required:
+        - expectedPayday
+    SalaryIncome:
+      type: object
+      properties:
+        employer:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 160
+            - type: "null"
+        monthlySalaryMinor:
+          anyOf:
+            - type: integer
+              exclusiveMinimum: 0
+              maximum: 9007199254740991
+            - type: "null"
+      required:
+        - employer
+        - monthlySalaryMinor
+      additionalProperties: false
+    Wallet:
+      allOf:
+        - type: object
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            category:
+              type: string
+              enum:
+                - Savings
+                - Emergency
+                - Rent
+                - Bills
+                - Education
+                - Travel
+                - Investment
+                - Other
+            accent:
+              default: Green
+              type: string
+              enum:
+                - Green
+                - Orange
+                - Purple
+                - Blue
+            description:
+              anyOf:
+                - type: string
+                  maxLength: 500
+                - type: "null"
+            targetAmountMinor:
+              default: null
+              anyOf:
+                - type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                - type: "null"
+          required:
+            - name
+            - category
+          additionalProperties: false
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            createdAt:
+              type: string
+              format: date-time
+            sandboxBalanceMinor:
+              type: integer
+              description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+          required:
+            - id
+            - createdAt
+    Bank:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+      required:
+        - code
+        - name
+    BankLookupResult:
+      type: object
+      properties:
+        bankName:
+          type: string
+        accountName:
+          type: string
+        confirmation:
+          type: string
+          description: Signed, short-lived token proving the lookup. Send it back when saving the beneficiary.
+      required:
+        - bankName
+        - accountName
+        - confirmation
+    Beneficiary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+          enum:
+            - Family
+            - Personal
+            - Rent
+            - Utilities
+            - Education
+            - Bills
+            - Other
+        bankCode:
+          type: string
+        bankName:
+          type: string
+        accountLastFour:
+          type: string
+        accountName:
+          type: string
+        narration:
+          anyOf:
+            - type: string
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - category
+        - bankCode
+        - bankName
+        - accountLastFour
+        - accountName
+        - narration
+        - createdAt
+    SplitRuleSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        priority:
+          type: number
+          enum:
+            - 1
+            - 2
+            - 3
+            - 4
+            - 5
+            - 6
+            - 7
+            - 8
+            - 9
+            - 10
+        allocation:
+          oneOf:
+            - type: object
+              properties:
+                method:
+                  type: string
+                  const: fixed
+                amountMinor:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+              required:
+                - method
+                - amountMinor
+              additionalProperties: false
+            - type: object
+              properties:
+                method:
+                  type: string
+                  const: percentage
+                basisPoints:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000
+              required:
+                - method
+                - basisPoints
+              additionalProperties: false
+      required:
+        - name
+        - priority
+        - allocation
+      additionalProperties: false
+    SplitRule:
+      allOf:
+        - $ref: "#/components/schemas/SplitRuleSettings"
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - draft
+                - active
+                - paused
+            createdAt:
+              type: string
+              format: date-time
+            walletId:
+              type: string
+              format: uuid
+              description: Present on wallet rules.
+            beneficiaryId:
+              type: string
+              format: uuid
+              description: Present on beneficiary rules.
+          required:
+            - status
+            - createdAt
+    SplitDestination:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - wallet
+            - beneficiary
+        id:
+          type: string
+          format: uuid
+      required:
+        - kind
+        - id
+    SplitPreviewAllocation:
+      type: object
+      properties:
+        destination:
+          $ref: "#/components/schemas/SplitDestination"
+        destinationName:
+          type: string
+        ruleName:
+          type: string
+        priority:
+          type: integer
+        requestedMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        allocatedMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        availableBeforeMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        outcome:
+          type: string
+          enum:
+            - planned
+            - insufficient_funds
+            - below_one_kobo
+      required:
+        - destination
+        - destinationName
+        - ruleName
+        - priority
+        - requestedMinor
+        - allocatedMinor
+        - availableBeforeMinor
+        - outcome
+    SplitPreview:
+      type: object
+      properties:
+        amountMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        allocatedMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        remainingMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitPreviewAllocation"
+      required:
+        - amountMinor
+        - allocatedMinor
+        - remainingMinor
+        - allocations
+    SplitRulesOverview:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitRule"
+        wallets:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              category:
+                type: string
+            required:
+              - id
+              - name
+              - category
+        beneficiaryRules:
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitRule"
+        beneficiaries:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              category:
+                type: string
+              accountLastFour:
+                type: string
+            required:
+              - id
+              - name
+              - category
+              - accountLastFour
+      required:
+        - rules
+        - wallets
+        - beneficiaryRules
+        - beneficiaries
+    WalletRuleContext:
+      type: object
+      properties:
+        wallet:
+          $ref: "#/components/schemas/Wallet"
+        rule:
+          anyOf:
+            - $ref: "#/components/schemas/SplitRule"
+            - type: "null"
+      required:
+        - wallet
+        - rule
+    BeneficiaryRuleContext:
+      type: object
+      properties:
+        beneficiary:
+          $ref: "#/components/schemas/Beneficiary"
+        rule:
+          anyOf:
+            - $ref: "#/components/schemas/SplitRule"
+            - type: "null"
+      required:
+        - beneficiary
+        - rule
+    IdentityVerificationProgress:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum:
+            - not_started
+            - in_progress
+            - complete
+        mode:
+          const: sandbox
+      required:
+        - stage
+        - mode
+    NigeriaSandboxProgress:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - prembly
+            - dojah
+        available:
+          type: boolean
+        stage:
+          type: string
+          enum:
+            - identity
+            - liveness
+            - complete
+      required:
+        - provider
+        - available
+        - stage
+    NigeriaSandboxStepResult:
+      type: object
+      properties:
+        mode:
+          const: sandbox
+        method:
+          type: string
+          enum:
+            - bvn
+            - nin
+            - liveness
+        outcome:
+          const: sample_received
+        stage:
+          type: string
+          enum:
+            - identity
+            - liveness
+            - complete
+      required:
+        - mode
+        - method
+        - outcome
+        - stage
+    InternationalVerification:
+      type: object
+      properties:
+        mode:
+          const: sandbox
+        available:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - not_started
+            - pending
+            - in_review
+            - approved
+            - rejected
+            - expired
+        url:
+          anyOf:
+            - type: string
+              format: uri
+              description: Didit hosted verification URL.
+            - type: "null"
+      required:
+        - mode
+        - available
+        - status
+        - url
+    TransferStatus:
+      type: string
+      enum:
+        - pending
+        - processing
+        - retrying
+        - successful
+        - failed
+        - reversed
+    SandboxAccount:
+      type: object
+      properties:
+        reference:
+          type: string
+        bankName:
+          type: string
+        accountLastFour:
+          type: string
+      required:
+        - reference
+        - bankName
+        - accountLastFour
+    SandboxMovement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - simulated_deposit
+            - simulated_disbursement
+            - simulated_wallet_allocation
+        amountMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        beneficiaryName:
+          anyOf:
+            - type: string
+            - type: "null"
+        walletName:
+          anyOf:
+            - type: string
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        source:
+          anyOf:
+            - type: string
+              enum:
+                - monnify
+                - admin_test
+            - type: "null"
+        status:
+          $ref: "#/components/schemas/TransferStatus"
+      required:
+        - id
+        - kind
+        - amountMinor
+        - beneficiaryName
+        - createdAt
+    SandboxLedger:
+      type: object
+      properties:
+        account:
+          $ref: "#/components/schemas/SandboxAccount"
+        balanceMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        activity:
+          type: array
+          items:
+            $ref: "#/components/schemas/SandboxMovement"
+      required:
+        - account
+        - balanceMinor
+        - activity
+    SandboxOverview:
+      type: object
+      properties:
+        isAdmin:
+          type: boolean
+        ledger:
+          anyOf:
+            - $ref: "#/components/schemas/SandboxLedger"
+            - type: "null"
+      required:
+        - isAdmin
+        - ledger
+    SandboxSplitReview:
+      allOf:
+        - $ref: "#/components/schemas/SplitPreview"
+        - type: object
+          properties:
+            depositId:
+              type: string
+              format: uuid
+            depositAt:
+              type: string
+              format: date-time
+            availableMinor:
+              type: integer
+              description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+            reviewToken:
+              type: string
+              pattern: ^[a-f0-9]{64}$
+              description: Binds the confirmation to exactly this preview.
+          required:
+            - depositId
+            - depositAt
+            - availableMinor
+            - reviewToken
+    SandboxSplitResult:
+      allOf:
+        - $ref: "#/components/schemas/SplitPreview"
+        - type: object
+          properties:
+            depositId:
+              type: string
+              format: uuid
+            depositAt:
+              type: string
+              format: date-time
+            availableMinor:
+              type: integer
+              description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+            executedAt:
+              type: string
+              format: date-time
+            trigger:
+              type: string
+              enum:
+                - manual
+                - automatic
+            movementIds:
+              type: object
+              additionalProperties:
+                type: string
+                format: uuid
+              description: Keyed by `wallet:<id>` / `beneficiary:<id>`.
+          required:
+            - depositId
+            - depositAt
+            - availableMinor
+            - executedAt
+    SplitOutcome:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - successful
+            - partially_completed
+            - failed
+        deliveredMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        transferStatuses:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+        - status
+        - deliveredMinor
+        - transferStatuses
+    HistoryCursor:
+      type: object
+      properties:
+        beforeAt:
+          type: string
+          format: date-time
+        beforeKind:
+          type: string
+          enum:
+            - deposit
+            - wallet
+            - beneficiary
+            - split
+        beforeId:
+          type: string
+          format: uuid
+      required:
+        - beforeAt
+        - beforeKind
+        - beforeId
+    HistoryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - deposit
+            - wallet
+            - beneficiary
+            - split
+        createdAt:
+          type: string
+          format: date-time
+        destinationName:
+          type: string
+        amountMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        split:
+          anyOf:
+            - allOf:
+                - $ref: "#/components/schemas/SandboxSplitResult"
+                - type: object
+                  properties:
+                    outcome:
+                      $ref: "#/components/schemas/SplitOutcome"
+                  required: []
+            - type: "null"
+        status:
+          type: string
+        providerReference:
+          anyOf:
+            - type: string
+            - type: "null"
+        source:
+          anyOf:
+            - type: string
+              enum:
+                - monnify
+                - admin_test
+            - type: "null"
+        trigger:
+          anyOf:
+            - type: string
+              enum:
+                - manual
+                - automatic
+            - type: "null"
+      required:
+        - id
+        - kind
+        - createdAt
+        - destinationName
+        - amountMinor
+        - split
+    HistoryPage:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryEntry"
+        nextCursor:
+          anyOf:
+            - $ref: "#/components/schemas/HistoryCursor"
+            - type: "null"
+      required:
+        - entries
+        - nextCursor
+    CashFlow:
+      type: object
+      properties:
+        month:
+          type: string
+          example: 2026-12
+        depositedMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        walletMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        beneficiaryMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+      required:
+        - month
+        - depositedMinor
+        - walletMinor
+        - beneficiaryMinor
+    SandboxInsights:
+      type: object
+      properties:
+        isAdmin:
+          type: boolean
+        summary:
+          anyOf:
+            - type: object
+              properties:
+                depositedMinor:
+                  type: integer
+                  description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+                walletMinor:
+                  type: integer
+                  description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+                beneficiaryMinor:
+                  type: integer
+                  description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+                salaryBalanceMinor:
+                  type: integer
+                  description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+                pendingPayoutMinor:
+                  type: integer
+                  description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+                splitAllocatedMinor:
+                  type: integer
+                  description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+                months:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/CashFlow"
+                recentActivity:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/HistoryEntry"
+              required:
+                - depositedMinor
+                - walletMinor
+                - beneficiaryMinor
+                - salaryBalanceMinor
+                - splitAllocatedMinor
+                - months
+                - recentActivity
+            - type: "null"
+      required:
+        - isAdmin
+        - summary
+    BeneficiaryTransfer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        beneficiaryId:
+          type: string
+          format: uuid
+        beneficiaryName:
+          type: string
+        bankName:
+          type: string
+        accountLastFour:
+          type: string
+        amountMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        status:
+          $ref: "#/components/schemas/TransferStatus"
+        attempts:
+          type: integer
+        provider:
+          type: string
+          example: flutterwave
+        providerReference:
+          anyOf:
+            - type: string
+              example: PS_<transfer>_A1
+            - type: "null"
+        providerStatus:
+          anyOf:
+            - type: string
+            - type: "null"
+        lastError:
+          anyOf:
+            - type: string
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        settledAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+        canRetry:
+          type: boolean
+        canReturn:
+          type: boolean
+      required:
+        - id
+        - beneficiaryId
+        - beneficiaryName
+        - bankName
+        - accountLastFour
+        - amountMinor
+        - status
+        - attempts
+        - provider
+        - providerReference
+        - providerStatus
+        - lastError
+        - createdAt
+        - updatedAt
+        - settledAt
+        - canRetry
+        - canReturn
+    BeneficiaryTransferDetail:
+      allOf:
+        - $ref: "#/components/schemas/BeneficiaryTransfer"
+        - type: object
+          properties:
+            history:
+              type: array
+              items:
+                type: object
+                properties:
+                  attempt:
+                    type: integer
+                  reference:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                      - sent
+                      - uncertain
+                      - successful
+                      - failed
+                  providerStatus:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  detail:
+                    anyOf:
+                      - type: string
+                      - type: "null"
+                  createdAt:
+                    type: string
+                    format: date-time
+                  updatedAt:
+                    type: string
+                    format: date-time
+                required:
+                  - attempt
+                  - reference
+                  - status
+                  - providerStatus
+                  - detail
+                  - createdAt
+                  - updatedAt
+          required:
+            - history
+    NotificationPreferences:
+      type: object
+      properties:
+        salaryReceived:
+          type: boolean
+        disbursementReceipts:
+          type: boolean
+        monthlySummary:
+          type: boolean
+      required:
+        - salaryReceived
+        - disbursementReceipts
+        - monthlySummary
+      additionalProperties: false
+    AdminAccount:
+      allOf:
+        - $ref: "#/components/schemas/Account"
+        - type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            phone:
+              type: string
+          required:
+            - createdAt
+            - phone
+    AdminUser:
+      type: object
+      properties:
+        account:
+          $ref: "#/components/schemas/Account"
+        joinedAt:
+          type: string
+          format: date-time
+        emailVerified:
+          type: boolean
+        country:
+          anyOf:
+            - type: string
+            - type: "null"
+        verification:
+          type: string
+          enum:
+            - not_started
+            - in_progress
+            - complete
+            - unavailable
+        salaryAccount:
+          anyOf:
+            - $ref: "#/components/schemas/SandboxAccount"
+            - type: "null"
+        payday:
+          anyOf:
+            - type: integer
+            - type: "null"
+        monthlySalaryMinor:
+          anyOf:
+            - type: integer
+              description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+            - type: "null"
+        totalReceivedMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+      required:
+        - account
+        - joinedAt
+        - emailVerified
+        - country
+        - verification
+        - salaryAccount
+        - payday
+        - monthlySalaryMinor
+        - totalReceivedMinor
+    AdminSalaryReceipt:
+      type: object
+      properties:
+        reference:
+          type: string
+        source:
+          type: string
+          enum:
+            - monnify
+            - simulated
+        userId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        amountMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        verifiedAt:
+          type: string
+          format: date-time
+      required:
+        - reference
+        - source
+        - userId
+        - amountMinor
+        - verifiedAt
+    AdminOverview:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminUser"
+        confirmedSalaryMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        receipts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminSalaryReceipt"
+      required:
+        - users
+        - confirmedSalaryMinor
+        - receipts
+    AdminUserDetails:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/AdminUser"
+        phoneLastFour:
+          anyOf:
+            - type: string
+            - type: "null"
+        wallets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Wallet"
+        beneficiaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Beneficiary"
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitRule"
+        receipts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminSalaryReceipt"
+        sandbox:
+          anyOf:
+            - $ref: "#/components/schemas/SandboxLedger"
+            - type: "null"
+      required:
+        - user
+        - phoneLastFour
+        - wallets
+        - beneficiaries
+        - rules
+        - receipts
+        - sandbox
+    AdminPayIn:
+      type: object
+      properties:
+        depositId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        adminId:
+          type: string
+          format: uuid
+        amountMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        providerReference:
+          type: string
+        status:
+          type: string
+          enum:
+            - confirmed
+            - split
+            - no_split
+            - failed
+        result:
+          anyOf:
+            - $ref: "#/components/schemas/SandboxSplitResult"
+            - type: "null"
+        transferStatuses:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/TransferStatus"
+        detail:
+          anyOf:
+            - type: string
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - depositId
+        - userId
+        - adminId
+        - amountMinor
+        - providerReference
+        - status
+        - result
+        - transferStatuses
+        - detail
+        - createdAt
+    AdminPayInResult:
+      allOf:
+        - $ref: "#/components/schemas/SandboxLedger"
+        - type: object
+          properties:
+            payIn:
+              type: object
+              properties:
+                depositId:
+                  type: string
+                  format: uuid
+                providerReference:
+                  type: string
+                amountMinor:
+                  type: integer
+                  description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+                status:
+                  type: string
+                  enum:
+                    - confirmed
+                    - split
+                    - no_split
+                    - failed
+                adminId:
+                  type: string
+                  format: uuid
+                createdAt:
+                  type: string
+                  format: date-time
+                split:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - split
+                        - no_active_rules
+                        - no_fundable_rules
+                        - cycle_already_split
+                        - failed
+                    result:
+                      anyOf:
+                        - $ref: "#/components/schemas/SandboxSplitResult"
+                        - type: "null"
+                    detail:
+                      anyOf:
+                        - type: string
+                        - type: "null"
+                    transferStatuses:
+                      type: object
+                      additionalProperties:
+                        $ref: "#/components/schemas/TransferStatus"
+                  required:
+                    - status
+                    - result
+                    - detail
+              required:
+                - depositId
+                - providerReference
+                - amountMinor
+                - status
+                - adminId
+                - createdAt
+                - split
+          required:
+            - payIn
+    PaydayRunResult:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        period:
+          anyOf:
+            - type: string
+              example: 2026-12
+            - type: "null"
+        expectedOn:
+          anyOf:
+            - type: string
+              format: date
+            - type: "null"
+        nextExpectedOn:
+          anyOf:
+            - type: string
+              format: date
+            - type: "null"
+        status:
+          type: string
+          enum:
+            - received
+            - awaited
+            - not_due
+            - skipped
+            - failed
+        reason:
+          anyOf:
+            - type: string
+              enum:
+                - no_sandbox_account
+                - no_payday
+                - kyc_incomplete
+                - error
+            - type: "null"
+        receivedMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+      required:
+        - userId
+        - email
+        - period
+        - expectedOn
+        - nextExpectedOn
+        - status
+        - reason
+        - receivedMinor
+    PaydayRunSummary:
+      type: object
+      properties:
+        ranAt:
+          type: string
+          format: date-time
+        received:
+          type: integer
+        awaited:
+          type: integer
+        notDue:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
+        transfersChecked:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaydayRunResult"
+      required:
+        - ranAt
+        - received
+        - awaited
+        - notDue
+        - skipped
+        - failed
+        - transfersChecked
+        - results
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        actorId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        userId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: "null"
+        action:
+          type: string
+          example: payout.retry
+        targetId:
+          anyOf:
+            - type: string
+            - type: "null"
+        detail:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - actorId
+        - userId
+        - action
+        - targetId
+        - detail
+        - createdAt
+    LedgerIntegrity:
+      type: object
+      properties:
+        unbalancedTransactions:
+          type: array
+          items:
+            type: object
+          description: Should always be empty.
+        totalDebitsMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        totalCreditsMinor:
+          type: integer
+          description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+        balances:
+          type: object
+          additionalProperties:
+            type: integer
+            description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+          description: Balance per ledger account (`salary`, `wallet:<id>`, `payout_clearing`, …).
+      required:
+        - unbalancedTransactions
+        - totalDebitsMinor
+        - totalCreditsMinor
+        - balances
