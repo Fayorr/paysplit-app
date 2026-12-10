@@ -55,3 +55,10 @@ test("every $ref resolves to a component schema", () => {
     assert.ok(name! in schemas, `missing schema ${name}`);
   }
 });
+
+test("the committed docs/openapi.yaml matches the spec the API serves", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { renderSpec, specPath } = await import("../scripts/export-openapi.js");
+  assert.equal(readFileSync(specPath, "utf8"), renderSpec(),
+    "docs/openapi.yaml is stale: run `pnpm --filter @paysplit/api openapi:export`");
+});
