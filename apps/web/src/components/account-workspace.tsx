@@ -9,15 +9,19 @@ import { ApiRequestError } from "@/lib/api/client";
 import { getProfileOverview } from "@/lib/api/profile";
 import type { AccountWorkspaceState } from "@/types/pages/account";
 
-import { CustomerActions } from "./customer-actions";
+import { CustomerActions, CustomerActionsSkeleton } from "./customer-actions";
 import { CustomerHeader } from "./customer-header";
 import styles from "./account-workspace.module.css";
 
+/**
+ * The customer page frame. The header, title and page layout render at once; children receive the profile
+ * as `null` until it arrives and show skeletons in its place, so content streams into a stable layout.
+ */
 export function AccountWorkspace({ title, current, action, children }: {
   title: string;
   current?: "/transactions";
   action?: ReactNode;
-  children: (profile: ProfileOverview) => ReactNode;
+  children: (profile: ProfileOverview | null) => ReactNode;
 }) {
   const router = useRouter();
   const [state, setState] = useState<AccountWorkspaceState>({ status: "loading" });
@@ -43,21 +47,28 @@ export function AccountWorkspace({ title, current, action, children }: {
 
   return (
     <div className={styles.screen}>
-      <CustomerHeader current={current} actions={state.status === "ready" && <CustomerActions account={state.profile.account} />} />
+      <CustomerHeader current={current} actions={state.status === "ready"
+        ? <CustomerActions account={state.profile.account} /> : <CustomerActionsSkeleton />} />
       <main className={styles.main}>
-        <header className={styles.titleBar}>
-          <div>
-            <h1>{title}</h1>
-            <nav aria-label="Breadcrumb">
-              <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span><span aria-current="page">{title}</span>
-            </nav>
-          </div>
-          {state.status === "ready" && action}
-        </header>
-        {state.status === "loading" && <p className={styles.feedback} role="status">Loading your account…</p>}
-        {state.status === "error" && <p className={styles.feedback} role="alert">Could not load your account. Refresh to try again.</p>}
-        {state.status === "ready" && children(state.profile)}
+        <AccountTitleBar title={title} action={action} />
+        {state.status === "error"
+          ? <p className={styles.feedback} role="alert">Could not load your account. Refresh to try again.</p>
+          : children(state.status === "ready" ? state.profile : null)}
       </main>
     </div>
+  );
+}
+
+export function AccountTitleBar({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <header className={styles.titleBar}>
+      <div>
+        <h1>{title}</h1>
+        <nav aria-label="Breadcrumb">
+          <Link href="/dashboard">Dashboard</Link><span aria-hidden="true">/</span><span aria-current="page">{title}</span>
+        </nav>
+      </div>
+      {action}
+    </header>
   );
 }

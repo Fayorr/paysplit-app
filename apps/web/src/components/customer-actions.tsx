@@ -9,10 +9,11 @@ import { useEffect, useRef, useState } from "react";
 import { authRequest } from "@/lib/api/auth";
 import { accountNumberText, bankNameText, useSalaryDetails } from "@/lib/use-salary-details";
 
+import { Skeleton } from "./skeleton";
 import styles from "./customer-actions.module.css";
 
 export function CustomerActions({ account }: { account?: Account }) {
-  const [sessionAccount, setSessionAccount] = useState<Account>();
+  const [sessionAccount, setSessionAccount] = useState<Account | null>();
 
   useEffect(() => {
     if (account) return;
@@ -20,13 +21,25 @@ export function CustomerActions({ account }: { account?: Account }) {
     const request = new AbortController();
     authRequest<Account>("session", { signal: request.signal }).then(
       (session) => { if (!request.signal.aborted) setSessionAccount(session); },
-      () => undefined,
+      () => { if (!request.signal.aborted) setSessionAccount(null); },
     );
     return () => request.abort();
   }, [account]);
 
   const activeAccount = account ?? sessionAccount;
-  return activeAccount && <AccountMenus account={activeAccount} />;
+  if (activeAccount) return <AccountMenus account={activeAccount} />;
+  return activeAccount === undefined && <CustomerActionsSkeleton />;
+}
+
+/** Holds the space of the search, notification and account controls until the account loads. */
+export function CustomerActionsSkeleton() {
+  return (
+    <div className={styles.actions} aria-hidden="true">
+      <Skeleton width={40} height={40} radius={12} />
+      <Skeleton width={40} height={40} radius={12} />
+      <Skeleton width={84} height={40} radius={12} />
+    </div>
+  );
 }
 
 function AccountMenus({ account }: { account: Account }) {

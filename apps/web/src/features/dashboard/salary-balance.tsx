@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { Skeleton } from "@/components/skeleton";
 import { formatNaira } from "@/lib/money/naira";
 import type { SandboxInsightsState } from "@/types/pages/monnify-sandbox";
 
@@ -37,7 +38,8 @@ export function SalaryBalance({ state }: { state: SandboxInsightsState }) {
     });
   }
 
-  const amount = insights ? formatNaira(summary?.salaryBalanceMinor ?? 0) : "—";
+  const amount = insights ? formatNaira(summary?.salaryBalanceMinor ?? 0)
+    : state.status === "loading" ? <Skeleton width="min(220px, 30vw)" height="0.9em" /> : "—";
 
   return (
     <section className={styles.balance} aria-labelledby="salary-balance">
