@@ -68,8 +68,12 @@ function TransferPanel({ id, onChanged }: { id: string; onChanged: () => void })
     <div className={styles.transfer}>
       <h3>Transfer to {transfer.beneficiaryName}</h3>
       <p>{transfer.bankName} •••• {transfer.accountLastFour} · {transferStatusLabel[transfer.status]} · via {transfer.provider}</p>
-      {uncertain && <p>Waiting for the payout provider to confirm. PaySplit checks again automatically and never sends a second payment for the same instruction.</p>}
-      {transfer.status === "failed" && <p>{transfer.lastError ?? "The provider declined this transfer."} The money is held for this transfer until you retry or return it.</p>}
+      {uncertain && (transfer.lastError?.startsWith("Waiting for funds")
+        ? <p>{transfer.lastError}</p>
+        : <p>Waiting for the payout provider to confirm. PaySplit checks again automatically and never sends a second payment for the same instruction.</p>)}
+      {transfer.status === "failed" && <p>{transfer.lastError ?? "The provider declined this transfer."} The money is held for this transfer until you retry or return it.
+        {/insufficient (funds|balance)/i.test(transfer.lastError ?? "") && transfer.canRetry
+          ? " PaySplit retries it automatically once the payout balance is topped up." : ""}</p>}
       {transfer.status === "reversed" && <p>The money was returned to your salary account.</p>}
       {transfer.history.length > 0 && <ol>
         {transfer.history.map((attempt) => (

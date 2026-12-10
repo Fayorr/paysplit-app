@@ -203,8 +203,13 @@ sandbox cannot resolve, so by default the sandbox pays Flutterwave's documented
 test account (044 / 0690000040) and keeps the beneficiary's details on the
 transfer and receipt. Set `FLUTTERWAVE_SANDBOX_DESTINATION=beneficiary` to send to
 the saved account instead. The Flutterwave test wallet must have a balance and
-each test transfer is limited to ₦50,000; otherwise transfers fail and show the
-provider's reason.
+each test transfer is limited to ₦50,000. Before sending, PaySplit reads the NGN
+payout balance (`GET /v3/balances/NGN`): a transfer the balance cannot cover
+stays pending with "Waiting for funds" instead of burning an attempt, and a
+transfer Flutterwave failed for insufficient funds is retried automatically by
+the 2-minute reconcile once the balance covers it. Flutterwave has no API to top
+up the test balance: do it on the dashboard in test mode (Balances > Top up >
+NGN > Pay with Bank, any test bank, OTP 12345).
 
 ### Double-entry ledger
 
