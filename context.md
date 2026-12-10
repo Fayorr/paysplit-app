@@ -209,7 +209,10 @@ stays pending with "Waiting for funds" instead of burning an attempt, and a
 transfer Flutterwave failed for insufficient funds is retried automatically by
 the 2-minute reconcile once the balance covers it. Flutterwave has no API to top
 up the test balance: do it on the dashboard in test mode (Balances > Top up >
-NGN > Pay with Bank, any test bank, OTP 12345).
+NGN > Pay with Bank, any test bank, OTP 12345). On some test accounts that
+dialog fails with "merchantId is not allowed to be empty"; then set
+`FLUTTERWAVE_SANDBOX_OUTCOME=success` so transfers use Flutterwave's mock-success
+references, which skip the balance check here and are retried automatically.
 
 ### Double-entry ledger
 
