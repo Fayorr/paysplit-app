@@ -142,7 +142,7 @@ The detail page never exposes full bank-account numbers, identity numbers, API c
 
 ### Sandbox funding action
 
-The funding action is available only when the customer has completed sandbox identity and liveness checks. For an eligible customer without a linked salary account, the action is `Set up sandbox account`. It creates or links a deterministic Monnify test account record. Once linked, the action becomes `Fund sandbox`.
+The funding action is available only when the customer has completed sandbox identity and liveness checks. For an eligible customer without a linked salary account, the action is `Set up sandbox account`. It creates or links a deterministic Monnify test account record. Once linked, the action becomes `Pay Salary`.
 
 Funding is a two-step confirmation flow.
 
@@ -161,7 +161,7 @@ A salary is credited only when it is confirmed (PRD FR-07, FR-08, FR-18, §9.1):
 - **Monnify notification:** the webhook verifies the payment with Monnify's
   transaction lookup, records the receipt, matches the reserved account to its
   customer and credits the salary account.
-- **Admin test pay-in (FR-32):** **Fund sandbox** on a verified customer sends a
+- **Admin test pay-in (FR-32):** **Pay Salary** on a verified customer sends a
   test pay-in through the same confirmed-salary intake. Each pay-in is recorded
   in `admin_pay_ins` with the admin, amount, time, reference and split result,
   and listed under **Test Pay-ins and Splits** on `/admin`.
@@ -170,10 +170,17 @@ Both paths call `creditConfirmedSalary` (`apps/api/src/modules/salary-intake`).
 The deposit id is a UUIDv5 of the provider reference, and the reference is
 unique in the ledger, so duplicate notifications never credit or split twice.
 The customer's active rules then run automatically on that payment
-(`trigger = automatic`; Run Now records `manual`). Each pay cycle (Lagos
-calendar month) gets one automatic split, enforced by a unique index: a second
+(`trigger = automatic`; Run Now records `manual`). Each pay cycle gets one
+automatic split, enforced by a unique index on `(user_id, pay_cycle)`. For
+Monnify payments the cycle is the Lagos calendar month, so a second employer
 payment in the same month stays in the salary account until the customer uses
-Run Now. With no active rules, the salary stays in the salary account.
+Run Now. Each admin Pay Salary is its own cycle (`admin:<deposit id>`), so it
+always splits straight away. A deposit is never split twice. With no active
+rules, the salary stays in the salary account.
+
+The customer's Split Rules page has Run Now, Preview split and Add New Rule.
+The link to Sandbox disbursements lives under Account Details on Profile &
+Settings.
 
 A split's status follows its transfers (FR-19): pending while any transfer is
 open, successful when every allocation landed, partially completed when some
