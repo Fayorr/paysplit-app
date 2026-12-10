@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { Skeleton } from "@/components/skeleton";
 import { authRequest } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 
@@ -39,13 +40,12 @@ export function Welcome() {
     return () => controller.abort();
   }, [router]);
 
-  if (!account) {
+  if (error) {
     return (
       <AuthDialog mode="welcome" closeHref="/dashboard">
         <header className={styles.header}>
           <h1 id="auth-title">Welcome to PaySplit</h1>
-          {error ? <p role="alert">Could not load your account. Refresh to try again.</p>
-            : <p role="status">Loading your account…</p>}
+          <p role="alert">Could not load your account. Refresh to try again.</p>
         </header>
       </AuthDialog>
     );
@@ -56,7 +56,8 @@ export function Welcome() {
       <SuccessArtwork />
       <header className={`${styles.header} ${welcome.header}`}>
         <div>
-          <h1 id="auth-title">{account.firstName ? `Welcome to PaySplit, ${account.firstName}` : "Welcome to PaySplit"}</h1>
+          <h1 id="auth-title">{!account ? <>Welcome to PaySplit, <Skeleton width={110} height="0.9em" /></>
+            : account.firstName ? `Welcome to PaySplit, ${account.firstName}` : "Welcome to PaySplit"}</h1>
           <p>Your email is verified. Let’s personalise your profile and get your account ready to set up salary partitions.</p>
         </div>
         <ol className={welcome.steps}>

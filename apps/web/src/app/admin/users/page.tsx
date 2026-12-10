@@ -1,9 +1,14 @@
-import { AdminOverviewPage } from "@/features/admin/admin-overview";
+import { Suspense } from "react";
 
-export default async function AdminUsersPage({ searchParams }: {
-  searchParams: Promise<{ verification?: string | string[] }>;
-}) {
-  const { verification } = await searchParams;
-  const filter = verification === "verified" ? "Verified" : verification === "unverified" ? "Unverified" : "All";
-  return <AdminOverviewPage key={filter} mode="users" initialFilter={filter} />;
+import { AdminUsersPage } from "@/features/admin/admin-overview";
+import { AdminOverviewSkeleton } from "@/features/admin/admin-skeletons";
+
+// The verification filter is read from the URL in the browser, so the page itself is prerendered
+// and the skeleton streams in first.
+export default function AdminManageUsersPage() {
+  return (
+    <Suspense fallback={<AdminOverviewSkeleton mode="users" />}>
+      <AdminUsersPage />
+    </Suspense>
+  );
 }

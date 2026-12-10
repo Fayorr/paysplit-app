@@ -11,16 +11,21 @@ import { formatNaira } from "@/lib/money/naira";
 import { activityCategory, activityCategoryLabel, activityStatus, formatActivityDate, statusLabel } from "@/lib/sandbox-activity";
 
 import { ActivityCards, historyCard } from "./activity-cards";
+import { LoadingStatus, Skeleton } from "./skeleton";
 import styles from "./financial-table.module.css";
 
 const headings = ["Reference", "Destination", "Category", "Date", "Status", "Amount"];
+const skeletonWidths = [228, 96, 112, 116, 72, 64];
+const skeletonRows = [0, 1, 2, 3, 4];
 type Filter = { label: string; kind?: SandboxHistoryQuery["kind"] | "none" };
 type ActivityResult = { key: string; page?: SandboxHistoryPage; error?: string };
 
 export type LedgerRange = { from: string; to: string };
 
-export function ActivityLedger({ title, description, emptyTitle = "No activity yet", searchLabel, filters, walletId, onSelect, advanced, refreshKey = 0, onRangeChange }: {
+export function ActivityLedger({ title, description, emptyTitle = "No activity yet", searchLabel, filters, walletId, onSelect, advanced, refreshKey = 0, onRangeChange, preview }: {
   advanced?: boolean;
+  /** Renders the loading state without fetching, for route loading skeletons. */
+  preview?: boolean;
   refreshKey?: number;
   onRangeChange?: (range: LedgerRange) => void;
   title: string;
@@ -48,7 +53,7 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
   const page = current?.page;
 
   useEffect(() => {
-    if (kind === "none") return;
+    if (kind === "none" || preview) return;
     const request = new AbortController();
     getSandboxActivity({ walletId, kind, query, status: status || undefined, from: from || undefined, to: to || undefined }, request.signal).then(
       (page) => { if (!request.signal.aborted) setResult({ key, page }); },
@@ -63,7 +68,7 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
       extraRequest.current?.abort();
       extraRequest.current = null;
     };
-  }, [key, kind, query, router, walletId, status, from, to]);
+  }, [key, kind, query, router, walletId, status, from, to, preview]);
 
   async function loadMore() {
     if (!page?.nextCursor || kind === "none" || extraRequest.current) return;
@@ -143,21 +148,30 @@ export function ActivityLedger({ title, description, emptyTitle = "No activity y
                 <td>{formatNaira(entry.amountMinor)}</td>
               </tr>
             ))}
-            {entries.length === 0 && (
+            {loading && skeletonRows.map((row) => (
+              <tr className={styles.entry} key={`skeleton-${row}`} aria-hidden="true">
+                {skeletonWidths.map((width, cell) => <td key={cell}><Skeleton width={width} height={14} /></td>)}
+              </tr>
+            ))}
+            {entries.length === 0 && !loading && (
               <tr><td colSpan={headings.length}>
-                {loading ? <p role="status">Loading activity…</p> : current?.error ? <p role="alert">{current.error}</p>
+                {current?.error ? <p role="alert">{current.error}</p>
                   : <><strong>{emptyMessage}</strong><p>{description}</p></>}
               </td></tr>
             )}
           </tbody>
         </table>
       </div>
-      {loading ? <p className={styles.mobileStatus} role="status">Loading activity…</p>
+      {loading && <LoadingStatus label="Loading activity…" />}
+      {loading ? <div className={styles.mobileStatus} aria-hidden="true">
+        {skeletonRows.slice(0, 3).map((row) => <Skeleton key={row} block height={72} radius={16} style={{ marginBottom: 8 }} />)}
+      </div>
         : current?.error && entries.length === 0 ? <p className={styles.mobileStatus} role="alert">{current.error}</p>
         : <ActivityCards cards={entries.map((entry) => historyCard(entry, onSelect))}
           empty={<><strong>{search.trim() ? "No matching activity" : emptyTitle}</strong><p>{description}</p></>} />}
       <footer className={styles.footer}>
-        <span>{entries.length} {entries.length === 1 ? "activity entry" : "activity entries"}{page?.nextCursor ? " shown" : ""}</span>
+        {loading ? <Skeleton width={110} height={14} />
+          : <span>{entries.length} {entries.length === 1 ? "activity entry" : "activity entries"}{page?.nextCursor ? " shown" : ""}</span>}
         {entries.length > 0 && current?.error && <span role="alert">{current.error}</span>}
         {page?.nextCursor && <button type="button" disabled={loadingMore} onClick={() => void loadMore()}>
           {loadingMore ? "Loading…" : "Load more"}

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import { LoadingStatus, Skeleton } from "@/components/skeleton";
 import { listBeneficiaries } from "@/lib/api/beneficiaries";
 import { ApiRequestError } from "@/lib/api/client";
 import { getSandboxOverview, simulateSandboxDisbursement } from "@/lib/api/monnify-sandbox";
@@ -127,7 +128,23 @@ export function SandboxWorkspace() {
           <p>Send a simulated payment to a saved beneficiary from your test salary balance.</p>
         </header>
 
-        {state.status === "loading" && <p role="status">Loading sandbox…</p>}
+        {state.status === "loading" && <>
+          <LoadingStatus label="Loading sandbox…" />
+          <div className={styles.grid} aria-hidden="true">
+            <section className={styles.balance}>
+              <h2>Available test balance</h2>
+              <strong><Skeleton tone="dark" width={180} height="0.9em" /></strong>
+              <p><Skeleton tone="dark" width={150} height={14} /></p>
+              <Skeleton tone="dark" width={120} height={14} />
+            </section>
+            <div className={styles.form}>
+              <h2>Simulate a disbursement</h2>
+              <Skeleton block height={56} radius={8} />
+              <Skeleton block height={56} radius={8} />
+              <Skeleton width={170} height={36} radius={8} />
+            </div>
+          </div>
+        </>}
         {state.status === "error" && <p role="alert">{state.message}</p>}
         {state.status === "ready" && (
           <>

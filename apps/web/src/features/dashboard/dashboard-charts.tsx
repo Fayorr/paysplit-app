@@ -2,6 +2,7 @@ import type { SandboxCashFlow, SandboxFinancialSummary } from "@paysplit/contrac
 import Image from "next/image";
 import Link from "next/link";
 
+import { Skeleton } from "@/components/skeleton";
 import { formatNaira } from "@/lib/money/naira";
 
 import styles from "./dashboard.module.css";
@@ -21,16 +22,23 @@ function chartMonth(month: string) {
   return monthLabel.format(new Date(`${month}-01T00:00:00Z`));
 }
 
-function chartAmount(amount: number | undefined) {
-  return amount === undefined ? "—" : formatNaira(amount);
+function chartAmount(amount: number | undefined, loading = false, width: string | number = 120) {
+  if (amount !== undefined) return formatNaira(amount);
+  return loading ? <Skeleton width={width} height="0.9em" /> : "—";
 }
 
-export function CashFlowChart({ now, summary, title = "Salary Allocation & Split Cash Flow" }: {
-  now: Date;
+export function CashFlowChart({ now, summary, loading = false, title = "Salary Allocation & Split Cash Flow" }: {
+  /** Null until the page runs in the browser; month labels show as placeholders until then. */
+  now: Date | null;
   summary?: SandboxFinancialSummary | null;
+  /** Shows placeholders for amounts that are still loading. */
+  loading?: boolean;
   title?: string;
 }) {
-  const months = summary?.months ?? emptyMonths(now);
+  const knownMonths = summary?.months ?? (now ? emptyMonths(now) : null);
+  const months = knownMonths ?? Array.from({ length: 9 }, (_, index) => ({
+    month: `pending-${index}`, depositedMinor: 0, walletMinor: 0, beneficiaryMinor: 0,
+  }));
   const peak = Math.max(0, ...months.map(({ walletMinor, beneficiaryMinor }) => walletMinor + beneficiaryMinor));
   const deposited = months.reduce((sum, month) => sum + month.depositedMinor, 0);
   const monthDescriptions = months
@@ -43,8 +51,8 @@ export function CashFlowChart({ now, summary, title = "Salary Allocation & Split
       <div className={styles.chartHeading}>
         <div>
           <h2>{title}</h2>
-          <strong>{chartAmount(summary === undefined ? undefined : deposited)}</strong>
-          {summary && <p>Salary received in the displayed months</p>}
+          <strong>{chartAmount(summary === undefined ? undefined : deposited, loading, 200)}</strong>
+          {(summary || loading) && <p>Salary received in the displayed months</p>}
         </div>
         <div className={styles.legend}><span>Wallets</span><span>Beneficiaries</span></div>
       </div>
@@ -55,8 +63,8 @@ export function CashFlowChart({ now, summary, title = "Salary Allocation & Split
         </div>
         <div className={styles.plot} aria-hidden="true">
           {months.map(({ month, walletMinor, beneficiaryMinor }) => (
-            <div className={styles.chartColumn} key={month}
-              title={`${chartMonth(month)} · Wallets ${formatNaira(walletMinor)} · Beneficiaries ${formatNaira(beneficiaryMinor)}`}>
+            <div className={styles.chartColumn} key={month} title={knownMonths
+              ? `${chartMonth(month)} · Wallets ${formatNaira(walletMinor)} · Beneficiaries ${formatNaira(beneficiaryMinor)}` : undefined}>
               {peak > 0 && <>
                 <span className={styles.walletBar} style={{ height: `${walletMinor / peak * 100}%` }} />
                 <span className={styles.beneficiaryBar} style={{ height: `${beneficiaryMinor / peak * 100}%` }} />
@@ -65,14 +73,14 @@ export function CashFlowChart({ now, summary, title = "Salary Allocation & Split
           ))}
         </div>
         <div className={styles.months} aria-hidden="true">
-          {months.map(({ month }) => <span key={month}>{chartMonth(month)}</span>)}
+          {months.map(({ month }) => <span key={month}>{knownMonths ? chartMonth(month) : <Skeleton width={36} height={12} />}</span>)}
         </div>
       </div>
     </section>
   );
 }
 
-export function SalaryPartition({ summary }: { summary?: SandboxFinancialSummary | null }) {
+export function SalaryPartition({ summary, loading = false }: { summary?: SandboxFinancialSummary | null; loading?: boolean }) {
   const wallet = summary?.walletMinor ?? 0;
   const beneficiary = summary?.beneficiaryMinor ?? 0;
   const remaining = summary?.salaryBalanceMinor ?? 0;
@@ -91,11 +99,11 @@ export function SalaryPartition({ summary }: { summary?: SandboxFinancialSummary
           <div className={styles.partitionRing} aria-hidden="true"
             style={{ backgroundImage: `conic-gradient(var(--partition-blue) 0 ${walletEnd}%, #171918 ${walletEnd}% ${beneficiaryEnd}%, #e4e4e4 ${beneficiaryEnd}% 100%)` }} />
           <Image className={styles.ringInner} src="/dashboard/ring-inner.png" width={172} height={172} alt="" />
-          <span>Salary Remaining<strong>{chartAmount(summary === undefined ? undefined : remaining)}</strong></span>
+          <span>Salary Remaining<strong>{chartAmount(summary === undefined ? undefined : remaining, loading, 96)}</strong></span>
         </div>
         <div className={styles.breakdown}>
-          <Link href="/destinations"><strong>{chartAmount(summary === undefined ? undefined : wallet)}</strong>Wallets</Link>
-          <Link href="/destinations/beneficiaries"><strong>{chartAmount(summary === undefined ? undefined : beneficiary)}</strong>Beneficiaries</Link>
+          <Link href="/destinations"><strong>{chartAmount(summary === undefined ? undefined : wallet, loading, 90)}</strong>Wallets</Link>
+          <Link href="/destinations/beneficiaries"><strong>{chartAmount(summary === undefined ? undefined : beneficiary, loading, 90)}</strong>Beneficiaries</Link>
         </div>
       </div>
     </section>

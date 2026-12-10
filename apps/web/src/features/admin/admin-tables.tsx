@@ -142,3 +142,32 @@ export function SalaryReceiptTable({ receipts, users }: { receipts: AdminSalaryR
     )}
   </>;
 }
+
+export function MetricCards({ metrics }: { metrics: { label: string; value: ReactNode; caption?: string; href?: string }[] }) {
+  return <div className={styles.metrics} data-count={metrics.length}>
+    {metrics.map(({ label, value, caption, href }) => {
+      const content = <>
+        <span className={styles.metricLabel}>{label}
+          {href && <Image src="/wallets/view.svg" width={14} height={14} alt="" />}
+        </span>
+        <strong>{value}</strong>
+        {caption && <span className={styles.metricCaption}>{caption}</span>}
+      </>;
+      return href
+        ? <Link className={styles.metric} key={label} href={href}>{content}</Link>
+        : <div className={styles.metric} key={label}>{content}</div>;
+    })}
+  </div>;
+}
+
+export function AdminHeading({ title, breadcrumbs, action }: { title: string; breadcrumbs?: ReactNode; action?: ReactNode }) {
+  return <header className={styles.heading}>
+    <div>
+      <h1>{title}</h1>
+      {breadcrumbs && <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
+        <Link href="/admin">Dashboard</Link><span aria-hidden="true">/</span>{breadcrumbs}
+      </nav>}
+    </div>
+    {action}
+  </header>;
+}
