@@ -158,9 +158,6 @@ export function SplitRulesWorkspace({ initialDestination }: { initialDestination
           </div>
           <div className={styles.titleActions}>
             {loading && <TitleActionsSkeleton />}
-            {hasSandboxAccount && (
-              <Link href="/dashboard/disbursements" className={`${styles.primary} ${styles.previewButton}`}>Sandbox disbursements</Link>
-            )}
             {hasSandboxAccount && hasActiveRules && (
               <button className={styles.primary} type="button" onClick={() => setShowSandboxSplit(true)}>Run Now</button>
             )}

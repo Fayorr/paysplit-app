@@ -35,7 +35,7 @@ export function SandboxFundingAction({ user }: { user: AdminUser }) {
   }
 
   return <button type="button" className={styles.primary} onClick={() => openFunding(user.account)}>
-    {user.salaryAccount ? "Fund sandbox" : "Set up sandbox account"}
+    {user.salaryAccount ? "Pay Salary" : "Set up sandbox account"}
   </button>;
 }
 
@@ -63,7 +63,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
     <p role="alert">{state.message}</p>
   </main>;
   if (state.status !== "ready") return <AdminOverviewSkeleton mode={mode} firstName={account.firstName}
-    actions={<><PaydayRunAction /><Link className={styles.primary} href="/admin/users?verification=verified">Fund Sandbox Account</Link></>} />;
+    actions={<><PaydayRunAction /><Link className={styles.primary} href="/admin/users?verification=verified">Pay Salary</Link></>} />;
 
   const { users, receipts, confirmedSalaryMinor } = state.data;
   const verified = users.filter((user) => user.verification === "complete").length;
@@ -98,7 +98,7 @@ export function AdminOverviewPage({ mode, initialFilter = "All" }: {
         <div><h1>{greeting}, {account.firstName || "Admin"}!</h1><p><strong>{today.weekday},</strong> {today.month} {ordinal(today.day)}, {today.year}</p></div>
         <div className={styles.headingActions}>
           <PaydayRunAction />
-          <Link className={styles.primary} href="/admin/users?verification=verified">Fund Sandbox Account</Link>
+          <Link className={styles.primary} href="/admin/users?verification=verified">Pay Salary</Link>
         </div>
       </header> : <AdminHeading title="Users" breadcrumbs={<span aria-current="page">Manage Users</span>} />}
       <MetricCards metrics={metrics} />

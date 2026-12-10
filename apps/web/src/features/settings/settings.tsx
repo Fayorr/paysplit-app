@@ -201,6 +201,7 @@ function SettingsContent({ overview }: { overview: ProfileOverview | null }) {
                 <div><dt>Bank Name</dt><dd>{bankNameText(salary)}</dd></div>
               </dl>
               <p>{salary.account ? "Your dedicated salary collection account. Give these details to your payroll team." : "Your dedicated account appears once it has been set up."}</p>
+              {salary.account && <Link className={frame.secondary} href="/dashboard/disbursements">Sandbox disbursements</Link>}
             </div>
           )}
           {section === "notifications" && (
@@ -247,6 +248,7 @@ function SettingsContent({ overview }: { overview: ProfileOverview | null }) {
             <span>Salary Account Number</span>
             <strong className={styles.number}>{salary.loading ? <Skeleton width={150} height="0.9em" /> : accountNumberText(salary)}</strong>
             <p>{salary.loading ? <Skeleton width={200} height={14} /> : salary.account ? `${salary.account.bankName} · ${fullName}` : "Your dedicated account appears once it has been set up."}</p>
+            {salary.account && <Link className={frame.secondary} href="/dashboard/disbursements">Sandbox disbursements</Link>}
           </div>
           <WalletSummary wallets={wallets} loading={walletState === "loading"} unavailable={walletState === "error"}
             create={() => router.push("/destinations")} />
