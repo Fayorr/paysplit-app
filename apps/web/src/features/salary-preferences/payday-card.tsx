@@ -4,6 +4,7 @@ import type { ExpectedPayday } from "@paysplit/contracts/salary-preferences";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
+import { LoadingStatus, Skeleton } from "@/components/skeleton";
 import { ApiRequestError } from "@/lib/api/client";
 import { getSalaryPreferences } from "@/lib/api/salary-preferences";
 import type { PaydayLocation, PaydayState } from "@/types/pages/salary-preferences";
@@ -25,6 +26,34 @@ const titles: Record<PaydayLocation, string> = {
   setup: "Expected Payday Day of Month",
   settings: "Expected Payday Day of Month",
 };
+
+/** The payday card as it looks while loading, for route loading skeletons. */
+export function PaydayCardSkeleton({ location }: { location: PaydayLocation }) {
+  return (
+    <section className={styles.card} data-location={location} aria-label={titles[location]}>
+      <div className={styles.heading}>
+        <h2>{titles[location]}</h2>
+        <PaydayButtonSkeleton location={location} />
+      </div>
+      <PaydayBodySkeleton location={location} />
+    </section>
+  );
+}
+
+function PaydayButtonSkeleton({ location }: { location: PaydayLocation }) {
+  return <Skeleton width={location === "dashboard" ? 84 : 110} height={location === "dashboard" ? 32 : 40} radius={8} />;
+}
+
+function PaydayBodySkeleton({ location }: { location: PaydayLocation }) {
+  // The dashboard card is narrow, so its caption wraps onto two lines.
+  return <>
+    <LoadingStatus label="Loading expected payday…" />
+    <span className={styles.date} aria-hidden="true"><Skeleton width="min(170px, 100%)" height="0.9em" /></span>
+    <p aria-hidden="true">{location === "dashboard"
+      ? <><Skeleton width="90%" height={14} /><br /><Skeleton width="45%" height={14} /></>
+      : <Skeleton width="60%" height={14} />}</p>
+  </>;
+}
 
 export function PaydayCard({ location }: { location: PaydayLocation }) {
   const router = useRouter();
@@ -62,6 +91,7 @@ export function PaydayCard({ location }: { location: PaydayLocation }) {
     <section className={styles.card} data-location={location} aria-labelledby={titleId}>
       <div className={styles.heading}>
         <h2 id={titleId}>{titles[location]}</h2>
+        {state.status === "loading" && <PaydayButtonSkeleton location={location} />}
         {state.status === "ready" && (
           <button className={styles.secondary} type="button" onClick={() => {
             setNotice("");
@@ -71,7 +101,7 @@ export function PaydayCard({ location }: { location: PaydayLocation }) {
           </button>
         )}
       </div>
-      {state.status === "loading" && <p role="status">Loading expected payday…</p>}
+      {state.status === "loading" && <PaydayBodySkeleton location={location} />}
       {state.status === "error" && (
         <div className={styles.heading}>
           <p role="alert">Could not load your expected payday.</p>

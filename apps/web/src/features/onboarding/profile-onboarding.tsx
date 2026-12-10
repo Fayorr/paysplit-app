@@ -7,8 +7,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { CustomerActions } from "@/components/customer-actions";
+import { CustomerActions, CustomerActionsSkeleton } from "@/components/customer-actions";
 import { CustomerHeader } from "@/components/customer-header";
+import { LoadingStatus, Skeleton } from "@/components/skeleton";
 import { ApiRequestError } from "@/lib/api/client";
 import { getNigeriaSandboxProgress } from "@/lib/api/identity-verification";
 import { getProfileOverview, saveProfileBasics } from "@/lib/api/profile";
@@ -121,7 +122,7 @@ export function ProfileOnboarding() {
   return (
     <div className={styles.screen}>
       <div className={styles.header}>
-        <CustomerHeader current="/dashboard" tabs={false} actions={overview && <CustomerActions account={overview.account} />} />
+        <CustomerHeader current="/dashboard" tabs={false} actions={overview ? <CustomerActions account={overview.account} /> : <CustomerActionsSkeleton />} />
       </div>
       <main className={styles.main}>
         <div className={styles.titleBar}>
@@ -135,7 +136,16 @@ export function ProfileOnboarding() {
           </nav>
         </div>
 
-        {state.status === "loading" && <p role="status">Loading your profile…</p>}
+        {state.status === "loading" && <>
+          <LoadingStatus label="Loading your profile…" />
+          <div className={styles.layout} aria-hidden="true">
+            <div className={styles.sidebar}><Skeleton block height={700} radius={16} /></div>
+            <div className={styles.workspace}>
+              <div className={styles.toolbar}><Skeleton width={90} height={18} /><Skeleton width={90} height={18} /></div>
+              <Skeleton block height={690} radius={20} />
+            </div>
+          </div>
+        </>}
         {state.status === "error" && <p role="alert">{state.message}</p>}
         {overview && (
           <div className={styles.layout}>

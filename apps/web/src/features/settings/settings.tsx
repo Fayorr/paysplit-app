@@ -13,6 +13,7 @@ import frame from "@/components/account-workspace.module.css";
 import { WalletSummary } from "@/features/dashboard/dashboard-activity";
 import { useIdentityProgress } from "@/features/onboarding/use-identity-progress";
 import { PaydayCard } from "@/features/salary-preferences/payday-card";
+import { Skeleton } from "@/components/skeleton";
 import { authRequest } from "@/lib/api/auth";
 import { getNotificationPreferences, saveNotificationPreferences } from "@/lib/api/monnify-sandbox";
 import { getWallets } from "@/lib/api/wallets";
@@ -48,7 +49,10 @@ export function Settings() {
   );
 }
 
-function SettingsContent({ overview: { account, profile } }: { overview: ProfileOverview }) {
+/** Renders the full layout at once; account details stream in when the profile arrives. */
+function SettingsContent({ overview }: { overview: ProfileOverview | null }) {
+  const account = overview?.account;
+  const profile = overview?.profile ?? null;
   const router = useRouter();
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [walletState, setWalletState] = useState<"loading" | "ready" | "error">("loading");
@@ -59,11 +63,13 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
   const [section, setSection] = useState<MobileSection | null>(null);
   const salary = useSalaryDetails();
   const [signingOut, setSigningOut] = useState<"" | "confirm" | "busy" | "failed">("");
-  const identity = useIdentityProgress(account.id);
+  const identity = useIdentityProgress(account?.id);
   const verificationStatus = identity.status === "ready" ? verificationLabels[identity.progress.stage]
-    : identity.status === "loading" ? "Checking…" : "Unavailable";
-  const fullName = [account.firstName, account.lastName].filter(Boolean).join(" ") || "Your account";
-  const initials = [account.firstName, account.lastName].flatMap((name) => Array.from(name).slice(0, 1)).join("") || "PS";
+    : identity.status === "loading" ? <Skeleton width={96} height={14} /> : "Unavailable";
+  const fullName = account ? [account.firstName, account.lastName].filter(Boolean).join(" ") || "Your account" : "";
+  const initials = account ? [account.firstName, account.lastName].flatMap((name) => Array.from(name).slice(0, 1)).join("") || "PS" : "";
+  const nameText = account ? fullName : <Skeleton width={150} height="0.9em" />;
+  const accountId = account ? account.id : <Skeleton width={220} height={14} />;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -102,6 +108,7 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
 
   async function copyId() {
     try {
+      if (!account) return;
       await navigator.clipboard.writeText(account.id);
       setCopyStatus("Account ID copied.");
     } catch {
@@ -132,10 +139,10 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
         <nav className={styles.menu} aria-label="Profile">
           <button type="button" className={styles.menuProfile} onClick={() => setSection("details")}>
             <span className={styles.avatar} aria-hidden="true">{initials.toLocaleUpperCase("en-NG")}</span>
-            <span><strong>{fullName}</strong><small>{account.email}</small></span>
+            <span><strong>{nameText}</strong><small>{account ? account.email : <Skeleton width={170} height={12} />}</small></span>
             <Chevron />
           </button>
-          <p className={styles.accountId}>Account ID: <span>{account.id}</span>
+          <p className={styles.accountId}>Account ID: <span>{accountId}</span>
             <button type="button" aria-label="Copy account ID" onClick={() => void copyId()}>
               <Image src="/account/copy.svg" width={18} height={18} alt="" />
             </button>
@@ -178,10 +185,10 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
             <div className={styles.stack}>
               <span className={styles.bigAvatar} aria-hidden="true">{initials.toLocaleUpperCase("en-NG")}</span>
               <label>Full Name<input value={fullName} readOnly /></label>
-              <label>Email Address<input type="email" value={account.email} readOnly /></label>
-              <label>Mobile Phone Number<input type="tel" value={profile?.phoneNumber ?? ""} placeholder="Add in profile setup" readOnly /></label>
-              <label>Employer<input value={salary.income?.employer ?? ""} placeholder={salary.loading ? "Loading…" : "Not set"} readOnly /></label>
-              <label>Monthly Salary Amount<input value={salaryAmountText(salary)} placeholder={salary.loading ? "Loading…" : "Not set"} readOnly /></label>
+              <label>Email Address<input type="email" value={account?.email ?? ""} readOnly /></label>
+              <label>Mobile Phone Number<input type="tel" value={profile?.phoneNumber ?? ""} placeholder={account ? "Add in profile setup" : ""} readOnly /></label>
+              <label>Employer<input value={salary.income?.employer ?? ""} placeholder={salary.loading ? "" : "Not set"} readOnly /></label>
+              <label>Monthly Salary Amount<input value={salaryAmountText(salary)} placeholder={salary.loading ? "" : "Not set"} readOnly /></label>
               <PaydayCard location="settings" />
             </div>
           )}
@@ -190,7 +197,7 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
               <span>Account Number</span>
               <strong>{accountNumberText(salary)}</strong>
               <dl>
-                <div><dt>Account Name</dt><dd>{fullName}</dd></div>
+                <div><dt>Account Name</dt><dd>{nameText}</dd></div>
                 <div><dt>Bank Name</dt><dd>{bankNameText(salary)}</dd></div>
               </dl>
               <p>{salary.account ? "Your dedicated salary collection account. Give these details to your payroll team." : "Your dedicated account appears once it has been set up."}</p>
@@ -204,7 +211,7 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
           )}
           {section === "password" && (
             <div className={styles.stack}>
-              <p>To change your password, we send a six-digit code to {account.email}. Enter it with your new password.</p>
+              <p>To change your password, we send a six-digit code to {account?.email ?? "your email address"}. Enter it with your new password.</p>
               <Link className={frame.primary} href="/forgot-password">Change Password</Link>
             </div>
           )}
@@ -221,10 +228,10 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
         <section className={styles.profileCard}>
           <div className={styles.identity}>
             <span aria-hidden="true">{initials.toLocaleUpperCase("en-NG")}</span>
-            <div><h2>{fullName}</h2><p>Email verified</p></div>
+            <div><h2>{nameText}</h2><p>Email verified</p></div>
           </div>
           <dl>
-            <div><dt>Account ID</dt><dd><span title={account.id}>{account.id}</span>
+            <div><dt>Account ID</dt><dd><span title={account?.id}>{accountId}</span>
               <button type="button" aria-label="Copy account ID" onClick={() => void copyId()}>
                 <Image src="/account/copy.svg" width={24} height={24} alt="" />
               </button>
@@ -238,8 +245,8 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
           <h2 id="salary-account">Account Details</h2>
           <div className={styles.box}>
             <span>Salary Account Number</span>
-            <strong className={styles.number}>{accountNumberText(salary)}</strong>
-            <p>{salary.account ? `${salary.account.bankName} · ${fullName}` : "Your dedicated account appears once it has been set up."}</p>
+            <strong className={styles.number}>{salary.loading ? <Skeleton width={150} height="0.9em" /> : accountNumberText(salary)}</strong>
+            <p>{salary.loading ? <Skeleton width={200} height={14} /> : salary.account ? `${salary.account.bankName} · ${fullName}` : "Your dedicated account appears once it has been set up."}</p>
           </div>
           <WalletSummary wallets={wallets} loading={walletState === "loading"} unavailable={walletState === "error"}
             create={() => router.push("/destinations")} />
@@ -251,15 +258,15 @@ function SettingsContent({ overview: { account, profile } }: { overview: Profile
       <div className={styles.group}>
         <h2>Personal details</h2>
         <div className={`${styles.box} ${styles.fields}`}>
-          <label>First name<input value={account.firstName} readOnly /></label>
-          <label>Last name<input value={account.lastName} readOnly /></label>
-          <label>Email address<input type="email" value={account.email} readOnly /></label>
-          <label>Phone Number<input type="tel" value={profile?.phoneNumber ?? ""} placeholder="Add in profile setup" readOnly /></label>
+          <label>First name<input value={account?.firstName ?? ""} readOnly /></label>
+          <label>Last name<input value={account?.lastName ?? ""} readOnly /></label>
+          <label>Email address<input type="email" value={account?.email ?? ""} readOnly /></label>
+          <label>Phone Number<input type="tel" value={profile?.phoneNumber ?? ""} placeholder={account ? "Add in profile setup" : ""} readOnly /></label>
         </div>
         <h2>Salary Income Source</h2>
         <div className={`${styles.box} ${styles.fields}`}>
-          <label className={styles.wide}>Employer<input value={salary.income?.employer ?? ""} placeholder={salary.loading ? "Loading…" : "Not set"} readOnly /></label>
-          <label>Monthly Salary Amount<input value={salaryAmountText(salary)} placeholder={salary.loading ? "Loading…" : "Not set"} readOnly /></label>
+          <label className={styles.wide}>Employer<input value={salary.income?.employer ?? ""} placeholder={salary.loading ? "" : "Not set"} readOnly /></label>
+          <label>Monthly Salary Amount<input value={salaryAmountText(salary)} placeholder={salary.loading ? "" : "Not set"} readOnly /></label>
           <PaydayCard location="settings" />
         </div>
         <h2>Notifications</h2>

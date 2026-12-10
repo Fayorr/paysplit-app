@@ -10,9 +10,10 @@ import { getAdminUser } from "@/lib/api/admin";
 import { formatNaira } from "@/lib/money/naira";
 import { formatAllocation } from "@/lib/money/split-allocation";
 
-import { AdminHeading, MetricCards, SandboxFundingAction } from "./admin-overview";
+import { SandboxFundingAction } from "./admin-overview";
 import { AdminAvatar, adminName, useAdmin } from "./admin-shell";
-import { AdminPanel, AdminSearch, AdminTable, SalaryReceiptTable, Status, VerificationStatus, adminDate, countryName, ordinal } from "./admin-tables";
+import { AdminHeading, AdminPanel, AdminSearch, AdminTable, MetricCards, SalaryReceiptTable, Status, VerificationStatus, adminDate, countryName, ordinal } from "./admin-tables";
+import { AdminUserSkeleton } from "./admin-skeletons";
 import { useAdminResource } from "./use-admin-resource";
 import styles from "./admin.module.css";
 
@@ -127,10 +128,11 @@ export function AdminUserPage({ id }: { id: string }) {
   const { state } = useAdminResource(load, fundingRevision);
   const [tab, setTab] = useState<typeof tabs[number]>("Transactions");
 
-  if (state.status !== "ready") return <main className={styles.main}>
+  if (state.status === "error") return <main className={styles.main}>
     <AdminHeading title="Users" breadcrumbs={<Link href="/admin/users">Manage Users</Link>} />
-    {state.status === "error" ? <p role="alert">{state.message}</p> : <p role="status">Loading user details…</p>}
+    <p role="alert">{state.message}</p>
   </main>;
+  if (state.status !== "ready") return <AdminUserSkeleton />;
 
   const details = state.data;
   const { user } = details;
