@@ -1,22 +1,10 @@
 import { z } from "zod";
 
+import type { PayoutProvider, ProviderTransferOutcome, TransferInstruction } from "../payouts/types.js";
+
+export type { ProviderTransferOutcome, TransferInstruction } from "../payouts/types.js";
+
 const flutterwaveApi = "https://api.flutterwave.com/v3";
-
-/** What a provider call tells PaySplit about one transfer attempt. */
-export type ProviderTransferOutcome =
-  | { kind: "successful"; providerStatus: string; providerId: string | null; detail: string | null }
-  | { kind: "failed"; providerStatus: string; providerId: string | null; detail: string | null }
-  | { kind: "processing"; providerStatus: string; providerId: string | null; detail: string | null }
-  /** Timeout, outage or unreadable answer: the attempt must be looked up before anything is retried. */
-  | { kind: "uncertain"; providerStatus: string | null; providerId: null; detail: string };
-
-export type TransferInstruction = {
-  reference: string;
-  bankCode: string;
-  accountNumber: string;
-  amountMinor: number;
-  narration: string;
-};
 
 const transferSchema = z.object({
   id: z.union([z.number(), z.string()]).transform(String),
@@ -139,3 +127,14 @@ export async function sendTransfer(instruction: TransferInstruction): Promise<Pr
     return { kind: "uncertain", providerStatus: null, providerId: null, detail: "Flutterwave did not respond in time." };
   }
 }
+
+export const flutterwaveProvider: PayoutProvider = {
+  id: "flutterwave",
+  label: "Flutterwave",
+  isConfigured: () => flutterwaveKey() !== null,
+  reference: providerReference,
+  sendTransfer,
+  findTransfer,
+  availableBalanceMinor: availablePayoutBalanceMinor,
+  ignoresBalance: () => process.env.FLUTTERWAVE_SANDBOX_OUTCOME?.trim() === "success",
+};

@@ -539,7 +539,7 @@ const paths: Record<string, Record<string, Operation>> = {
   "/monnify-sandbox/splits": op("post", {
     tags: [], summary: "Run Now: execute the reviewed split",
     description: "Needs the `reviewToken` from the review, so the user confirms exactly what they saw. " +
-      "Wallet allocations post ledger legs atomically; beneficiary allocations open Flutterwave transfers. 30/min rate limit.",
+      "Wallet allocations post ledger legs atomically; beneficiary allocations open transfers on the configured payout rail (Flutterwave, Monnify or simulated). 30/min rate limit.",
     requestBody: body(input(sandboxSplitConfirmationSchema)),
     responses: { 200: json(ref("SandboxSplitResult")), 409: error("KYC incomplete, the preview is stale, or the deposit was already split.") },
   }, "Money"),
@@ -554,7 +554,7 @@ const paths: Record<string, Record<string, Operation>> = {
   }, "Transfers"),
   "/monnify-sandbox/transfers/{id}": op("get", {
     tags: [], summary: "Transfer detail with every provider attempt",
-    description: "Re-checks an open transfer with Flutterwave before answering.",
+    description: "Re-checks an open transfer with its payout provider before answering.",
     parameters: [idParam("Transfer id")], responses: { 200: json(ref("BeneficiaryTransferDetail")), 404: error("Transfer not found.") },
   }, "Transfers"),
   "/monnify-sandbox/transfers/{id}/retry": op("post", {
@@ -697,7 +697,7 @@ export const openApiDocument = {
       "",
       "**Money.** All amounts are integers in kobo (`…Minor`). Errors are `{ \"error\": string, \"code\"?: string }`.",
       "",
-      "**Sandbox.** Every provider runs in test mode: Monnify (collections), Flutterwave (payouts), Paystack/Kora (bank lookup),",
+      "**Sandbox.** Every provider runs in test mode: Monnify (collections), Flutterwave or Monnify Disbursements (payouts, PAYOUT_PROVIDER; `simulated` for demos), Paystack/Kora (bank lookup),",
       "Prembly/Dojah/Didit (KYC). No real money moves.",
     ].join("\n"),
   },
