@@ -231,7 +231,11 @@ transfer retried after switching goes out on the new rail.
   `PENDING_AUTHORIZATION` and the transfer waits with "Waiting for Monnify OTP
   approval". Destination names are checked with Monnify's name enquiry; set
   `MONNIFY_SANDBOX_DESTINATION=<bankCode>:<account>` if Monnify's sandbox cannot
-  resolve the saved beneficiary.
+  resolve the saved beneficiary. Monnify only accepts disbursement calls from
+  whitelisted static IPs, and Render's outbound IPs are shared ranges, so set
+  `MONNIFY_PROXY_URL` to a static-IP proxy (Fixie, QuotaGuard Static): every
+  Monnify call then tunnels through it (`integrations/monnify/proxy.ts`), and
+  the proxy's two IPs are the ones to give Monnify.
 - **Simulated** is a demo fallback: every transfer settles as successful
   (`SIMULATED_SUCCESS`) through the normal ledger, receipt and email path, and
   the transaction panel, receipt and email say it was simulated and no money moved.
