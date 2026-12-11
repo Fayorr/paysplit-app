@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { PayoutProvider, ProviderTransferOutcome, TransferInstruction } from "../payouts/types.js";
+import { monnifyFetch } from "./proxy.js";
 import { loginToMonnifySandbox, sandboxOrigin } from "./sandbox.js";
 
 /**
@@ -65,7 +66,7 @@ export function classifyMonnifyStatus(status: string, providerId: string | null,
 async function call(path: string, init: RequestInit, timeoutMs: number) {
   const signal = AbortSignal.timeout(timeoutMs);
   const authorization = await loginToMonnifySandbox(signal);
-  const response = await fetch(new URL(path, sandboxOrigin), {
+  const response = await monnifyFetch(new URL(path, sandboxOrigin), {
     ...init,
     headers: { Authorization: authorization, "Content-Type": "application/json" },
     redirect: "error",

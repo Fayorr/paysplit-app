@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
+import { monnifyFetch } from "./proxy.js";
 
 export const sandboxOrigin = "https://sandbox.monnify.com";
 const reservedAccountsPath = "/api/v2/bank-transfer/reserved-accounts";
@@ -54,7 +55,7 @@ export function monnifySandboxCredentials() {
 async function requestMonnify(
   path: string, authorization: string, signal: AbortSignal, method: "GET" | "POST" = "GET", input?: object,
 ) {
-  const response = await fetch(new URL(path, sandboxOrigin), {
+  const response = await monnifyFetch(new URL(path, sandboxOrigin), {
     method,
     headers: { Authorization: authorization, ...(input && { "Content-Type": "application/json" }) },
     body: input && JSON.stringify(input),
