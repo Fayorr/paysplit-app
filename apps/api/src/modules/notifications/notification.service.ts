@@ -1,5 +1,6 @@
 import type { NotificationPreferences } from "@paysplit/contracts/monnify-sandbox";
 
+import { simulatedPrefix } from "../../integrations/payouts/simulated.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { formatMinor } from "../statements/money.js";
 
@@ -117,6 +118,7 @@ export async function notifyTransferOutcome(userId: string, transferId: string, 
     return notify(userId, "disbursement_receipt", `receipt:${transferId}`, "Transfer receipt", [
       `${formatMinor(Number(data.amount_minor))} was paid to ${destination}.`,
       `Reference: ${data.provider_reference ?? transferId}`,
+      ...(data.provider_reference?.startsWith(simulatedPrefix) ? ["This was a simulated payout for the demo: no real money moved."] : []),
       "Download the receipt from Transactions in PaySplit.",
     ]);
   }

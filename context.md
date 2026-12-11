@@ -214,6 +214,32 @@ dialog fails with "merchantId is not allowed to be empty"; then set
 `FLUTTERWAVE_SANDBOX_OUTCOME=success` so transfers use Flutterwave's mock-success
 references, which skip the balance check here and are retried automatically.
 
+#### Payout providers
+
+Payouts go through a provider port (`apps/api/src/integrations/payouts`).
+`PAYOUT_PROVIDER` picks the rail for new attempts: `flutterwave` (default),
+`monnify` or `simulated`. The attempt reference names its rail
+(`PS_…` Flutterwave, `MNFYD_PS_…` Monnify, `SIM_PS_…` simulated), so an attempt
+already sent is always reconciled with the provider it went to, and a failed
+transfer retried after switching goes out on the new rail.
+
+- **Monnify Disbursements** (`POST /api/v2/disbursements/single`, status via
+  `/single/summary`, balance via `/wallet-balance`) uses the collection keys plus
+  `MONNIFY_TEST_WALLET_ACCOUNT_NUMBER`. The Monnify account needs Disbursements
+  enabled (Settings > Preferences, reviewed by Monnify) and support must switch
+  off the per-transfer emailed OTP; until then Monnify answers
+  `PENDING_AUTHORIZATION` and the transfer waits with "Waiting for Monnify OTP
+  approval". Destination names are checked with Monnify's name enquiry; set
+  `MONNIFY_SANDBOX_DESTINATION=<bankCode>:<account>` if Monnify's sandbox cannot
+  resolve the saved beneficiary. Monnify only accepts disbursement calls from
+  whitelisted static IPs, and Render's outbound IPs are shared ranges, so set
+  `MONNIFY_PROXY_URL` to a static-IP proxy (Fixie, QuotaGuard Static): every
+  Monnify call then tunnels through it (`integrations/monnify/proxy.ts`), and
+  the proxy's two IPs are the ones to give Monnify.
+- **Simulated** is a demo fallback: every transfer settles as successful
+  (`SIMULATED_SUCCESS`) through the normal ledger, receipt and email path, and
+  the transaction panel, receipt and email say it was simulated and no money moved.
+
 ### Double-entry ledger
 
 Every movement posts balanced legs to `ledger_entries` in the same database

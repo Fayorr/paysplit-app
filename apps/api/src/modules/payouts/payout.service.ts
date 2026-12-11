@@ -1,9 +1,9 @@
 import type { BeneficiaryTransfer, TransferStatus } from "@paysplit/contracts/monnify-sandbox";
 
+import { isInsufficientBalance } from "../../integrations/flutterwave/transfers.js";
 import {
-  availablePayoutBalanceMinor, findTransfer, flutterwaveKey, isInsufficientBalance, providerReference, sendTransfer,
-  type ProviderTransferOutcome,
-} from "../../integrations/flutterwave/transfers.js";
+  activePayoutProvider, providerForReference, type PayoutProvider, type ProviderTransferOutcome,
+} from "../../integrations/payouts/providers.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
 import { recordAudit } from "../audit/audit.service.js";
@@ -22,15 +22,17 @@ type AttemptRow = { transfer_id: string; attempt: number; reference: string; sta
 const transferColumns = "id, user_id, beneficiary_id, beneficiary_name, bank_code, bank_name, account_number, amount_minor, status, attempts, provider, provider_reference, provider_transfer_id, provider_status, last_error, created_at, updated_at, settled_at";
 const maxAttempts = 5;
 
-export function attemptReference(transferId: string, attempt: number) {
-  return providerReference(`PS_${transferId.replaceAll("-", "")}_A${attempt}`);
+export function attemptReference(transferId: string, attempt: number, provider: PayoutProvider = activePayoutProvider()) {
+  return provider.reference(`PS_${transferId.replaceAll("-", "")}_A${attempt}`);
 }
 
 export function toTransfer(row: TransferRow): BeneficiaryTransfer {
   return {
     id: row.id, beneficiaryId: row.beneficiary_id, beneficiaryName: row.beneficiary_name, bankName: row.bank_name,
     accountLastFour: row.account_number.slice(-4), amountMinor: Number(row.amount_minor), status: row.status,
-    attempts: row.attempts, provider: row.provider, providerReference: row.provider_reference,
+    // The rail is read from the latest attempt's reference; a transfer not yet sent goes to the active rail.
+    attempts: row.attempts,
+    provider: (row.provider_reference ? providerForReference(row.provider_reference) : activePayoutProvider()).id, providerReference: row.provider_reference,
     providerStatus: row.provider_status, lastError: row.last_error, createdAt: row.created_at,
     updatedAt: row.updated_at, settledAt: row.settled_at,
     canRetry: row.status === "failed" && row.attempts < maxAttempts, canReturn: row.status === "failed",
@@ -90,7 +92,9 @@ async function applyOutcome(client: Client, transfer: TransferRow, attempt: Atte
     await updateAttempt(client, attempt, "sent", outcome);
     await updateTransfer(client, transfer.id, {
       status: transfer.status === "retrying" ? "retrying" : "processing",
-      provider_status: outcome.providerStatus, provider_transfer_id: outcome.providerId, last_error: null,
+      provider_status: outcome.providerStatus, provider_transfer_id: outcome.providerId,
+      // A transfer held for the provider's own approval (Monnify OTP) says why it is waiting.
+      last_error: outcome.providerStatus === "PENDING_AUTHORIZATION" ? outcome.detail : null,
     });
   } else {
     // Uncertain: never shown as failed and never retried with a new reference until looked up.
@@ -102,15 +106,16 @@ async function applyOutcome(client: Client, transfer: TransferRow, attempt: Atte
 }
 
 async function sendAttempt(client: Client, transfer: TransferRow, attempt: AttemptRow) {
-  const outcome = await sendTransfer({
+  const outcome = await providerForReference(attempt.reference).sendTransfer({
     reference: attempt.reference, bankCode: transfer.bank_code, accountNumber: transfer.account_number,
+    accountName: transfer.beneficiary_name,
     amountMinor: Number(transfer.amount_minor), narration: `PaySplit payout to ${transfer.beneficiary_name}`,
   });
   await applyOutcome(client, transfer, attempt, outcome);
 }
 
-export function waitingForFundsMessage(availableMinor: number, amountMinor: number) {
-  return `Waiting for funds: the Flutterwave payout balance is ${formatMinor(availableMinor)}, below this ${formatMinor(amountMinor)} transfer. `
+export function waitingForFundsMessage(availableMinor: number, amountMinor: number, label = "Flutterwave") {
+  return `Waiting for funds: the ${label} payout balance is ${formatMinor(availableMinor)}, below this ${formatMinor(amountMinor)} transfer. `
     + "It is sent automatically once the balance is topped up.";
 }
 
@@ -118,9 +123,10 @@ export function waitingForFundsMessage(availableMinor: number, amountMinor: numb
  * Checks the payout balance before money is asked to move, so an empty sandbox wallet holds the transfer
  * instead of burning an attempt on a certain failure. Returns the reason to wait, or null to send.
  */
-async function waitForFunds(amountMinor: number) {
-  const available = await availablePayoutBalanceMinor();
-  return available !== null && available < amountMinor ? waitingForFundsMessage(available, amountMinor) : null;
+async function waitForFunds(provider: PayoutProvider, amountMinor: number) {
+  if (provider.ignoresBalance()) return null;
+  const available = await provider.availableBalanceMinor();
+  return available !== null && available < amountMinor ? waitingForFundsMessage(available, amountMinor, provider.label) : null;
 }
 
 async function holdForFunds(client: Client, transfer: TransferRow, reason: string) {
@@ -130,6 +136,7 @@ async function holdForFunds(client: Client, transfer: TransferRow, reason: strin
 /** Opens a new attempt. The (transfer, attempt) primary key makes concurrent callers race safely. */
 async function openAttempt(client: Client, transfer: TransferRow, status: "processing" | "retrying") {
   const number = transfer.attempts + 1;
+  // New attempts always use the active rail, so a failed transfer can be retried on another provider.
   const attempt: AttemptRow = { transfer_id: transfer.id, attempt: number, reference: attemptReference(transfer.id, number), status: "sent" };
   const { error } = await client.from("beneficiary_transfer_attempts").insert({ ...attempt });
   if (error?.code === "23505") return null;
@@ -145,16 +152,18 @@ export async function processTransfer(transferId: string) {
   const client = createSupabaseServiceClient();
   const transfer = await loadTransfer(client, transferId);
   if (!transfer || !["pending", "processing", "retrying"].includes(transfer.status)) return;
-  if (!flutterwaveKey()) {
-    if (transfer.last_error === null) {
-      await updateTransfer(client, transfer.id, { last_error: "Waiting for the payout provider to be configured." });
-    }
+
+  const attempt = await latestAttempt(client, transfer.id);
+  // An open attempt stays with the provider it was sent to; a first attempt goes to the active rail.
+  const provider = attempt ? providerForReference(attempt.reference) : activePayoutProvider();
+  if (!provider.isConfigured()) {
+    const waiting = `Waiting for the payout provider (${provider.label}) to be configured.`;
+    if (transfer.last_error !== waiting) await updateTransfer(client, transfer.id, { last_error: waiting });
     return;
   }
 
-  const attempt = await latestAttempt(client, transfer.id);
   if (!attempt) {
-    const waiting = await waitForFunds(Number(transfer.amount_minor));
+    const waiting = await waitForFunds(provider, Number(transfer.amount_minor));
     if (waiting) return holdForFunds(client, transfer, waiting);
     const opened = await openAttempt(client, transfer, "processing");
     if (opened) await sendAttempt(client, { ...transfer, attempts: opened.attempt, status: "processing" }, opened);
@@ -162,10 +171,10 @@ export async function processTransfer(transferId: string) {
   }
 
   // Reconcile before any resend: the provider may have created the transfer even if we timed out.
-  const found = await findTransfer(attempt.reference);
+  const found = await provider.findTransfer(attempt.reference);
   if (found === null) {
-    // Flutterwave has no record of this reference, so resending the same reference cannot pay twice.
-    const waiting = await waitForFunds(Number(transfer.amount_minor));
+    // The provider has no record of this reference, so resending the same reference cannot pay twice.
+    const waiting = await waitForFunds(provider, Number(transfer.amount_minor));
     if (waiting) return holdForFunds(client, transfer, waiting);
     await sendAttempt(client, transfer, attempt);
   } else {
@@ -183,7 +192,7 @@ export async function processUserTransfers(userId: string) {
 }
 
 /**
- * Transfers Flutterwave failed only for lack of payout balance are retried by themselves once the
+ * Transfers the provider failed only for lack of payout balance are retried by themselves once the
  * balance covers them, so topping up the sandbox wallet is enough to deliver them.
  */
 async function retryUnfundedTransfers() {
@@ -193,9 +202,11 @@ async function retryUnfundedTransfers() {
   if (error || !data.length) return 0;
   const unfunded = data.filter((transfer) => isInsufficientBalance(transfer.last_error));
   if (!unfunded.length) return 0;
-  // Null means the balance does not gate sending (mock-success mode) or could not be read.
-  let available = await availablePayoutBalanceMinor();
-  if (available === null && process.env.FLUTTERWAVE_SANDBOX_OUTCOME?.trim() !== "success") return 0;
+  // Retries go to the active rail. Null means its balance does not gate sending or could not be read.
+  const provider = activePayoutProvider();
+  if (!provider.isConfigured()) return 0;
+  let available = provider.ignoresBalance() ? null : await provider.availableBalanceMinor();
+  if (available === null && !provider.ignoresBalance()) return 0;
   let retried = 0;
   for (const transfer of unfunded) {
     if (available !== null && available < Number(transfer.amount_minor)) continue;
@@ -262,7 +273,7 @@ async function retryFailed(client: Client, transfer: TransferRow, actorId: strin
   // The last attempt must be confirmed failed at the provider before a new reference is used.
   const attempt = await latestAttempt(client, id);
   if (attempt) {
-    const found = await findTransfer(attempt.reference);
+    const found = await providerForReference(attempt.reference).findTransfer(attempt.reference);
     if (found?.kind === "successful") {
       await applyOutcome(client, { ...transfer, status: "processing" }, attempt, found);
       return;
@@ -272,9 +283,11 @@ async function retryFailed(client: Client, transfer: TransferRow, actorId: strin
     }
   }
 
-  const available = await availablePayoutBalanceMinor();
+  const provider = activePayoutProvider();
+  if (!provider.isConfigured()) throw new ApiError(503, `The payout provider (${provider.label}) is not configured.`);
+  const available = provider.ignoresBalance() ? null : await provider.availableBalanceMinor();
   if (available !== null && available < Number(transfer.amount_minor)) {
-    throw new ApiError(409, `The Flutterwave payout balance is ${formatMinor(available)}, below this ${formatMinor(Number(transfer.amount_minor))} transfer. `
+    throw new ApiError(409, `The ${provider.label} payout balance is ${formatMinor(available)}, below this ${formatMinor(Number(transfer.amount_minor))} transfer. `
       + "This transfer is retried automatically once the balance is topped up.", "PAYOUT_BALANCE_LOW");
   }
 
