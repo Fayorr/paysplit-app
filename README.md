@@ -7,10 +7,11 @@ Built for the Talent Nation full-stack assessment. Every provider runs in sandbo
 | | |
 |---|---|
 | **Web app** | https://paysplit-app-sand.vercel.app |
-| **API** | https://paysplit-api-72gq.onrender.com (health check at [`/health`](https://paysplit-api-72gq.onrender.com/health)) |
+| **Web app (Admin)** | https://paysplit-app-sand.vercel.app/admin  (use fayokunmiosho@gmail.com for both email and password) |
+| **API** | https://paysplit-api-72gq.onrender.com (wake up server first with health check at [`/health`](https://paysplit-api-72gq.onrender.com/health)) |
 | **API reference (Swagger UI)** | https://paysplit-api-72gq.onrender.com/docs (raw spec at [`/docs/openapi.json`](https://paysplit-api-72gq.onrender.com/docs/openapi.json), and committed as [docs/openapi.yaml](docs/openapi.yaml)) |
 | **Tool-choice writeup** | [docs/tool-choices.md](docs/tool-choices.md) |
-| **Demo video** | _link to be added_ |
+| **Demo video** | _https://www.loom.com/share/56b2da70818e450a81a08139bb4ccefb_ |
 
 > The API runs on Render's free tier, which sleeps when idle. The first request after a quiet spell can take about 50 seconds while it wakes up.
 
