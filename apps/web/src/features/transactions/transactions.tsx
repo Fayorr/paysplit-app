@@ -35,6 +35,8 @@ function useModal(onClose: () => void) {
   return { dialog, props: { ref: dialog, onClose } };
 }
 
+const providerLabel: Record<string, string> = { flutterwave: "Flutterwave", monnify: "Monnify", simulated: "Simulated payout" };
+
 /** FR-28: transfer status, every provider attempt, and the safe next steps for a failed transfer. */
 function TransferPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
   const [transfer, setTransfer] = useState<BeneficiaryTransferDetail | null>(null);
@@ -67,8 +69,10 @@ function TransferPanel({ id, onChanged }: { id: string; onChanged: () => void })
   return (
     <div className={styles.transfer}>
       <h3>Transfer to {transfer.beneficiaryName}</h3>
-      <p>{transfer.bankName} •••• {transfer.accountLastFour} · {transferStatusLabel[transfer.status]} · via {transfer.provider}</p>
-      {uncertain && (transfer.lastError?.startsWith("Waiting for funds")
+      <p>{transfer.bankName} •••• {transfer.accountLastFour} · {transferStatusLabel[transfer.status]} · via {providerLabel[transfer.provider] ?? transfer.provider}</p>
+      {transfer.provider === "simulated" && <p role="note"><strong>Simulated payout.</strong> PaySplit marked this beneficiary as credited
+        for the demo; no real money moved.</p>}
+      {uncertain && (transfer.lastError?.startsWith("Waiting for")
         ? <p>{transfer.lastError}</p>
         : <p>Waiting for the payout provider to confirm. PaySplit checks again automatically and never sends a second payment for the same instruction.</p>)}
       {transfer.status === "failed" && <p>{transfer.lastError ?? "The provider declined this transfer."} The money is held for this transfer until you retry or return it.
