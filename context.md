@@ -188,39 +188,30 @@ did, failed when none did. Dashboard, analytics and statements count a
 beneficiary transfer as sent only after the provider settles it; money still in
 flight or held after a failure is reported separately.
 
-Beneficiary allocations become **real Flutterwave test-mode transfers**
-(`FLUTTERWAVE_TEST_SECRET_KEY`, test keys only) when `PAYOUT_PROVIDER=flutterwave`.
-Each attempt has its own idempotency reference (`PS_<transfer>_A<n>`). A timeout
-or unclear answer is recorded as uncertain and looked up by reference before any
-resend; a new reference is used only after the provider confirms the previous
-attempt failed. Failed transfers keep their money in payout clearing until the
-customer retries or returns it to the salary account. Open transfers are
-reconciled every two minutes in-process and by the daily payday call.
+Beneficiary allocations become **Monnify Disbursements sandbox transfers**
+(or simulated ones, see below). Each attempt has its own idempotency reference
+(`MNFYD_PS_<transfer>_A<n>`). A timeout or unclear answer is recorded as
+uncertain and looked up by reference before any resend; a new reference is used
+only after the provider confirms the previous attempt failed. Failed transfers
+keep their money in payout clearing until the customer retries or returns it to
+the salary account. Open transfers are reconciled every two minutes in-process
+and by the daily payday call.
 
-Beneficiaries are verified with Monnify's name enquiry, and Flutterwave's
-sandbox cannot resolve those accounts, so by default the sandbox pays Flutterwave's documented
-test account (044 / 0690000040) and keeps the beneficiary's details on the
-transfer and receipt. Set `FLUTTERWAVE_SANDBOX_DESTINATION=beneficiary` to send to
-the saved account instead. The Flutterwave test wallet must have a balance and
-each test transfer is limited to ₦50,000. Before sending, PaySplit reads the NGN
-payout balance (`GET /v3/balances/NGN`): a transfer the balance cannot cover
-stays pending with "Waiting for funds" instead of burning an attempt, and a
-transfer Flutterwave failed for insufficient funds is retried automatically by
-the 2-minute reconcile once the balance covers it. Flutterwave has no API to top
-up the test balance: do it on the dashboard in test mode (Balances > Top up >
-NGN > Pay with Bank, any test bank, OTP 12345). On some test accounts that
-dialog fails with "merchantId is not allowed to be empty"; then set
-`FLUTTERWAVE_SANDBOX_OUTCOME=success` so transfers use Flutterwave's mock-success
-references, which skip the balance check here and are retried automatically.
+Before sending, PaySplit reads the Monnify wallet balance: a transfer the balance
+cannot cover stays pending with "Waiting for funds" instead of burning an
+attempt, and a transfer failed for insufficient funds is retried automatically
+by the 2-minute reconcile once the balance covers it.
 
 #### Payout providers
 
 Payouts go through a provider port (`apps/api/src/integrations/payouts`).
-`PAYOUT_PROVIDER` picks the rail for new attempts: `flutterwave` (default),
-`monnify` or `simulated`. The attempt reference names its rail
-(`PS_…` Flutterwave, `MNFYD_PS_…` Monnify, `SIM_PS_…` simulated), so an attempt
-already sent is always reconciled with the provider it went to, and a failed
-transfer retried after switching goes out on the new rail.
+`PAYOUT_PROVIDER` picks the rail for new attempts: `monnify` (default) or
+`simulated`. The attempt reference names its rail (`MNFYD_PS_…` Monnify,
+`SIM_PS_…` simulated), so an attempt already sent is always reconciled with the
+provider it went to, and a failed transfer retried after switching goes out on
+the new rail. Attempts with a bare `PS_…` reference came from an earlier sandbox
+rail that was removed on 2026-12-12; they close as failed (`PROVIDER_RETIRED`)
+so they can be retried through Monnify or returned to the salary account.
 
 - **Monnify Disbursements** (`POST /api/v2/disbursements/single`, status via
   `/single/summary`, balance via `/wallet-balance`) uses the collection keys plus

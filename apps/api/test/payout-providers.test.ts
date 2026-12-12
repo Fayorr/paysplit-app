@@ -17,31 +17,34 @@ function withEnv(values: Record<string, string | undefined>, run: () => void | P
 
 const transfer = "3b9f1fe9-5fe0-4bc3-9c93-282cd378c37c";
 
-test("Flutterwave stays the payout rail unless PAYOUT_PROVIDER picks another", () => withEnv({ PAYOUT_PROVIDER: undefined }, () => {
-  assert.equal(activePayoutProvider().id, "flutterwave");
-  process.env.PAYOUT_PROVIDER = "monnify";
+test("Monnify is the payout rail unless PAYOUT_PROVIDER picks the simulated one", () => withEnv({ PAYOUT_PROVIDER: undefined }, () => {
   assert.equal(activePayoutProvider().id, "monnify");
   process.env.PAYOUT_PROVIDER = "Simulated";
   assert.equal(activePayoutProvider().id, "simulated");
   process.env.PAYOUT_PROVIDER = "unknown-rail";
-  assert.equal(activePayoutProvider().id, "flutterwave");
+  assert.equal(activePayoutProvider().id, "monnify");
 }));
 
 test("each attempt reference names its provider, so open attempts are reconciled where they were sent", () =>
-  withEnv({ PAYOUT_PROVIDER: undefined, FLUTTERWAVE_SANDBOX_OUTCOME: undefined }, () => {
-    const flutterwave = attemptReference(transfer, 1);
-    const monnify = attemptReference(transfer, 1, monnifyProvider);
+  withEnv({ PAYOUT_PROVIDER: undefined }, () => {
+    const monnify = attemptReference(transfer, 1);
     const simulated = attemptReference(transfer, 1, simulatedProvider);
-    assert.equal(flutterwave, "PS_3b9f1fe95fe04bc39c93282cd378c37c_A1");
     assert.equal(monnify, "MNFYD_PS_3b9f1fe95fe04bc39c93282cd378c37c_A1");
     assert.equal(simulated, "SIM_PS_3b9f1fe95fe04bc39c93282cd378c37c_A1");
     // Switching the active rail never changes who owns an attempt already sent.
     process.env.PAYOUT_PROVIDER = "simulated";
-    assert.equal(providerForReference(flutterwave).id, "flutterwave");
     assert.equal(providerForReference(monnify).id, "monnify");
     assert.equal(providerForReference(simulated).id, "simulated");
     assert.equal(attemptReference(transfer, 2), "SIM_PS_3b9f1fe95fe04bc39c93282cd378c37c_A2");
   }));
+
+test("attempts from a retired payout rail close as failed so they can be retried or returned", async () => {
+  const legacy = providerForReference("PS_3b9f1fe95fe04bc39c93282cd378c37c_A1");
+  assert.equal(legacy.id, "legacy");
+  const found = await legacy.findTransfer("PS_3b9f1fe95fe04bc39c93282cd378c37c_A1");
+  assert.equal(found?.kind, "failed");
+  assert.match(found?.detail ?? "", /Retry it/);
+});
 
 test("the simulated rail credits every transfer and says no real money moved", async () => {
   const sent = await simulatedProvider.sendTransfer({
