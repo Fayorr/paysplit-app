@@ -20,7 +20,7 @@ export function flutterwaveKey() {
 }
 
 /**
- * Beneficiaries are verified with Paystack test-mode lookups, and Flutterwave's sandbox cannot resolve
+ * Beneficiaries are verified with Monnify's name enquiry, and Flutterwave's sandbox cannot resolve
  * those accounts. By default the sandbox therefore pays Flutterwave's documented test account while
  * PaySplit keeps the beneficiary's own details on the transfer and receipt. Set
  * FLUTTERWAVE_SANDBOX_DESTINATION=beneficiary to send to the beneficiary's account as saved.

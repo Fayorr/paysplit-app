@@ -446,8 +446,8 @@ const paths: Record<string, Record<string, Operation>> = {
     tags: [], summary: "Nigerian banks supported by the lookup provider", responses: { 200: json(arrayOf(ref("Bank"))) },
   }, "Beneficiaries"),
   "/beneficiaries/bank-lookup": op("post", {
-    tags: [], summary: "Resolve an account name (Paystack or Kora test mode)",
-    description: "Sandbox sample: Paystack Test Bank `001`, account `1000000001`.",
+    tags: [], summary: "Resolve an account name (Monnify sandbox name enquiry, or Kora)",
+    description: "Any Nigerian bank and 10-digit account number; Monnify's sandbox returns the account name.",
     requestBody: body(input(bankLookupSchema)), responses: { 200: json(ref("BankLookupResult")) },
   }, "Beneficiaries"),
   "/beneficiaries/{id}": {
@@ -697,7 +697,7 @@ export const openApiDocument = {
       "",
       "**Money.** All amounts are integers in kobo (`…Minor`). Errors are `{ \"error\": string, \"code\"?: string }`.",
       "",
-      "**Sandbox.** Every provider runs in test mode: Monnify (collections), Flutterwave or Monnify Disbursements (payouts, PAYOUT_PROVIDER; `simulated` for demos), Paystack/Kora (bank lookup),",
+      "**Sandbox.** Every provider runs in test mode: Monnify (collections), Flutterwave or Monnify Disbursements (payouts, PAYOUT_PROVIDER; `simulated` for demos), Monnify/Kora (bank lookup),",
       "Prembly/Dojah/Didit (KYC). No real money moves.",
     ].join("\n"),
   },

@@ -42,7 +42,7 @@ The admin account is restricted to test customer management and simulated deposi
 
 ## Providers
 
-- Paystack is the default beneficiary bank lookup provider. A hosted sandbox without `PAYSTACK_TEST_SECRET_KEY` exposes the branded Paystack Test Bank sample, code `001`, account `1000000001`, and account name `Paystack Test Recipient`. A configured Paystack test secret enables the full test bank catalogue.
+- Monnify is the beneficiary bank lookup provider (bank list `GET /api/v1/banks`, cached 6 hours; name enquiry `GET /api/v2/disbursements/account/validate`), using the `MONNIFY_TEST_*` keys and `MONNIFY_PROXY_URL`. Any account verified this way is one Monnify can pay. Paystack was removed on 2026-12-12.
 - Kora remains available through `BANK_LOOKUP_PROVIDER=kora` and `KORA_TEST_SECRET_KEY`.
 - Dojah and Prembly support Nigerian sandbox identity verification. Select the active provider with `NIGERIA_IDENTITY_PROVIDER`.
 - Didit supports international identity verification and liveness through `DIDIT_SANDBOX_API_KEY` and `DIDIT_SANDBOX_WORKFLOW_ID`.
@@ -97,7 +97,7 @@ Run type checks and the relevant tests before merging. Do not merge secrets, loc
 ## Current implementation notes
 
 - Split-rule summaries use the saved monthly salary and active rules immediately after page load. Preview values remain local to the preview dialog.
-- The Paystack Test Bank fallback is intentionally limited to the documented sample account when no Paystack test secret is configured.
+- Beneficiaries saved before 2026-12-12 may be on Paystack Test Bank `001`, which Monnify cannot pay; `MONNIFY_SANDBOX_DESTINATION` covers them, or re-save them with a real bank.
 - Sandbox ledger operations are test-only and do not imply that a real Monnify account has been debited.
 - The repository may contain unpushed feature-branch commits during active work. Check `git status`, branch name, and deployment state before making further changes.
 
@@ -345,8 +345,7 @@ The complete starter list is in `apps/api/.env.example`. The most important sett
 | `SUPABASE_PUBLISHABLE_KEY` | Browser-safe Supabase key used by the server-side auth integration |
 | `SUPABASE_SECRET_KEY` | Server-only Supabase service key |
 | `PAYSPLIT_HOSTED_SANDBOX` | Explicit opt-in for hosted admin and deterministic sandbox actions |
-| `BANK_LOOKUP_PROVIDER` | Optional bank provider override such as `kora` |
-| `PAYSTACK_TEST_SECRET_KEY` | Optional Paystack test key for the full bank catalogue |
+| `BANK_LOOKUP_PROVIDER` | Optional bank lookup override: `kora` (default Monnify) |
 | `KORA_TEST_SECRET_KEY` | Kora test lookup secret |
 | `BENEFICIARY_LOOKUP_SECRET` | Optional independent signing secret for lookup confirmations |
 | `NIGERIA_IDENTITY_PROVIDER` | `dojah` or `prembly` for Nigerian sandbox identity checks |
@@ -367,9 +366,9 @@ Only public frontend configuration belongs in the web app environment. All provi
 
 Check the API health endpoint, the web app's API origin, `PAYSPLIT_HOSTED_SANDBOX`, exact HTTPS origins, and `MONNIFY_SANDBOX_ADMIN_EMAIL`. The signed-in email must be verified and must match the configured value case-insensitively. A missing or invalid hosted-sandbox flag should deny admin access by design.
 
-### Bank lookup says Paystack is not configured
+### Bank lookup fails
 
-In the hosted sandbox, the fallback sample is available only for bank code `001` and account `1000000001`. A full bank list requires `PAYSTACK_TEST_SECRET_KEY` on the API service. The browser must be signed in with a verified account before the bank routes are reachable.
+Bank lookup uses Monnify: check `MONNIFY_TEST_API_KEY`, `MONNIFY_TEST_SECRET_KEY` and, if Monnify whitelists IPs, `MONNIFY_PROXY_URL` on the API service. The browser must be signed in with a verified account before the bank routes are reachable.
 
 ### A customer cannot be funded
 

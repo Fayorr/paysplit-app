@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Account } from "@paysplit/contracts/auth";
-import { paystackSandboxAccount } from "@paysplit/contracts/beneficiaries";
 
-import { listNigerianBanks, resolveNigerianAccount } from "../src/integrations/paystack/bank-accounts.js";
 import { ApiError } from "../src/middleware/api-errors.js";
 import { isSandboxAdmin, isSandboxEnabled } from "../src/middleware/sandbox-access.js";
 import { issueBankConfirmation, readBankConfirmation } from "../src/modules/beneficiaries/bank-confirmation.js";
@@ -17,11 +15,10 @@ const hostedEnv = {
   PAYSPLIT_HOSTED_SANDBOX: "true",
   SUPABASE_SECRET_KEY: "fixture-service-key",
   BENEFICIARY_LOOKUP_SECRET: "",
-  PAYSTACK_TEST_SECRET_KEY: "",
 };
 
 const account: Account = { id: "operator", email: "Operator@example.com", firstName: "", lastName: "" };
-const sample = { bankCode: paystackSandboxAccount.bank.code, accountNumber: paystackSandboxAccount.accountNumber };
+const sample = { bankCode: "058", accountNumber: "0123456789" };
 
 test("a hosted sandbox requires explicit opt-in and HTTPS, with admin access limited to the configured account", (context) => {
   context.mock.property(process, "env", { ...hostedEnv, PAYSPLIT_HOSTED_SANDBOX: "" });
@@ -48,26 +45,15 @@ test("a hosted sandbox requires explicit opt-in and HTTPS, with admin access lim
   assert.equal(isSandboxAdmin(account), true);
 });
 
-test("the hosted sandbox can save an owner-bound Paystack sample without calling Paystack", async (context) => {
+test("a bank confirmation is bound to the customer who verified the account", (context) => {
   context.mock.property(process, "env", { ...hostedEnv });
-  const fetch = context.mock.method(globalThis, "fetch", () => {
-    throw new Error("A sample account must not call Paystack.");
-  });
-
-  assert.deepEqual(await listNigerianBanks(), [paystackSandboxAccount.bank]);
-  const accountDetails = await resolveNigerianAccount(sample);
-  assert.deepEqual(accountDetails, { bankName: "Paystack Test Bank", accountName: "Paystack Test Recipient" });
+  const accountDetails = { bankName: "Guaranty Trust Bank", accountName: "Test Payee" };
   const confirmation = issueBankConfirmation(account.id, sample, accountDetails);
   assert.deepEqual(readBankConfirmation(account.id, sample, confirmation), accountDetails);
   assert.throws(() => readBankConfirmation("other-customer", sample, confirmation), (error: unknown) =>
     error instanceof ApiError && error.code === "BANK_CHECK_REQUIRED");
-  await assert.rejects(resolveNigerianAccount({ ...sample, accountNumber: "1000000002" }), (error: unknown) =>
-    error instanceof ApiError && error.code === "BANK_ACCOUNT_UNVERIFIED");
 
   process.env.PAYSPLIT_HOSTED_SANDBOX = "false";
-  await assert.rejects(listNigerianBanks(), (error: unknown) =>
-    error instanceof ApiError && error.code === "BANK_LOOKUP_UNAVAILABLE");
   assert.throws(() => issueBankConfirmation(account.id, sample, accountDetails), (error: unknown) =>
     error instanceof ApiError && error.status === 503);
-  assert.equal(fetch.mock.callCount(), 0);
 });
