@@ -1,8 +1,7 @@
 import type { BeneficiaryTransfer, TransferStatus } from "@paysplit/contracts/monnify-sandbox";
 
-import { isInsufficientBalance } from "../../integrations/flutterwave/transfers.js";
 import {
-  activePayoutProvider, providerForReference, type PayoutProvider, type ProviderTransferOutcome,
+  activePayoutProvider, isInsufficientBalance, providerForReference, type PayoutProvider, type ProviderTransferOutcome,
 } from "../../integrations/payouts/providers.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
@@ -114,7 +113,7 @@ async function sendAttempt(client: Client, transfer: TransferRow, attempt: Attem
   await applyOutcome(client, transfer, attempt, outcome);
 }
 
-export function waitingForFundsMessage(availableMinor: number, amountMinor: number, label = "Flutterwave") {
+export function waitingForFundsMessage(availableMinor: number, amountMinor: number, label = "Monnify") {
   return `Waiting for funds: the ${label} payout balance is ${formatMinor(availableMinor)}, below this ${formatMinor(amountMinor)} transfer. `
     + "It is sent automatically once the balance is topped up.";
 }

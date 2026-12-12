@@ -169,7 +169,7 @@ export const monnifyProvider: PayoutProvider = {
   id: "monnify",
   label: "Monnify",
   isConfigured: () => monnifyKeysPresent() && monnifyWalletAccount() !== null,
-  // Monnify references must be unique per merchant; the prefix keeps them apart from Flutterwave's.
+  // Monnify references must be unique per merchant; the prefix marks them as Monnify's.
   reference: (base) => `${monnifyPrefix}${base}`,
   sendTransfer,
   findTransfer,
