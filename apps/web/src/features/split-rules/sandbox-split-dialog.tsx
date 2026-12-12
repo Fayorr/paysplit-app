@@ -27,8 +27,8 @@ export function SandboxSplitDialog({ onClose, onSessionExpired }: { onClose: () 
     reviewSandboxSplit(request.signal).then(setReview, (failure: unknown) => {
       if (request.signal.aborted) return;
       if (failure instanceof ApiRequestError && failure.status === 401) onSessionExpired();
-      // Nothing left to split is an ordinary state, not a failure.
-      else if (failure instanceof ApiRequestError && failure.code === "PS007") setNotice(failure.message);
+      // An empty salary balance is an ordinary state, not a failure.
+      else if (failure instanceof ApiRequestError && (failure.code === "PS007" || failure.code === "PS013")) setNotice(failure.message);
       else setError(failure instanceof ApiRequestError ? failure.message : "Could not load a sandbox split review.");
     });
     return () => request.abort();
@@ -59,16 +59,18 @@ export function SandboxSplitDialog({ onClose, onSessionExpired }: { onClose: () 
 
   return (
     <FormDialog dialog={dialog} title={title}
-      description={result ? undefined : "Apply your active rules in priority order to the oldest eligible sandbox salary deposit."}
+      description={result ? undefined : "Apply your active rules in priority order to the money in your salary account."}
       busy={busy} onClose={onClose}>
       <div className={styles.fields}>
         {!breakdown && !error && !notice && <p role="status">Loading allocations…</p>}
         {notice && <p role="status">{notice}</p>}
         {breakdown && <>
-          <p className={styles.depositDate}>Deposit received {depositDate.format(new Date(breakdown.depositAt))}</p>
+          <p className={styles.depositDate}>{breakdown.basis === "balance"
+            ? `Salary account balance as of ${depositDate.format(new Date(breakdown.depositAt))}`
+            : `Deposit received ${depositDate.format(new Date(breakdown.depositAt))}`}</p>
           <SplitAllocationBreakdown result={breakdown} availableMinor={breakdown.availableMinor} completed={Boolean(result)} />
         </>}
-        {review?.allocatedMinor === 0 && <p className={styles.error}>No active rules can be funded from this deposit.</p>}
+        {review?.allocatedMinor === 0 && <p className={styles.error}>Your salary balance is too low to fund any of your active rules.</p>}
         {result && <p role="status">{formatNaira(result.allocatedMinor)} debited from your sandbox salary balance.</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>

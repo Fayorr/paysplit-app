@@ -3022,7 +3022,7 @@ paths:
         - sessionCookie: []
       tags:
         - Money
-      summary: Preview a manual Run Now split of the latest confirmed salary
+      summary: "Preview a Run Now split: the oldest unsplit salary deposit, otherwise the salary account balance"
       responses:
         "200":
           description: OK
@@ -3049,7 +3049,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: KYC incomplete (`SPLIT_KYC_REQUIRED`) or nothing to split.
+          description: KYC incomplete (`SPLIT_KYC_REQUIRED`) or the salary balance is empty (`PS013`).
           content:
             application/json:
               schema:
@@ -3079,7 +3079,7 @@ paths:
       tags:
         - Money
       summary: "Run Now: execute the reviewed split"
-      description: Needs the `reviewToken` from the review, so the user confirms exactly what they saw. Wallet allocations post ledger legs atomically; beneficiary allocations open transfers on the configured payout rail (Monnify, or simulated for demos). 30/min rate limit.
+      description: Needs the `reviewToken` from the review, so the user confirms exactly what they saw; repeating the same confirmation returns the first result instead of splitting twice. Wallet allocations post ledger legs atomically; beneficiary allocations open transfers on the configured payout rail (Monnify, or simulated for demos). 30/min rate limit.
       requestBody:
         required: true
         content:
@@ -5553,6 +5553,12 @@ components:
             availableMinor:
               type: integer
               description: Amount in kobo (1 NGN = 100 kobo). All money is integer minor units.
+            basis:
+              type: string
+              enum:
+                - deposit
+                - balance
+              description: "`balance` when every deposit was already split and the salary account balance is split instead."
             reviewToken:
               type: string
               pattern: ^[a-f0-9]{64}$
@@ -5561,6 +5567,7 @@ components:
             - depositId
             - depositAt
             - availableMinor
+            - basis
             - reviewToken
     SandboxSplitResult:
       allOf:
@@ -5579,6 +5586,12 @@ components:
             executedAt:
               type: string
               format: date-time
+            basis:
+              type: string
+              enum:
+                - deposit
+                - balance
+              description: "`balance` when every deposit was already split and the salary account balance is split instead."
             trigger:
               type: string
               enum:
