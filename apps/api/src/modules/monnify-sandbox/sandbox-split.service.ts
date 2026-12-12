@@ -14,11 +14,12 @@ type Session = VerifiedSessionLocals["session"];
 
 const reviewErrors: Record<string, string> = {
   PS002: "Set up your sandbox salary account before running a split.",
-  PS007: "Nothing to split right now: every salary payment has already been split. Pay Salary splits each payment as it arrives, so Run Now is only needed for a payment that has not been split yet.",
+  PS007: "There is no salary payment left to split.",
   PS008: "Activate at least one split rule first.",
   PS009: "This sandbox deposit has already been split. Open a new review.",
   PS010: "Your available funds or active rules changed. Open a new review.",
-  PS011: "None of your active rules can be funded from this deposit.",
+  PS011: "Your salary balance is too low to fund any of your active rules.",
+  PS013: "Your salary account balance is ₦0.00, so there is nothing to split. Pay Salary adds money to it.",
 };
 
 async function requireSandboxVerification(session: Session) {
