@@ -76,7 +76,9 @@ test("Monnify needs test keys and a disbursement wallet before it is used", () =
 }));
 
 test("Monnify pays the saved beneficiary unless a sandbox destination is set", () => withEnv({ MONNIFY_SANDBOX_DESTINATION: undefined }, () => {
-  assert.deepEqual(monnifyDestination("001", "1000000001"), { bankCode: "001", accountNumber: "1000000001" });
+  // Paystack Test Bank samples never resolve at Monnify, so they need a sandbox destination.
+  assert.equal(monnifyDestination("001", "1000000001"), null);
+  assert.deepEqual(monnifyDestination("058", "0111946768"), { bankCode: "058", accountNumber: "0111946768" });
   process.env.MONNIFY_SANDBOX_DESTINATION = "058:0111946768";
   assert.deepEqual(monnifyDestination("001", "1000000001"), { bankCode: "058", accountNumber: "0111946768" });
 }));
