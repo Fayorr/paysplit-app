@@ -9,7 +9,7 @@ function credited(reference: string): ProviderTransferOutcome {
 }
 
 /**
- * A stand-in payout rail for demos when no real sandbox can pay out (empty Flutterwave test wallet,
+ * A stand-in payout rail for demos when no real sandbox can pay out (empty test wallet,
  * Monnify disbursements awaiting approval). It answers every transfer as credited, so statuses, the
  * ledger, receipts and notifications follow the normal success path. Select it with
  * PAYOUT_PROVIDER=simulated.

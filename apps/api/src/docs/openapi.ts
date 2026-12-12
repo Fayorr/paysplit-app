@@ -242,7 +242,7 @@ const components = {
     }),
     BeneficiaryTransfer: object({
       id: uuid, beneficiaryId: uuid, beneficiaryName: str, bankName: str, accountLastFour: str, amountMinor: minor,
-      status: ref("TransferStatus"), attempts: int, provider: { type: "string", example: "flutterwave" },
+      status: ref("TransferStatus"), attempts: int, provider: { type: "string", example: "monnify" },
       providerReference: nullable({ type: "string", example: "PS_<transfer>_A1" }), providerStatus: nullable(str),
       lastError: nullable(str), createdAt: dateTime, updatedAt: dateTime, settledAt: nullable(dateTime),
       canRetry: bool, canReturn: bool,
@@ -446,8 +446,8 @@ const paths: Record<string, Record<string, Operation>> = {
     tags: [], summary: "Nigerian banks supported by the lookup provider", responses: { 200: json(arrayOf(ref("Bank"))) },
   }, "Beneficiaries"),
   "/beneficiaries/bank-lookup": op("post", {
-    tags: [], summary: "Resolve an account name (Paystack or Kora test mode)",
-    description: "Sandbox sample: Paystack Test Bank `001`, account `1000000001`.",
+    tags: [], summary: "Resolve an account name (Monnify sandbox name enquiry, or Kora)",
+    description: "Any Nigerian bank and 10-digit account number; Monnify's sandbox returns the account name.",
     requestBody: body(input(bankLookupSchema)), responses: { 200: json(ref("BankLookupResult")) },
   }, "Beneficiaries"),
   "/beneficiaries/{id}": {
@@ -539,7 +539,7 @@ const paths: Record<string, Record<string, Operation>> = {
   "/monnify-sandbox/splits": op("post", {
     tags: [], summary: "Run Now: execute the reviewed split",
     description: "Needs the `reviewToken` from the review, so the user confirms exactly what they saw. " +
-      "Wallet allocations post ledger legs atomically; beneficiary allocations open transfers on the configured payout rail (Flutterwave, Monnify or simulated). 30/min rate limit.",
+      "Wallet allocations post ledger legs atomically; beneficiary allocations open transfers on the configured payout rail (Monnify, or simulated for demos). 30/min rate limit.",
     requestBody: body(input(sandboxSplitConfirmationSchema)),
     responses: { 200: json(ref("SandboxSplitResult")), 409: error("KYC incomplete, the preview is stale, or the deposit was already split.") },
   }, "Money"),
@@ -697,7 +697,7 @@ export const openApiDocument = {
       "",
       "**Money.** All amounts are integers in kobo (`…Minor`). Errors are `{ \"error\": string, \"code\"?: string }`.",
       "",
-      "**Sandbox.** Every provider runs in test mode: Monnify (collections), Flutterwave or Monnify Disbursements (payouts, PAYOUT_PROVIDER; `simulated` for demos), Paystack/Kora (bank lookup),",
+      "**Sandbox.** Every provider runs in test mode: Monnify (collections), Monnify Disbursements (payouts; PAYOUT_PROVIDER=simulated for demos), Monnify/Kora (bank lookup),",
       "Prembly/Dojah/Didit (KYC). No real money moves.",
     ].join("\n"),
   },

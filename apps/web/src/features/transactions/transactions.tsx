@@ -35,7 +35,7 @@ function useModal(onClose: () => void) {
   return { dialog, props: { ref: dialog, onClose } };
 }
 
-const providerLabel: Record<string, string> = { flutterwave: "Flutterwave", monnify: "Monnify", simulated: "Simulated payout" };
+const providerLabel: Record<string, string> = { monnify: "Monnify", simulated: "Simulated payout", legacy: "a retired provider" };
 
 /** FR-28: transfer status, every provider attempt, and the safe next steps for a failed transfer. */
 function TransferPanel({ id, onChanged }: { id: string; onChanged: () => void }) {

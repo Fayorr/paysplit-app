@@ -37,9 +37,9 @@ Built for the Talent Nation full-stack assessment. Every provider runs in sandbo
 - **Accounts.** Sign up with an email code, sign in (with an optional 30-day "remember me"), reset the password, and manage profile, salary and email preferences.
 - **KYC before money moves.** Nigerian users verify their BVN or NIN and then pass a liveness check (Prembly or Dojah sandbox). Users in other countries use Didit's hosted ID, liveness and face-match flow. Unverified users can set up wallets, beneficiaries and draft rules, but they can't activate rules, receive a collection account or move money.
 - **Dedicated collection account.** Each verified user gets a Monnify reserved account. A salary counts only once it's confirmed, either by a verified Monnify webhook or by an admin test pay-in that runs through the same intake code.
-- **Wallets, beneficiaries and rules.** Users can create savings wallets, add bank beneficiaries (the account name is resolved through Paystack or Kora test mode), and set up rules by fixed amount or percentage, each with a priority from 1 to 10. Rules move through draft, active and paused, and a preview shows the split before it runs.
+- **Wallets, beneficiaries and rules.** Users can create savings wallets, add bank beneficiaries (the account name is resolved through Monnify's sandbox name enquiry), and set up rules by fixed amount or percentage, each with a priority from 1 to 10. Rules move through draft, active and paused, and a preview shows the split before it runs.
 - **Automatic and manual splits.** The first confirmed employer salary in a pay cycle (a calendar month in Lagos time) is split automatically across the active rules. Each admin **Pay Salary** counts as its own pay cycle, so it splits straight away. **Run Now** splits any later deposit on demand after the user reviews it.
-- **Payouts.** Wallet allocations are ledger moves. Beneficiary allocations become real Flutterwave test-mode transfers, with retry, return-to-salary, and reconciliation of uncertain outcomes.
+- **Payouts.** Wallet allocations are ledger moves. Beneficiary allocations become Monnify Disbursements sandbox transfers (or clearly labelled simulated payouts for demos), with retry, return-to-salary, and reconciliation of uncertain outcomes.
 - **Visibility.** The dashboard shows balances and the next payday. Transactions can be filtered and searched, and each one opens to show its provider reference and every transfer attempt. There are analytics, PDF receipts, and statements in CSV or PDF.
 - **Notifications.** Users get in-app status and emails through Resend: salary received, split summary, transfer receipt, and failed-transfer alerts (the last one can't be turned off).
 - **Admin console** (`/admin`). One configured sandbox admin can view every customer and their ledger, provision collection accounts, send test pay-ins, run the payday check, and read the audit log.
@@ -51,8 +51,8 @@ Built for the Talent Nation full-stack assessment. Every provider runs in sandbo
  Browser ──► Next.js web (Vercel) ──/api/* rewrite──► Express API (Render) ──► Supabase Postgres + Auth
                                                          │
                                                          ├─► Monnify sandbox   (reserved accounts, transaction lookup)
-                                                         ├─► Flutterwave test  (beneficiary transfers)
-                                                         ├─► Paystack / Kora   (bank list, account-name lookup)
+                                                         ├─► Monnify          (beneficiary transfers via static-IP proxy,
+                                                         │                     bank list, account-name lookup)
                                                          ├─► Prembly / Dojah   (BVN, NIN, liveness, Nigeria)
                                                          ├─► Didit             (international ID + liveness)
                                                          └─► Resend            (transactional email)
@@ -94,8 +94,8 @@ There's a full writeup with the alternatives I considered in **[docs/tool-choice
 | Need | Provider | Notes |
 |---|---|---|
 | Collection account + salary confirmation | **Monnify** sandbox | Reserved accounts (`/api/v2/bank-transfer/reserved-accounts`). Each webhook is checked against its HMAC signature and then re-verified with Monnify's transaction lookup before anything is credited. |
-| Beneficiary payouts | **Flutterwave** test mode | Paystack test mode refuses third-party transfers for starter businesses, and the Monnify disbursement wallet isn't enabled on this sandbox, so Flutterwave is the payout rail. Only `FLWSECK_TEST-` keys are accepted. |
-| Bank list + account-name lookup | **Paystack** test mode (default) or **Kora** | Without a Paystack key, the documented sample *Paystack Test Bank* `001` / `1000000001` is offered. |
+| Beneficiary payouts | **Monnify** Disbursements sandbox, or **simulated** | Chosen with `PAYOUT_PROVIDER`. Monnify needs Disbursements enabled, the per-transfer OTP off, and its static-IP whitelist (calls go through `MONNIFY_PROXY_URL`). `simulated` marks beneficiaries credited for demos and says so everywhere. |
+| Bank list + account-name lookup | **Monnify** sandbox (default) or **Kora** | Same provider that pays beneficiaries, so any verified account is one Monnify can pay. |
 | Nigerian KYC (BVN/NIN + liveness) | **Prembly** (default) or **Dojah** sandbox | Chosen with `NIGERIA_IDENTITY_PROVIDER`. Use the provider's test numbers; the UI has a "Use sample number" button. |
 | International KYC + liveness | **Didit** test mode | Hosted ID verification, passive liveness and face match. The decision is read on the server after the user returns. |
 | Auth | **Supabase Auth** | Six-digit email codes for sign-up and password reset (templates in `supabase/templates`). |
@@ -117,7 +117,7 @@ There's a full writeup with the alternatives I considered in **[docs/tool-choice
 | A double-click on "create" or "fund" | The client generates the UUID for wallets, beneficiaries, pay-ins and disbursements. A repeated wallet or pay-in returns the existing record, and a repeated beneficiary is rejected with 409 instead of creating a second one. |
 | The automatic split runs twice in a cycle | A unique index on `(user_id, pay_cycle) where trigger = 'automatic'`. A second employer salary in the same month stays in the salary account until the user chooses Run Now. An admin Pay Salary uses its own cycle (`admin:<deposit id>`), and a deposit can only be split once. |
 | Run Now confirms something the user didn't see | The review returns a `reviewToken` bound to that exact preview. The confirmation fails if anything changed in between. |
-| A beneficiary gets paid twice | Each attempt has its own reference (`PS_<transfer>_A<n>`). A timeout or unclear answer is recorded as **uncertain** and looked up at Flutterwave by reference before anything is resent. A new reference is only used after the provider confirms the last attempt failed, and if a retry finds the earlier attempt actually succeeded, it settles that one instead. |
+| A beneficiary gets paid twice | Each attempt has its own reference (`MNFYD_PS_<transfer>_A<n>`). A timeout or unclear answer is recorded as **uncertain** and looked up at Monnify by reference before anything is resent. A new reference is only used after the provider confirms the last attempt failed, and if a retry finds the earlier attempt actually succeeded, it settles that one instead. |
 | A payday cron fires twice | Payday only reports and reconciles. It never credits or splits, so running it again is harmless. |
 
 **Split status** follows its transfers. It's pending while any transfer is still open, successful when every allocation has landed, partially completed when only some have, and failed when none have. A failed transfer keeps its money in `payout_clearing` until the user retries it or returns it to the salary account. Dashboards and statements count a transfer as sent only after the provider has settled it.
@@ -168,8 +168,7 @@ Sign up at http://localhost:3000. The confirmation code arrives in Mailpit. To u
 **Provider sandboxes.** Each provider needs its own free test account:
 
 - **Monnify.** Add the test API key, secret and contract code. Generate `MONNIFY_TEST_WEBHOOK_TOKEN` with `openssl rand -hex 32` and set Monnify's *Transaction completion* webhook to `https://<api>/webhooks/monnify/sandbox/<token>`. Treat that whole URL as a secret.
-- **Flutterwave.** Add the test secret key (`FLWSECK_TEST-…`). The test wallet needs a balance, and each transfer is capped at ₦50,000.
-- **Paystack.** Add the test secret key to unlock the full bank list. Without it, only the sample bank is offered.
+- **Monnify Disbursements.** Ask Monnify to enable Disbursements and switch off the per-transfer OTP, whitelist your static-IP proxy's addresses, and set `MONNIFY_TEST_WALLET_ACCOUNT_NUMBER` and `MONNIFY_PROXY_URL`.
 - **Prembly or Dojah.** Copy the sandbox keys and set `NIGERIA_IDENTITY_PROVIDER`.
 - **Didit.** In test mode, create a workflow with ID Verification, Passive Liveness and Face Match, then copy the API key and workflow ID. Allow your `WEB_ORIGIN` as a callback domain.
 - **Email.** Locally, set `EMAIL_DEV_MAILPIT_URL=http://127.0.0.1:54324`. When hosted, set `RESEND_API_KEY` and `EMAIL_FROM`.
@@ -189,16 +188,13 @@ To have the local Supabase Auth send real emails through Gmail instead of Mailpi
 | `MONNIFY_SANDBOX_ADMIN_EMAIL` | ✓ | The one verified account allowed into `/admin`. |
 | `MONNIFY_TEST_API_KEY`, `MONNIFY_TEST_SECRET_KEY`, `MONNIFY_TEST_CONTRACT_CODE` | ✓ | Monnify sandbox. |
 | `MONNIFY_TEST_WEBHOOK_TOKEN` | ✓ | Secret path segment for the webhook. |
-| `PAYOUT_PROVIDER` | | Payout rail for new transfers: `flutterwave` (default), `monnify` (Monnify Disbursements sandbox) or `simulated` (demo only: every beneficiary is marked credited and no money moves). |
-| `MONNIFY_TEST_WALLET_ACCOUNT_NUMBER` | | Monnify disbursement wallet account number, required when `PAYOUT_PROVIDER=monnify`. |
+| `PAYOUT_PROVIDER` | | Payout rail for new transfers: `monnify` (default, Monnify Disbursements sandbox) or `simulated` (demo only: every beneficiary is marked credited and no money moves). |
+| `MONNIFY_TEST_WALLET_ACCOUNT_NUMBER` | | Monnify disbursement wallet account number, required for Monnify payouts. |
 | `MONNIFY_PROXY_URL` | | Static-IP proxy (e.g. Fixie or QuotaGuard Static, `http://user:pass@host:port`) that every Monnify API call goes through, so Monnify can whitelist fixed IPs. Unset: calls go direct. |
-| `MONNIFY_SANDBOX_DESTINATION` | | Optional `<bankCode>:<accountNumber>` that Monnify payouts go to instead of the saved beneficiary account. |
-| `FLUTTERWAVE_TEST_SECRET_KEY` | ✓ | Payouts (test keys only). |
-| `FLUTTERWAVE_SANDBOX_DESTINATION` | | `test_account` (default) pays Flutterwave's test account 044/0690000040. `beneficiary` sends to the saved account instead. |
-| `FLUTTERWAVE_SANDBOX_OUTCOME` | | `success` appends Flutterwave's mock-success suffix to references. |
+| `MONNIFY_SANDBOX_DESTINATION` | | `<bankCode>:<accountNumber>` that Monnify payouts go to instead of the saved beneficiary account. Only needed for older beneficiaries saved on the test-only bank code `001`, which Monnify cannot resolve. |
 | `PAYOUT_RECONCILE` | | `false` turns off the two-minute reconciliation timer. |
-| `BANK_LOOKUP_PROVIDER` | | `paystack` (default) or `kora`. |
-| `PAYSTACK_TEST_SECRET_KEY`, `KORA_TEST_SECRET_KEY` | | Bank lookup. |
+| `BANK_LOOKUP_PROVIDER` | | Bank lookup: Monnify (default) or `kora`. |
+| `KORA_TEST_SECRET_KEY` | | Kora bank lookup. |
 | `BENEFICIARY_LOOKUP_SECRET` | | Signs lookup confirmations. Derived from the Supabase secret if unset. |
 | `NIGERIA_IDENTITY_PROVIDER` | | `prembly` (default) or `dojah`. |
 | `PREMBLY_TEST_SECRET_KEY`, `DOJAH_SANDBOX_APP_ID`, `DOJAH_SANDBOX_SECRET_KEY` | | Nigerian KYC. |
@@ -261,11 +257,11 @@ Monnify's sandbox can't send a real salary into a reserved account on a schedule
 
 1. **As a customer** on the web app, sign up and confirm the email code, then complete **Profile Basics**.
 2. Complete **KYC**. For Nigeria, choose BVN or NIN, press **Use sample number**, then finish liveness. For other countries, go through Didit's test flow.
-3. Set the **monthly salary and payday**, then create a **wallet** (e.g. Savings) and a **beneficiary** (bank *Paystack Test Bank*, account `1000000001`).
+3. Set the **monthly salary and payday**, then create a **wallet** (e.g. Savings) and a **beneficiary** (any real Nigerian bank and account number; Monnify's sandbox looks up the name and no money moves).
 4. Create split rules, e.g. 10% to Savings and ₦20,000 to the beneficiary, then **activate** them. Use **Preview** to check the numbers first.
 5. **As the admin**, go to `/admin/login` and sign in with the configured admin account. Open **Manage Users** and pick the customer.
 6. Click **Set up sandbox account** to provision the Monnify reserved account, then **Fund sandbox** with an amount such as ₦300,000.
-7. The pay-in is credited as confirmed salary and split automatically right away. **Test Pay-ins and Splits** on `/admin` shows the result and each transfer's status. The wallet credit is immediate, and the beneficiary transfer goes to Flutterwave and moves from pending to successful (or failed, with the provider's reason).
+7. The pay-in is credited as confirmed salary and split automatically right away. **Test Pay-ins and Splits** on `/admin` shows the result and each transfer's status. The wallet credit is immediate, and the beneficiary transfer goes to Monnify and moves from pending to successful (or failed, with the provider's reason).
 8. **Back as the customer**, the dashboard shows the new balances. In **Transactions**, open the split or transfer to see attempts and provider references, then download a **receipt** and a **statement**. Emails arrive for the salary, the split and the transfer.
 9. Send **another pay-in in the same month**. It stays in the salary account (`cycle_already_split`), which shows that the automatic split doesn't run twice in one pay cycle. The customer can then use **Run Now**, review the split, and confirm it.
 10. Back in the admin console, click **Check paydays** to run the payday report, and open a customer's ledger self-check to see that no transactions are unbalanced.
@@ -274,7 +270,7 @@ A real Monnify pay-in works too. Transfer to the reserved account with Monnify's
 
 ## Known limitations
 
-- **Sandbox payouts go to Flutterwave's test account by default.** Beneficiaries are verified with Paystack test accounts, which Flutterwave's sandbox can't resolve, so transfers go to 044/0690000040 while the receipt keeps the beneficiary's details. Flutterwave also caps each test transfer at ₦50,000, and the test wallet must be topped up in its dashboard, or transfers fail (visibly, with the provider's reason, and can be retried or returned).
+- **Monnify payouts need Monnify's approval.** Disbursements must be enabled on the sandbox, the per-transfer OTP switched off, and the proxy's static IPs whitelisted. Without that, transfers wait or fail visibly with Monnify's reason and can be retried or returned. `PAYOUT_PROVIDER=simulated` is the demo fallback.
 - **The admin pay-in is simulated.** It doesn't move money at Monnify. It uses the same confirmed-salary intake as a real webhook and is labelled `admin_test` everywhere.
 - **The free Render tier sleeps when idle.** The first request is slow, and in-process timers (reconciliation, `PAYDAY_AUTORUN`) pause while it sleeps. The external daily cron covers this, and opening a transfer reconciles it on demand.
 - **KYC uses provider test data.** Prembly and Dojah only accept their sandbox numbers, and Didit approvals are test results.

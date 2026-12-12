@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  bankLookupSchema, beneficiaryCategories, paystackSandboxAccount, type BankLookup, type BankLookupResult, type Beneficiary,
+  bankLookupSchema, beneficiaryCategories, type BankLookup, type BankLookupResult, type Beneficiary,
 } from "@paysplit/contracts/beneficiaries";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -30,10 +30,6 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
   const [attempt, setAttempt] = useState(0);
   const [action, setAction] = useState<"lookup" | "save" | null>(null);
   const [error, setError] = useState("");
-  const sampleBank = paystackSandboxAccount.bank;
-  const sampleAvailable = bankList.status === "ready" && bankList.banks.some(
-    (bank) => bank.code === sampleBank.code && bank.name === sampleBank.name,
-  );
 
   useEffect(() => {
     if (!replaceBank) return;
@@ -74,13 +70,6 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
     } finally {
       setAction(null);
     }
-  }
-
-  function verifySample() {
-    const sample = { bankCode: sampleBank.code, accountNumber: paystackSandboxAccount.accountNumber };
-    setBankCode(sample.bankCode);
-    setAccountNumber(sample.accountNumber);
-    void verify(sample);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -172,9 +161,6 @@ export function BeneficiaryDialog({ beneficiary, onClose, onSaved }: {
                   onClick={() => void verify({ bankCode, accountNumber })}>
                   {action === "lookup" ? "Checking account…" : "Verify account"}
                 </button>
-                {sampleAvailable && !lookup && (
-                  <button className={styles.secondary} type="button" onClick={verifySample}>Use Paystack test account</button>
-                )}
                 {beneficiary && <button className={styles.secondary} type="button" onClick={() => {
                   setReplaceBank(false);
                   setError("");

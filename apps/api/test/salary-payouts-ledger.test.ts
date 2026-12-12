@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { classifyStatus, isInsufficientBalance, payoutDestination, providerReference } from "../src/integrations/flutterwave/transfers.js";
+import { isInsufficientBalance } from "../src/integrations/payouts/providers.js";
 import { renderPdf } from "../src/lib/pdf.js";
 import { rateLimit } from "../src/middleware/rate-limit.js";
 import { paydayStatus } from "../src/modules/payday-runs/payday-run.service.js";
@@ -29,30 +29,9 @@ test("a provider payment reference always maps to the same deposit id", () => {
 
 test("each transfer attempt has its own stable idempotency reference", () => {
   const transfer = "3b9f1fe9-5fe0-4bc3-9c93-282cd378c37c";
-  const saved = process.env.FLUTTERWAVE_SANDBOX_OUTCOME;
-  delete process.env.FLUTTERWAVE_SANDBOX_OUTCOME;
-  assert.equal(attemptReference(transfer, 1), "PS_3b9f1fe95fe04bc39c93282cd378c37c_A1");
   assert.equal(attemptReference(transfer, 1), attemptReference(transfer, 1));
   assert.notEqual(attemptReference(transfer, 2), attemptReference(transfer, 1));
-  process.env.FLUTTERWAVE_SANDBOX_OUTCOME = "success";
-  assert.equal(providerReference("PS_x_A1"), "PS_x_A1_PMCKDU_1");
-  if (saved === undefined) delete process.env.FLUTTERWAVE_SANDBOX_OUTCOME; else process.env.FLUTTERWAVE_SANDBOX_OUTCOME = saved;
-});
-
-test("provider statuses map to settled, failed or still processing; nothing else is final", () => {
-  assert.equal(classifyStatus("SUCCESSFUL", "1", null).kind, "successful");
-  assert.equal(classifyStatus("FAILED", "1", "Account resolve failed.").kind, "failed");
-  assert.equal(classifyStatus("NEW", "1", null).kind, "processing");
-  assert.equal(classifyStatus("PENDING", "1", null).kind, "processing");
-});
-
-test("sandbox payouts go to the provider test account unless told to use the beneficiary", () => {
-  const saved = process.env.FLUTTERWAVE_SANDBOX_DESTINATION;
-  delete process.env.FLUTTERWAVE_SANDBOX_DESTINATION;
-  assert.deepEqual(payoutDestination("001", "1000000001"), { bankCode: "044", accountNumber: "0690000040" });
-  process.env.FLUTTERWAVE_SANDBOX_DESTINATION = "beneficiary";
-  assert.deepEqual(payoutDestination("001", "1000000001"), { bankCode: "001", accountNumber: "1000000001" });
-  if (saved === undefined) delete process.env.FLUTTERWAVE_SANDBOX_DESTINATION; else process.env.FLUTTERWAVE_SANDBOX_DESTINATION = saved;
+  assert.match(attemptReference(transfer, 1), /PS_3b9f1fe95fe04bc39c93282cd378c37c_A1$/);
 });
 
 test("money formatting is exact in kobo", () => {
@@ -103,5 +82,5 @@ test("only a lack of payout balance marks a failed transfer for automatic retry"
   assert.equal(isInsufficientBalance("Insufficient balance"), true);
   assert.equal(isInsufficientBalance("Account resolve failed."), false);
   assert.equal(isInsufficientBalance(null), false);
-  assert.match(waitingForFundsMessage(1_000_000, 5_000_000), /₦10,000\.00, below this ₦50,000\.00 transfer/);
+  assert.match(waitingForFundsMessage(1_000_000, 5_000_000), /Monnify payout balance is ₦10,000\.00, below this ₦50,000\.00 transfer/);
 });

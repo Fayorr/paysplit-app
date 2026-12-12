@@ -1,21 +1,11 @@
 import type { BankLookup } from "@paysplit/contracts/beneficiaries";
 
-import { ApiError } from "../middleware/api-errors.js";
 import * as kora from "./kora/bank-accounts.js";
-import * as paystack from "./paystack/bank-accounts.js";
+import * as monnify from "./monnify/bank-accounts.js";
 
+/** Monnify by default, since it also pays beneficiaries; BANK_LOOKUP_PROVIDER=kora uses Kora instead. */
 function bankLookupProvider() {
-  const configured = process.env.BANK_LOOKUP_PROVIDER?.trim();
-  if (configured === "paystack") return paystack;
-  if (configured === "kora") return kora;
-  if (configured) {
-    throw new ApiError(503, "Bank lookup is unavailable until the payments sandbox is configured.", "BANK_LOOKUP_UNAVAILABLE");
-  }
-
-  if (!process.env.PAYSTACK_TEST_SECRET_KEY?.trim() && process.env.KORA_TEST_SECRET_KEY?.trim()) {
-    return kora;
-  }
-  return paystack;
+  return process.env.BANK_LOOKUP_PROVIDER?.trim() === "kora" ? kora : monnify;
 }
 
 export function listNigerianBanks() {

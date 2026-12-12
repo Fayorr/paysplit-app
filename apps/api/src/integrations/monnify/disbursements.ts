@@ -42,13 +42,22 @@ function monnifyKeysPresent() {
   return Boolean(apiKey && /^MK_TEST_[A-Z0-9]+$/i.test(apiKey) && process.env.MONNIFY_TEST_SECRET_KEY?.trim());
 }
 
+/** A test-only bank code some older beneficiaries were saved with. No real bank uses it. */
+export const testOnlyBankCode = "001";
+
+export const testOnlyBankMessage = "Monnify cannot pay this beneficiary: it is saved on a test-only bank (code 001). "
+  + "Edit the beneficiary with a real Nigerian bank account (in the Monnify sandbox no money moves), "
+  + "or set MONNIFY_SANDBOX_DESTINATION on the API to <bankCode>:<accountNumber>.";
+
 /**
  * Optional fixed sandbox destination, "<bankCode>:<accountNumber>", for when the saved beneficiary
- * (verified through Paystack test mode) cannot be resolved by Monnify's sandbox.
+ * cannot be resolved by Monnify's sandbox. Null means the saved account is on the test-only bank
+ * code, which Monnify can never resolve.
  */
 export function monnifyDestination(bankCode: string, accountNumber: string) {
   const match = /^(\d{3,6}):(\d{10})$/.exec(process.env.MONNIFY_SANDBOX_DESTINATION?.trim() ?? "");
-  return match ? { bankCode: match[1], accountNumber: match[2] } : { bankCode, accountNumber };
+  if (match) return { bankCode: match[1], accountNumber: match[2] };
+  return bankCode === testOnlyBankCode ? null : { bankCode, accountNumber };
 }
 
 export function classifyMonnifyStatus(status: string, providerId: string | null, detail: string | null): ProviderTransferOutcome {
@@ -110,7 +119,7 @@ async function findTransfer(reference: string): Promise<ProviderTransferOutcome 
 
 /** Name enquiry: Monnify requires the destination account name to match the bank's record. */
 async function resolveAccountName(bankCode: string, accountNumber: string) {
-  const result = await call(`/api/v1/disbursements/account/validate?accountNumber=${accountNumber}&bankCode=${bankCode}`, { method: "GET" }, 8000);
+  const result = await call(`/api/v2/disbursements/account/validate?accountNumber=${accountNumber}&bankCode=${bankCode}`, { method: "GET" }, 8000);
   const account = accountSchema.safeParse(result.body?.responseBody);
   if (result.body?.requestSuccessful && account.success) return { name: account.data.accountName };
   return { error: result.body?.responseMessage ?? "Monnify could not resolve the destination account." };
@@ -120,6 +129,8 @@ async function sendTransfer(instruction: TransferInstruction): Promise<ProviderT
   const source = monnifyWalletAccount();
   if (!source) return uncertain("Monnify payouts need MONNIFY_TEST_WALLET_ACCOUNT_NUMBER.");
   const destination = monnifyDestination(instruction.bankCode, instruction.accountNumber);
+  // Nothing is sent, so this is a definite failure the customer can retry once the destination is set.
+  if (!destination) return { kind: "failed", providerStatus: "REJECTED", providerId: null, detail: testOnlyBankMessage };
   try {
     const resolved = await resolveAccountName(destination.bankCode, destination.accountNumber);
     // Nothing was created at Monnify, so a definite refusal here is a safe failure.
@@ -158,7 +169,7 @@ export const monnifyProvider: PayoutProvider = {
   id: "monnify",
   label: "Monnify",
   isConfigured: () => monnifyKeysPresent() && monnifyWalletAccount() !== null,
-  // Monnify references must be unique per merchant; the prefix keeps them apart from Flutterwave's.
+  // Monnify references must be unique per merchant; the prefix marks them as Monnify's.
   reference: (base) => `${monnifyPrefix}${base}`,
   sendTransfer,
   findTransfer,
