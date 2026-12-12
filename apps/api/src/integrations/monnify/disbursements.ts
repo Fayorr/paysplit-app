@@ -42,22 +42,22 @@ function monnifyKeysPresent() {
   return Boolean(apiKey && /^MK_TEST_[A-Z0-9]+$/i.test(apiKey) && process.env.MONNIFY_TEST_SECRET_KEY?.trim());
 }
 
-/** Paystack's sandbox-only bank. Its sample accounts exist only inside Paystack test mode. */
-export const paystackTestBankCode = "001";
+/** A test-only bank code some older beneficiaries were saved with. No real bank uses it. */
+export const testOnlyBankCode = "001";
 
-export const paystackTestBankMessage = "Monnify cannot pay a Paystack Test Bank account: it only exists in Paystack test mode. "
-  + "Set MONNIFY_SANDBOX_DESTINATION on the API to <bankCode>:<accountNumber> of a real Nigerian bank account "
-  + "(in the Monnify sandbox no money moves), or save the beneficiary with a real bank account.";
+export const testOnlyBankMessage = "Monnify cannot pay this beneficiary: it is saved on a test-only bank (code 001). "
+  + "Edit the beneficiary with a real Nigerian bank account (in the Monnify sandbox no money moves), "
+  + "or set MONNIFY_SANDBOX_DESTINATION on the API to <bankCode>:<accountNumber>.";
 
 /**
  * Optional fixed sandbox destination, "<bankCode>:<accountNumber>", for when the saved beneficiary
- * (verified through Paystack test mode) cannot be resolved by Monnify's sandbox. Null means the
- * saved account is a Paystack Test Bank sample that Monnify can never resolve.
+ * cannot be resolved by Monnify's sandbox. Null means the saved account is on the test-only bank
+ * code, which Monnify can never resolve.
  */
 export function monnifyDestination(bankCode: string, accountNumber: string) {
   const match = /^(\d{3,6}):(\d{10})$/.exec(process.env.MONNIFY_SANDBOX_DESTINATION?.trim() ?? "");
   if (match) return { bankCode: match[1], accountNumber: match[2] };
-  return bankCode === paystackTestBankCode ? null : { bankCode, accountNumber };
+  return bankCode === testOnlyBankCode ? null : { bankCode, accountNumber };
 }
 
 export function classifyMonnifyStatus(status: string, providerId: string | null, detail: string | null): ProviderTransferOutcome {
@@ -130,7 +130,7 @@ async function sendTransfer(instruction: TransferInstruction): Promise<ProviderT
   if (!source) return uncertain("Monnify payouts need MONNIFY_TEST_WALLET_ACCOUNT_NUMBER.");
   const destination = monnifyDestination(instruction.bankCode, instruction.accountNumber);
   // Nothing is sent, so this is a definite failure the customer can retry once the destination is set.
-  if (!destination) return { kind: "failed", providerStatus: "REJECTED", providerId: null, detail: paystackTestBankMessage };
+  if (!destination) return { kind: "failed", providerStatus: "REJECTED", providerId: null, detail: testOnlyBankMessage };
   try {
     const resolved = await resolveAccountName(destination.bankCode, destination.accountNumber);
     // Nothing was created at Monnify, so a definite refusal here is a safe failure.

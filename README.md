@@ -191,7 +191,7 @@ To have the local Supabase Auth send real emails through Gmail instead of Mailpi
 | `PAYOUT_PROVIDER` | | Payout rail for new transfers: `flutterwave` (default), `monnify` (Monnify Disbursements sandbox) or `simulated` (demo only: every beneficiary is marked credited and no money moves). |
 | `MONNIFY_TEST_WALLET_ACCOUNT_NUMBER` | | Monnify disbursement wallet account number, required when `PAYOUT_PROVIDER=monnify`. |
 | `MONNIFY_PROXY_URL` | | Static-IP proxy (e.g. Fixie or QuotaGuard Static, `http://user:pass@host:port`) that every Monnify API call goes through, so Monnify can whitelist fixed IPs. Unset: calls go direct. |
-| `MONNIFY_SANDBOX_DESTINATION` | | `<bankCode>:<accountNumber>` that Monnify payouts go to instead of the saved beneficiary account. Only needed for beneficiaries saved on the old Paystack Test Bank (`001`), which Monnify cannot resolve. |
+| `MONNIFY_SANDBOX_DESTINATION` | | `<bankCode>:<accountNumber>` that Monnify payouts go to instead of the saved beneficiary account. Only needed for older beneficiaries saved on the test-only bank code `001`, which Monnify cannot resolve. |
 | `FLUTTERWAVE_TEST_SECRET_KEY` | ✓ | Payouts (test keys only). |
 | `FLUTTERWAVE_SANDBOX_DESTINATION` | | `test_account` (default) pays Flutterwave's test account 044/0690000040. `beneficiary` sends to the saved account instead. |
 | `FLUTTERWAVE_SANDBOX_OUTCOME` | | `success` appends Flutterwave's mock-success suffix to references. |
