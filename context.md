@@ -229,9 +229,11 @@ transfer retried after switching goes out on the new rail.
   enabled (Settings > Preferences, reviewed by Monnify) and support must switch
   off the per-transfer emailed OTP; until then Monnify answers
   `PENDING_AUTHORIZATION` and the transfer waits with "Waiting for Monnify OTP
-  approval". Destination names are checked with Monnify's name enquiry; set
-  `MONNIFY_SANDBOX_DESTINATION=<bankCode>:<account>` if Monnify's sandbox cannot
-  resolve the saved beneficiary. Monnify only accepts disbursement calls from
+  approval". Destination names are checked with Monnify's v2 name enquiry
+  (`GET /api/v2/disbursements/account/validate`; v1 is retired). Paystack Test
+  Bank (`001`) beneficiaries cannot be resolved by Monnify, so they fail with a
+  clear message unless `MONNIFY_SANDBOX_DESTINATION=<bankCode>:<account>` names
+  a real account to pay instead. Monnify only accepts disbursement calls from
   whitelisted static IPs, and Render's outbound IPs are shared ranges, so set
   `MONNIFY_PROXY_URL` to a static-IP proxy (Fixie, QuotaGuard Static): every
   Monnify call then tunnels through it (`integrations/monnify/proxy.ts`), and
