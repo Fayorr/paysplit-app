@@ -178,6 +178,16 @@ Run Now. Each admin Pay Salary is its own cycle (`admin:<deposit id>`), so it
 always splits straight away. A deposit is never split twice. With no active
 rules, the salary stays in the salary account.
 
+Run Now splits the oldest unsplit deposit if there is one. Once every deposit
+has been split, it splits the salary account's current balance instead
+(`basis: "balance"`): percentage rules apply to that balance, fixed rules take
+their amount, and rules are funded in priority order until the money runs out.
+A balance run's id is a hash of the latest ledger movement and the balance, so
+repeating the same confirmation returns the first result rather than splitting
+twice, and any money movement in between makes the review stale. An empty
+balance answers `PS013`. Split runs are keyed by `run_id` (the deposit id for
+deposit splits); `deposit_id` stays unique so a deposit is split at most once.
+
 The customer's Split Rules page has Run Now, Preview split and Add New Rule.
 The link to Sandbox disbursements lives under Account Details on Profile &
 Settings.

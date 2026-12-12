@@ -206,13 +206,15 @@ const components = {
     SandboxSplitReview: {
       allOf: [ref("SplitPreview"), object({
         depositId: uuid, depositAt: dateTime, availableMinor: minor,
+        basis: { type: "string", enum: ["deposit", "balance"], description: "`balance` when every deposit was already split and the salary account balance is split instead." },
         reviewToken: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Binds the confirmation to exactly this preview." },
       })],
     },
     SandboxSplitResult: {
       allOf: [ref("SplitPreview"), object({
         depositId: uuid, depositAt: dateTime, availableMinor: minor, executedAt: dateTime,
-        trigger: { type: "string", enum: ["manual", "automatic"] },
+        basis: { type: "string", enum: ["deposit", "balance"], description: "`balance` when every deposit was already split and the salary account balance is split instead." },
+                trigger: { type: "string", enum: ["manual", "automatic"] },
         movementIds: { type: "object", additionalProperties: uuid, description: "Keyed by `wallet:<id>` / `beneficiary:<id>`." },
       }, ["depositId", "depositAt", "availableMinor", "executedAt"])],
     },
@@ -533,12 +535,12 @@ const paths: Record<string, Record<string, Operation>> = {
     responses: { 200: json(ref("SandboxInsights")) },
   }, "Money"),
   "/monnify-sandbox/splits/review": op("get", {
-    tags: [], summary: "Preview a manual Run Now split of the latest confirmed salary",
-    responses: { 200: json(ref("SandboxSplitReview")), 409: error("KYC incomplete (`SPLIT_KYC_REQUIRED`) or nothing to split.") },
+    tags: [], summary: "Preview a Run Now split: the oldest unsplit salary deposit, otherwise the salary account balance",
+    responses: { 200: json(ref("SandboxSplitReview")), 409: error("KYC incomplete (`SPLIT_KYC_REQUIRED`) or the salary balance is empty (`PS013`).") },
   }, "Money"),
   "/monnify-sandbox/splits": op("post", {
     tags: [], summary: "Run Now: execute the reviewed split",
-    description: "Needs the `reviewToken` from the review, so the user confirms exactly what they saw. " +
+    description: "Needs the `reviewToken` from the review, so the user confirms exactly what they saw; repeating the same confirmation returns the first result instead of splitting twice. " +
       "Wallet allocations post ledger legs atomically; beneficiary allocations open transfers on the configured payout rail (Monnify, or simulated for demos). 30/min rate limit.",
     requestBody: body(input(sandboxSplitConfirmationSchema)),
     responses: { 200: json(ref("SandboxSplitResult")), 409: error("KYC incomplete, the preview is stale, or the deposit was already split.") },
