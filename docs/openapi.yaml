@@ -14,7 +14,7 @@ info:
 
     **Money.** All amounts are integers in kobo (`…Minor`). Errors are `{ "error": string, "code"?: string }`.
 
-    **Sandbox.** Every provider runs in test mode: Monnify (collections), Flutterwave (payouts), Paystack/Kora (bank lookup),
+    **Sandbox.** Every provider runs in test mode: Monnify (collections), Flutterwave or Monnify Disbursements (payouts, PAYOUT_PROVIDER; `simulated` for demos), Paystack/Kora (bank lookup),
     Prembly/Dojah/Didit (KYC). No real money moves.
 servers:
   - url: /
@@ -3079,7 +3079,7 @@ paths:
       tags:
         - Money
       summary: "Run Now: execute the reviewed split"
-      description: Needs the `reviewToken` from the review, so the user confirms exactly what they saw. Wallet allocations post ledger legs atomically; beneficiary allocations open Flutterwave transfers. 30/min rate limit.
+      description: Needs the `reviewToken` from the review, so the user confirms exactly what they saw. Wallet allocations post ledger legs atomically; beneficiary allocations open transfers on the configured payout rail (Flutterwave, Monnify or simulated). 30/min rate limit.
       requestBody:
         required: true
         content:
@@ -3299,7 +3299,7 @@ paths:
       tags:
         - Transfers
       summary: Transfer detail with every provider attempt
-      description: Re-checks an open transfer with Flutterwave before answering.
+      description: Re-checks an open transfer with its payout provider before answering.
       parameters:
         - name: id
           in: path
