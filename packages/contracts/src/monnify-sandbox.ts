@@ -44,7 +44,11 @@ export const sandboxSplitConfirmationSchema = z.strictObject({
 });
 
 export type SandboxSplitConfirmation = z.infer<typeof sandboxSplitConfirmationSchema>;
-type SandboxSplit = SplitPreview & { depositId: string; depositAt: string; availableMinor: number };
+/**
+ * depositId names the split run: a salary deposit, or (basis "balance") the salary account balance
+ * when every deposit has already been split.
+ */
+type SandboxSplit = SplitPreview & { depositId: string; depositAt: string; availableMinor: number; basis?: "deposit" | "balance" };
 export type SandboxSplitReview = SandboxSplit & Pick<SandboxSplitConfirmation, "reviewToken">;
 export type SandboxSplitResult = SandboxSplit & {
   executedAt: string;
