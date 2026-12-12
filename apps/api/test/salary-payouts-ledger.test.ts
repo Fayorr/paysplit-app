@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { classifyStatus, payoutDestination, providerReference } from "../src/integrations/flutterwave/transfers.js";
+import { classifyStatus, isInsufficientBalance, payoutDestination, providerReference } from "../src/integrations/flutterwave/transfers.js";
 import { renderPdf } from "../src/lib/pdf.js";
 import { rateLimit } from "../src/middleware/rate-limit.js";
 import { paydayStatus } from "../src/modules/payday-runs/payday-run.service.js";
-import { attemptReference } from "../src/modules/payouts/payout.service.js";
+import { attemptReference, waitingForFundsMessage } from "../src/modules/payouts/payout.service.js";
 import { salaryDepositId } from "../src/modules/salary-intake/salary-intake.service.js";
 import { formatMinor, plainMinor } from "../src/modules/statements/money.js";
 import { statementCsv, statementReconciles, type Statement } from "../src/modules/statements/statement.service.js";
@@ -96,4 +96,12 @@ test("the rate limiter rejects requests over the limit with 429", () => {
   assert.equal(results[1], undefined);
   assert.equal((results[2] as { status: number }).status, 429);
   assert.ok(Number(headers["Retry-After"]) > 0);
+});
+
+test("only a lack of payout balance marks a failed transfer for automatic retry", () => {
+  assert.equal(isInsufficientBalance("DISBURSE FAILED: Insufficient funds in customer wallet"), true);
+  assert.equal(isInsufficientBalance("Insufficient balance"), true);
+  assert.equal(isInsufficientBalance("Account resolve failed."), false);
+  assert.equal(isInsufficientBalance(null), false);
+  assert.match(waitingForFundsMessage(1_000_000, 5_000_000), /₦10,000\.00, below this ₦50,000\.00 transfer/);
 });

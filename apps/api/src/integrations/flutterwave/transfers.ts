@@ -68,6 +68,30 @@ async function call(path: string, init: RequestInit, timeoutMs: number) {
   return { status: response.status, body: await response.json().catch(() => null) as { status?: string; message?: string; data?: unknown } | null };
 }
 
+const balanceSchema = z.object({ available_balance: z.coerce.number() });
+
+/**
+ * The NGN amount Flutterwave can pay out right now, in kobo. Null when the balance cannot be read or
+ * does not apply (mock-success mode), in which case callers send as usual and let Flutterwave answer.
+ */
+export async function availablePayoutBalanceMinor(): Promise<number | null> {
+  // Mock-success references are simulated by Flutterwave, so the balance does not gate them.
+  if (process.env.FLUTTERWAVE_SANDBOX_OUTCOME?.trim() === "success") return null;
+  try {
+    const result = await call("/balances/NGN", { method: "GET" }, 8000);
+    const balance = balanceSchema.safeParse(result?.body?.data);
+    if (!result || result.status !== 200 || !balance.success) return null;
+    return Math.round(balance.data.available_balance * 100);
+  } catch {
+    return null;
+  }
+}
+
+/** True when Flutterwave failed a transfer only because the payout balance was too low. */
+export function isInsufficientBalance(detail: string | null | undefined) {
+  return /insufficient (funds|balance)/i.test(detail ?? "");
+}
+
 /** Looks up an attempt by its idempotency reference. Null means Flutterwave has no record of it. */
 export async function findTransfer(reference: string): Promise<ProviderTransferOutcome | null> {
   try {
