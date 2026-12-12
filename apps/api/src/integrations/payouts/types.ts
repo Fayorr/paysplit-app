@@ -15,7 +15,7 @@ export type TransferInstruction = {
   narration: string;
 };
 
-export type PayoutProviderId = "flutterwave" | "monnify" | "simulated";
+export type PayoutProviderId = "monnify" | "simulated" | "legacy";
 
 /**
  * The payout port. Each adapter moves money for one rail; PaySplit's ledger, retries and

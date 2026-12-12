@@ -20,12 +20,15 @@ export function SandboxSplitDialog({ onClose, onSessionExpired }: { onClose: () 
   const [result, setResult] = useState<SandboxSplitResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     const request = new AbortController();
     reviewSandboxSplit(request.signal).then(setReview, (failure: unknown) => {
       if (request.signal.aborted) return;
       if (failure instanceof ApiRequestError && failure.status === 401) onSessionExpired();
+      // Nothing left to split is an ordinary state, not a failure.
+      else if (failure instanceof ApiRequestError && failure.code === "PS007") setNotice(failure.message);
       else setError(failure instanceof ApiRequestError ? failure.message : "Could not load a sandbox split review.");
     });
     return () => request.abort();
@@ -59,7 +62,8 @@ export function SandboxSplitDialog({ onClose, onSessionExpired }: { onClose: () 
       description={result ? undefined : "Apply your active rules in priority order to the oldest eligible sandbox salary deposit."}
       busy={busy} onClose={onClose}>
       <div className={styles.fields}>
-        {!breakdown && !error && <p role="status">Loading allocations…</p>}
+        {!breakdown && !error && !notice && <p role="status">Loading allocations…</p>}
+        {notice && <p role="status">{notice}</p>}
         {breakdown && <>
           <p className={styles.depositDate}>Deposit received {depositDate.format(new Date(breakdown.depositAt))}</p>
           <SplitAllocationBreakdown result={breakdown} availableMinor={breakdown.availableMinor} completed={Boolean(result)} />
@@ -68,13 +72,13 @@ export function SandboxSplitDialog({ onClose, onSessionExpired }: { onClose: () 
         {result && <p role="status">{formatNaira(result.allocatedMinor)} debited from your sandbox salary balance.</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
       </div>
-      {(breakdown || error) && <FormDialogActions>
+      {(breakdown || error || notice) && <FormDialogActions>
         {review && !result && review.allocatedMinor > 0
           ? <button className={styles.primary} type="button" disabled={busy} onClick={() => void confirm()}>
             {busy ? "Running split…" : "Confirm sandbox split"}
           </button>
           : <button className={styles.primary} type="button" onClick={() => dialog.current?.close()}>
-            {result ? "Done" : "Close review"}
+            {result ? "Done" : notice ? "Close" : "Close review"}
           </button>}
       </FormDialogActions>}
     </FormDialog>

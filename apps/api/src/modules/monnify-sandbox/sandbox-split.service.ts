@@ -14,7 +14,7 @@ type Session = VerifiedSessionLocals["session"];
 
 const reviewErrors: Record<string, string> = {
   PS002: "Set up your sandbox salary account before running a split.",
-  PS007: "There are no unprocessed sandbox deposits with funds available.",
+  PS007: "Nothing to split right now: every salary payment has already been split. Pay Salary splits each payment as it arrives, so Run Now is only needed for a payment that has not been split yet.",
   PS008: "Activate at least one split rule first.",
   PS009: "This sandbox deposit has already been split. Open a new review.",
   PS010: "Your available funds or active rules changed. Open a new review.",

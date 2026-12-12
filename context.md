@@ -42,7 +42,7 @@ The admin account is restricted to test customer management and simulated deposi
 
 ## Providers
 
-- Paystack is the default beneficiary bank lookup provider. A hosted sandbox without `PAYSTACK_TEST_SECRET_KEY` exposes the branded Paystack Test Bank sample, code `001`, account `1000000001`, and account name `Paystack Test Recipient`. A configured Paystack test secret enables the full test bank catalogue.
+- Monnify is the beneficiary bank lookup provider (bank list `GET /api/v1/banks`, cached 6 hours; name enquiry `GET /api/v2/disbursements/account/validate`), using the `MONNIFY_TEST_*` keys and `MONNIFY_PROXY_URL`. Any account verified this way is one Monnify can pay.
 - Kora remains available through `BANK_LOOKUP_PROVIDER=kora` and `KORA_TEST_SECRET_KEY`.
 - Dojah and Prembly support Nigerian sandbox identity verification. Select the active provider with `NIGERIA_IDENTITY_PROVIDER`.
 - Didit supports international identity verification and liveness through `DIDIT_SANDBOX_API_KEY` and `DIDIT_SANDBOX_WORKFLOW_ID`.
@@ -97,7 +97,7 @@ Run type checks and the relevant tests before merging. Do not merge secrets, loc
 ## Current implementation notes
 
 - Split-rule summaries use the saved monthly salary and active rules immediately after page load. Preview values remain local to the preview dialog.
-- The Paystack Test Bank fallback is intentionally limited to the documented sample account when no Paystack test secret is configured.
+- Beneficiaries saved before 2026-12-12 may be on the test-only bank code `001`, which Monnify cannot pay; `MONNIFY_SANDBOX_DESTINATION` covers them, or re-save them with a real bank.
 - Sandbox ledger operations are test-only and do not imply that a real Monnify account has been debited.
 - The repository may contain unpushed feature-branch commits during active work. Check `git status`, branch name, and deployment state before making further changes.
 
@@ -188,40 +188,30 @@ did, failed when none did. Dashboard, analytics and statements count a
 beneficiary transfer as sent only after the provider settles it; money still in
 flight or held after a failure is reported separately.
 
-Beneficiary allocations become **real Flutterwave test-mode transfers**
-(`FLUTTERWAVE_TEST_SECRET_KEY`, test keys only). Paystack test mode refuses
-third-party transfers for starter businesses, so Flutterwave is the payout rail.
-Each attempt has its own idempotency reference (`PS_<transfer>_A<n>`). A timeout
-or unclear answer is recorded as uncertain and looked up by reference before any
-resend; a new reference is used only after the provider confirms the previous
-attempt failed. Failed transfers keep their money in payout clearing until the
-customer retries or returns it to the salary account. Open transfers are
-reconciled every two minutes in-process and by the daily payday call.
+Beneficiary allocations become **Monnify Disbursements sandbox transfers**
+(or simulated ones, see below). Each attempt has its own idempotency reference
+(`MNFYD_PS_<transfer>_A<n>`). A timeout or unclear answer is recorded as
+uncertain and looked up by reference before any resend; a new reference is used
+only after the provider confirms the previous attempt failed. Failed transfers
+keep their money in payout clearing until the customer retries or returns it to
+the salary account. Open transfers are reconciled every two minutes in-process
+and by the daily payday call.
 
-Beneficiaries are verified with Paystack test accounts, which Flutterwave's
-sandbox cannot resolve, so by default the sandbox pays Flutterwave's documented
-test account (044 / 0690000040) and keeps the beneficiary's details on the
-transfer and receipt. Set `FLUTTERWAVE_SANDBOX_DESTINATION=beneficiary` to send to
-the saved account instead. The Flutterwave test wallet must have a balance and
-each test transfer is limited to ₦50,000. Before sending, PaySplit reads the NGN
-payout balance (`GET /v3/balances/NGN`): a transfer the balance cannot cover
-stays pending with "Waiting for funds" instead of burning an attempt, and a
-transfer Flutterwave failed for insufficient funds is retried automatically by
-the 2-minute reconcile once the balance covers it. Flutterwave has no API to top
-up the test balance: do it on the dashboard in test mode (Balances > Top up >
-NGN > Pay with Bank, any test bank, OTP 12345). On some test accounts that
-dialog fails with "merchantId is not allowed to be empty"; then set
-`FLUTTERWAVE_SANDBOX_OUTCOME=success` so transfers use Flutterwave's mock-success
-references, which skip the balance check here and are retried automatically.
+Before sending, PaySplit reads the Monnify wallet balance: a transfer the balance
+cannot cover stays pending with "Waiting for funds" instead of burning an
+attempt, and a transfer failed for insufficient funds is retried automatically
+by the 2-minute reconcile once the balance covers it.
 
 #### Payout providers
 
 Payouts go through a provider port (`apps/api/src/integrations/payouts`).
-`PAYOUT_PROVIDER` picks the rail for new attempts: `flutterwave` (default),
-`monnify` or `simulated`. The attempt reference names its rail
-(`PS_…` Flutterwave, `MNFYD_PS_…` Monnify, `SIM_PS_…` simulated), so an attempt
-already sent is always reconciled with the provider it went to, and a failed
-transfer retried after switching goes out on the new rail.
+`PAYOUT_PROVIDER` picks the rail for new attempts: `monnify` (default) or
+`simulated`. The attempt reference names its rail (`MNFYD_PS_…` Monnify,
+`SIM_PS_…` simulated), so an attempt already sent is always reconciled with the
+provider it went to, and a failed transfer retried after switching goes out on
+the new rail. Attempts with a bare `PS_…` reference came from an earlier sandbox
+rail that was removed on 2026-12-12; they close as failed (`PROVIDER_RETIRED`)
+so they can be retried through Monnify or returned to the salary account.
 
 - **Monnify Disbursements** (`POST /api/v2/disbursements/single`, status via
   `/single/summary`, balance via `/wallet-balance`) uses the collection keys plus
@@ -229,9 +219,11 @@ transfer retried after switching goes out on the new rail.
   enabled (Settings > Preferences, reviewed by Monnify) and support must switch
   off the per-transfer emailed OTP; until then Monnify answers
   `PENDING_AUTHORIZATION` and the transfer waits with "Waiting for Monnify OTP
-  approval". Destination names are checked with Monnify's name enquiry; set
-  `MONNIFY_SANDBOX_DESTINATION=<bankCode>:<account>` if Monnify's sandbox cannot
-  resolve the saved beneficiary. Monnify only accepts disbursement calls from
+  approval". Destination names are checked with Monnify's v2 name enquiry
+  (`GET /api/v2/disbursements/account/validate`; v1 is retired). Beneficiaries on
+  the test-only bank code `001` cannot be resolved by Monnify, so they fail with a
+  clear message unless `MONNIFY_SANDBOX_DESTINATION=<bankCode>:<account>` names
+  a real account to pay instead. Monnify only accepts disbursement calls from
   whitelisted static IPs, and Render's outbound IPs are shared ranges, so set
   `MONNIFY_PROXY_URL` to a static-IP proxy (Fixie, QuotaGuard Static): every
   Monnify call then tunnels through it (`integrations/monnify/proxy.ts`), and
@@ -343,8 +335,7 @@ The complete starter list is in `apps/api/.env.example`. The most important sett
 | `SUPABASE_PUBLISHABLE_KEY` | Browser-safe Supabase key used by the server-side auth integration |
 | `SUPABASE_SECRET_KEY` | Server-only Supabase service key |
 | `PAYSPLIT_HOSTED_SANDBOX` | Explicit opt-in for hosted admin and deterministic sandbox actions |
-| `BANK_LOOKUP_PROVIDER` | Optional bank provider override such as `kora` |
-| `PAYSTACK_TEST_SECRET_KEY` | Optional Paystack test key for the full bank catalogue |
+| `BANK_LOOKUP_PROVIDER` | Optional bank lookup override: `kora` (default Monnify) |
 | `KORA_TEST_SECRET_KEY` | Kora test lookup secret |
 | `BENEFICIARY_LOOKUP_SECRET` | Optional independent signing secret for lookup confirmations |
 | `NIGERIA_IDENTITY_PROVIDER` | `dojah` or `prembly` for Nigerian sandbox identity checks |
@@ -365,9 +356,9 @@ Only public frontend configuration belongs in the web app environment. All provi
 
 Check the API health endpoint, the web app's API origin, `PAYSPLIT_HOSTED_SANDBOX`, exact HTTPS origins, and `MONNIFY_SANDBOX_ADMIN_EMAIL`. The signed-in email must be verified and must match the configured value case-insensitively. A missing or invalid hosted-sandbox flag should deny admin access by design.
 
-### Bank lookup says Paystack is not configured
+### Bank lookup fails
 
-In the hosted sandbox, the fallback sample is available only for bank code `001` and account `1000000001`. A full bank list requires `PAYSTACK_TEST_SECRET_KEY` on the API service. The browser must be signed in with a verified account before the bank routes are reachable.
+Bank lookup uses Monnify: check `MONNIFY_TEST_API_KEY`, `MONNIFY_TEST_SECRET_KEY` and, if Monnify whitelists IPs, `MONNIFY_PROXY_URL` on the API service. The browser must be signed in with a verified account before the bank routes are reachable.
 
 ### A customer cannot be funded
 
