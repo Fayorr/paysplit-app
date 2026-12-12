@@ -23,7 +23,7 @@ test("Flutterwave stays the payout rail unless PAYOUT_PROVIDER picks another", (
   assert.equal(activePayoutProvider().id, "monnify");
   process.env.PAYOUT_PROVIDER = "Simulated";
   assert.equal(activePayoutProvider().id, "simulated");
-  process.env.PAYOUT_PROVIDER = "paystack";
+  process.env.PAYOUT_PROVIDER = "unknown-rail";
   assert.equal(activePayoutProvider().id, "flutterwave");
 }));
 
@@ -76,7 +76,7 @@ test("Monnify needs test keys and a disbursement wallet before it is used", () =
 }));
 
 test("Monnify pays the saved beneficiary unless a sandbox destination is set", () => withEnv({ MONNIFY_SANDBOX_DESTINATION: undefined }, () => {
-  // Paystack Test Bank samples never resolve at Monnify, so they need a sandbox destination.
+  // The test-only bank code never resolves at Monnify, so they need a sandbox destination.
   assert.equal(monnifyDestination("001", "1000000001"), null);
   assert.deepEqual(monnifyDestination("058", "0111946768"), { bankCode: "058", accountNumber: "0111946768" });
   process.env.MONNIFY_SANDBOX_DESTINATION = "058:0111946768";

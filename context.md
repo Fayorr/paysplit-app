@@ -42,7 +42,7 @@ The admin account is restricted to test customer management and simulated deposi
 
 ## Providers
 
-- Monnify is the beneficiary bank lookup provider (bank list `GET /api/v1/banks`, cached 6 hours; name enquiry `GET /api/v2/disbursements/account/validate`), using the `MONNIFY_TEST_*` keys and `MONNIFY_PROXY_URL`. Any account verified this way is one Monnify can pay. Paystack was removed on 2026-12-12.
+- Monnify is the beneficiary bank lookup provider (bank list `GET /api/v1/banks`, cached 6 hours; name enquiry `GET /api/v2/disbursements/account/validate`), using the `MONNIFY_TEST_*` keys and `MONNIFY_PROXY_URL`. Any account verified this way is one Monnify can pay.
 - Kora remains available through `BANK_LOOKUP_PROVIDER=kora` and `KORA_TEST_SECRET_KEY`.
 - Dojah and Prembly support Nigerian sandbox identity verification. Select the active provider with `NIGERIA_IDENTITY_PROVIDER`.
 - Didit supports international identity verification and liveness through `DIDIT_SANDBOX_API_KEY` and `DIDIT_SANDBOX_WORKFLOW_ID`.
@@ -97,7 +97,7 @@ Run type checks and the relevant tests before merging. Do not merge secrets, loc
 ## Current implementation notes
 
 - Split-rule summaries use the saved monthly salary and active rules immediately after page load. Preview values remain local to the preview dialog.
-- Beneficiaries saved before 2026-12-12 may be on Paystack Test Bank `001`, which Monnify cannot pay; `MONNIFY_SANDBOX_DESTINATION` covers them, or re-save them with a real bank.
+- Beneficiaries saved before 2026-12-12 may be on the test-only bank code `001`, which Monnify cannot pay; `MONNIFY_SANDBOX_DESTINATION` covers them, or re-save them with a real bank.
 - Sandbox ledger operations are test-only and do not imply that a real Monnify account has been debited.
 - The repository may contain unpushed feature-branch commits during active work. Check `git status`, branch name, and deployment state before making further changes.
 
@@ -189,8 +189,7 @@ beneficiary transfer as sent only after the provider settles it; money still in
 flight or held after a failure is reported separately.
 
 Beneficiary allocations become **real Flutterwave test-mode transfers**
-(`FLUTTERWAVE_TEST_SECRET_KEY`, test keys only). Paystack test mode refuses
-third-party transfers for starter businesses, so Flutterwave is the payout rail.
+(`FLUTTERWAVE_TEST_SECRET_KEY`, test keys only) when `PAYOUT_PROVIDER=flutterwave`.
 Each attempt has its own idempotency reference (`PS_<transfer>_A<n>`). A timeout
 or unclear answer is recorded as uncertain and looked up by reference before any
 resend; a new reference is used only after the provider confirms the previous
@@ -198,8 +197,8 @@ attempt failed. Failed transfers keep their money in payout clearing until the
 customer retries or returns it to the salary account. Open transfers are
 reconciled every two minutes in-process and by the daily payday call.
 
-Beneficiaries are verified with Paystack test accounts, which Flutterwave's
-sandbox cannot resolve, so by default the sandbox pays Flutterwave's documented
+Beneficiaries are verified with Monnify's name enquiry, and Flutterwave's
+sandbox cannot resolve those accounts, so by default the sandbox pays Flutterwave's documented
 test account (044 / 0690000040) and keeps the beneficiary's details on the
 transfer and receipt. Set `FLUTTERWAVE_SANDBOX_DESTINATION=beneficiary` to send to
 the saved account instead. The Flutterwave test wallet must have a balance and
@@ -230,8 +229,8 @@ transfer retried after switching goes out on the new rail.
   off the per-transfer emailed OTP; until then Monnify answers
   `PENDING_AUTHORIZATION` and the transfer waits with "Waiting for Monnify OTP
   approval". Destination names are checked with Monnify's v2 name enquiry
-  (`GET /api/v2/disbursements/account/validate`; v1 is retired). Paystack Test
-  Bank (`001`) beneficiaries cannot be resolved by Monnify, so they fail with a
+  (`GET /api/v2/disbursements/account/validate`; v1 is retired). Beneficiaries on
+  the test-only bank code `001` cannot be resolved by Monnify, so they fail with a
   clear message unless `MONNIFY_SANDBOX_DESTINATION=<bankCode>:<account>` names
   a real account to pay instead. Monnify only accepts disbursement calls from
   whitelisted static IPs, and Render's outbound IPs are shared ranges, so set
