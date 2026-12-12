@@ -138,6 +138,9 @@ export function Dashboard() {
                 Setup Checklist
               </button>
             )}
+            <Link className={`${styles.secondary} ${styles.export}`} href="/transactions">
+              Export <Image src="/account/export-white.svg" width={18} height={18} alt="" />
+            </Link>
             <button className={styles.primary} type="button" onClick={() => setCreateWallet(true)} disabled={data.state !== "ready"}>
               <Image src="/dashboard/create.svg" width={16} height={16} alt="" /> Create Wallet
             </button>
