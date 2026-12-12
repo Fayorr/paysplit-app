@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { ApiError } from "../../middleware/api-errors.js";
+import { monnifyFetch } from "./proxy.js";
 
-const sandboxOrigin = "https://sandbox.monnify.com";
+export const sandboxOrigin = "https://sandbox.monnify.com";
 const reservedAccountsPath = "/api/v2/bank-transfer/reserved-accounts";
 const sampleBvn = "21212121212";
 const envelopeSchema = z.object({ requestSuccessful: z.literal(true), responseBody: z.unknown() });
@@ -54,7 +55,7 @@ export function monnifySandboxCredentials() {
 async function requestMonnify(
   path: string, authorization: string, signal: AbortSignal, method: "GET" | "POST" = "GET", input?: object,
 ) {
-  const response = await fetch(new URL(path, sandboxOrigin), {
+  const response = await monnifyFetch(new URL(path, sandboxOrigin), {
     method,
     headers: { Authorization: authorization, ...(input && { "Content-Type": "application/json" }) },
     body: input && JSON.stringify(input),
@@ -70,7 +71,7 @@ async function requestMonnify(
   return body.data.responseBody;
 }
 
-async function loginToMonnifySandbox(signal: AbortSignal) {
+export async function loginToMonnifySandbox(signal: AbortSignal) {
   const { apiKey, secret } = monnifySandboxCredentials();
   const basic = Buffer.from(`${apiKey}:${secret}`).toString("base64");
   const login = tokenSchema.safeParse(await requestMonnify("/api/v1/auth/login", `Basic ${basic}`, signal, "POST"));

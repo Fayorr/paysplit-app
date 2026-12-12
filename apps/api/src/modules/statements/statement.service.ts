@@ -1,6 +1,7 @@
 import type { Account } from "@paysplit/contracts/auth";
 import type { SandboxHistoryEntry, StatementQuery } from "@paysplit/contracts/monnify-sandbox";
 
+import { simulatedPrefix } from "../../integrations/payouts/simulated.js";
 import { renderPdf, type PdfLine } from "../../lib/pdf.js";
 import { createSupabaseServiceClient } from "../../lib/supabase-service-client.js";
 import { ApiError } from "../../middleware/api-errors.js";
@@ -187,6 +188,8 @@ export async function receiptPdf(account: Account, id: string) {
     { text: `To: ${destination}` },
     { text: `Transaction reference: ${movement.id}` },
     ...(providerReference ? [{ text: `Provider reference: ${providerReference}` }] : []),
+    ...(providerReference?.startsWith(simulatedPrefix)
+      ? [{ text: "Simulated payout: no real money moved to this beneficiary.", bold: true }] : []),
     { text: `Account holder: ${account.email}`, gap: 10 },
   ], { title: `PaySplit receipt ${movement.id}` });
 }
